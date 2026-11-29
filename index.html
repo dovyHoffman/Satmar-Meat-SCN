@@ -160,7 +160,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b601">
+<meta name="build" content="b602">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -195,7 +195,7 @@ const CODEC={"H":"#3b82f6","B":"#22a559","E C":"#e07b00","A S":"#8b5cf6","3 B":"
 const PAL=["#3b82f6","#22a559","#e07b00","#8b5cf6","#0f9d9a","#e0483e","#d946a8","#0ea5e9","#b45309","#64748b","#c026d3","#4f46e5"];
 function codeColor(code){const k=String(code||"").replace(/\b(S|M|L)c\b/g,"$1").trim();if(CODEC[k])return CODEC[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length]}
 function optList(base,agency){
- let o=base=="box"?[["raw","Box"],["rawnb","Box - No Beef"]]:[["meals","Meals"],["supper","Suppers"],["shabbos","Shabbos"]].concat(agency=="CCS"?[]:[["raw","Raw"],["rawnb","Raw - No Beef"]]);
+ let o=base=="box"?[["raw","Box"],["rawnb","Box - No Beef"]]:[["meals","Meals"],["supper","Suppers"],["shabbos","Shabbos"]].concat([["raw","Raw"],["rawnb","Raw - No Beef"]]);
  return o}
 const fcls=c=>c.food=="meals"?"t-meals":c.food=="supper"?"t-sup":c.food=="shabbos"?"t-sab":c.food=="rawnb"?"t-nb":c.base=="box"?"t-box":"t-raw";
 const optName=(base,food)=>(optList(base,"").find(x=>x[0]==food)||[0,F[food]])[1];
@@ -412,7 +412,7 @@ const nlabel=v=>v=="mid"?"Middleton":F[v];
 const L=(c,f,o,n)=>log.unshift({at:new Date().toLocaleString(),user:S.user.name,who:c.name,field:f,o:o,n:n});
 const summ=(c,x)=>["phone","cell","addr","area","notes","note2","food","nosms","nosmsc"].filter(k=>x[k]!=null&&x[k]!=="").map(k=>LBL[k]+": "+(k=="nosms"||k=="nosmsc"?(x[k]?"on":"off"):k=="food"?F[c.food]+" → "+nlabel(x[k]):x[k])).join("; ");
 function opts(c){
- let o=c.food=="raw"||c.food=="rawnb"?["raw","rawnb"].filter(x=>x!=c.food):c.food=="meals"?(c.agency=="CCS"?["supper","shabbos"]:["raw","rawnb","supper","shabbos"]):[];
+ let o=c.food=="raw"||c.food=="rawnb"?["raw","rawnb"].filter(x=>x!=c.food):["raw","rawnb","supper","shabbos"].filter(x=>x!=c.food);
  return o.map(x=>[x,F[x]]).concat(S.allowMid&&!c.mid?[["mid","Middleton"]]:[])}
 /* only for a family with two cases (same company, same ID, one Meals + one Box). Everyone else: nothing is shown. */
 function casesPnl(c){const k=c&&c.cases;if(!Array.isArray(k)||k.length<2)return "";
@@ -3711,10 +3711,10 @@ function rwItems(w,c){
  return `<div class="card"><button class="pri rwbig" onclick="RW.add=!RW.add;RW.addq='';render()">+ Add item</button>${RW.add?rwAddPanel(w.id,"grocery"):""}<p class="note">${c.g.length} items${q?` · ${list.length} shown`:""}. Order total <b id="rw_ttl">${rwMoney(c.total)}</b>.<span class="rwcards"> Tap an item to change its quantities.</span></p></div><div class="rwcards">${list.map(card).join("")}</div>${rwTable(w,c,list,gcodes,false)}`}
 function rwAddEnter(wid,section){const q=rwNk(RW.addq);if(!q)return;const hit=RW.lib.find(x=>((section=="meat")==(x.section=="meat"))&&rwNk(x.code||"")==q);if(hit)rwAddItem(wid,hit.id,section)}
 function rwAddPanel(wid,section){
- const q=rwNk(RW.addq),have=new Set(RW.wi.filter(x=>x.week_id==wid).map(x=>x.item_id)),res=RW.lib.filter(x=>((section=="meat")==(x.section=="meat"))&&(!q||rwNk(x.name+" "+x.vendor+" "+(x.code||"")).indexOf(q)>=0)).sort((a,b)=>(rwNk(b.code||"")==q?1:0)-(rwNk(a.code||"")==q?1:0)).slice(0,40);
+ const q=rwNk(RW.addq),have=new Set(RW.wi.filter(x=>x.week_id==wid).map(x=>x.item_id)),res=RW.lib.filter(x=>(((section=="meat")==(x.section=="meat"))||(section!="meat"&&q&&x.section=="meat"))&&(!q||rwNk(x.name+" "+x.vendor+" "+(x.code||"")).indexOf(q)>=0)).sort((a,b)=>(rwNk(b.code||"")==q?1:0)-(rwNk(a.code||"")==q?1:0)).slice(0,40);
  return `<div class="rwadd"><input id="rw_aq" placeholder="Type a code or name (${RW.lib.filter(x=>(section=='meat')==(x.section=='meat')).length} in the library)" value="${esc(RW.addq)}" onkeydown="if(event.key==='Enter')rwAddEnter(${wid},'${section}')" oninput="RW.addq=this.value;clearTimeout(RW.t);RW.t=setTimeout(()=>{render();const e=document.getElementById('rw_aq');e&&(e.focus(),e.setSelectionRange(e.value.length,e.value.length))},250)">
  ${RW.addq.trim()?`<button class="rwbig" onclick="rwAddItem(${wid},null,'${section}',RW.addq)">+ Create new item “${esc(RW.addq.trim())}”</button>`:""}
- ${res.map(x=>`<button class="rwres1" onclick="rwAddItem(${wid},${x.id},'${section}')"><b>${x.code?`<span class="tag">${esc(x.code)}</span> `:""}${esc(x.name)}</b><span class="note">${esc(x.vendor||"")} · ${x.case_price!=null?rwMoney(x.case_price)+" / "+(x.units_per_case||"?")+" per case":"no price"} · last used ${x.last_used?usD(x.last_used):"never"}${have.has(x.id)?" · already in this week":""}</span></button>`).join("")}</div>`}
+ ${res.map(x=>`<button class="rwres1" onclick="rwAddItem(${wid},${x.id},'${section}')"><b>${x.code?`<span class="tag">${esc(x.code)}</span> `:""}${esc(x.name)}</b><span class="note">${esc(x.vendor||"")} · ${x.case_price!=null?rwMoney(x.case_price)+" / "+(x.units_per_case||"?")+" per case":"no price"} · last used ${x.last_used?usD(x.last_used):"never"}${x.section=="meat"&&section!="meat"?" · from the meat library":""}${have.has(x.id)?" · already in this week":""}</span></button>`).join("")}</div>`}
 
 function rwTblCells(r,w){const it=r.it;return {need:rwN(r.need,0),cn:r.meat?"":(r.upc?rwN(r.cn,2):"?"),cost:rwMoney(r.cost),left:r.meat||r.co==null||!r.upc?"":(r.left<0?"short "+rwN(-r.left,0):"+"+rwN(r.left,0))}}
 function rwVenList(cur){const v=new Set();RW.lib.forEach(x=>{if(x.vendor&&String(x.vendor).trim())v.add(String(x.vendor).trim())});RW.wi.forEach(x=>{if(x.vendor&&String(x.vendor).trim())v.add(String(x.vendor).trim())});if(cur)v.add(String(cur).trim());return [...v].sort((a,b)=>a.localeCompare(b))}
