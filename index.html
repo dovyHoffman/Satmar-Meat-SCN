@@ -161,7 +161,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b619">
+<meta name="build" content="b620">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -588,11 +588,11 @@ const PHK=[["supper","Supper menu"],["shabbos","Shabbos menu"],["raw","Raw menu"
 function phMon(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));d.setHours(12,0,0,0);const w=d.getDay();d.setDate(d.getDate()+(w==0?1:1-w));return d}
 function phD(off){const d=phMon();d.setDate(d.getDate()+off);return d}
 const phF=d=>(d.getMonth()+1)+"/"+d.getDate(),phDay=(off)=>{const d=phD(off);return d.toLocaleDateString("en-US",{weekday:"long"})+", "+phF(d)};
-const PHFIX={"musterd":"Mustard","souse":"Sauce","barely":"Barley","dounuts":"Donuts","donates":"Donuts","doughnuts":"Doughnuts","ceser":"Caesar","venila":"Vanilla","custerd":"Custard","totrila":"Tortilla","gala":"Goulash"};
-function phName(s){let t=String(s||"").replace(/^\s*\d+\s+/,"").replace(/\bw\//gi,"with").replace(/&/g,"and").replace(/\b\d+\s*(oz|pk|lb)\b\.?/gi,"").replace(/\bper\s+\d+\b/gi,"").replace(/\b(med|prepack)\b\.?/gi,"").replace(/\bveg\b/gi,"vegetable").replace(/\bregular\b/gi,"").replace(/\s+/g," ").trim();
+const PHFIX={"musterd":"Mustard","souse":"Sauce","barely":"Barley","dounuts":"Donuts","donates":"Donuts","doughnuts":"Doughnuts","ceser":"Caesar","venila":"Vanilla","custerd":"Custard","totrila":"Tortilla"};
+function phName(s){let t=String(s||"").replace(/^\s*\d+\s+/,"").replace(/\bw\//gi,"with").replace(/&/g,"and").replace(/\b\d+\s*(oz|pk|lb)\b\.?/gi,"").replace(/\bper\s+\d+\b/gi,"").replace(/\b(med|prepack)\b\.?/gi,"").replace(/\bveg\b/gi,"vegetable").replace(/\bregular\b/gi,"").replace(/\s+\d+\.?$/,"").replace(/[.,;]+$/,"").replace(/\s+/g," ").trim();
  t=t.toLowerCase().split(" ").map(w=>PHFIX[w]||w).join(" ");
  if(/^totrila chip|^tortilla chip$/i.test(t))t="tortilla chips";if(/^tray lox$/i.test(t))t="lox tray";
- return t.replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bAnd\b/g,"and").replace(/\bWith\b/g,"with").trim()}
+ return t.replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/(.)\b(And|With|Of|To|In|On|For|The)\b/g,(m,c,w)=>c+w.toLowerCase()).trim()}
 function phLines(k){const m=MENU.lists[k];return m?m.lines.map(phName).filter(Boolean):[]}
 function phUniq(a){const s={},o=[];a.forEach(x=>{const k=x.toLowerCase();if(!s[k]){s[k]=1;o.push(x)}});return o}
 function phJoin(a){return a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1]}
