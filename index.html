@@ -160,7 +160,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b616">
+<meta name="build" content="b617">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4142,7 +4142,7 @@ const pad2=n=>String(n).padStart(2,"0");
 const isoD=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
 const usD=s=>{const p=String(s||"").split("-");return p.length==3?(+p[1])+"/"+(+p[2])+"/"+p[0]:""};
 const dvTomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return isoD(d)};
-const DGROUPS=[{id:"main",name:"Lee · Bedford · BP",areas:["Lee","Bedford","BP"]},{id:"mon",name:"Monsey / Monroe",areas:["Monsey/Monroe","Monsey","Monroe"]},{id:"mid",name:"Middleton",areas:["Middleton"]}];
+const DGROUPS=[{id:"main",name:"Lee · Bedford",areas:["Lee","Bedford"]},{id:"bp",name:"BP",areas:["BP"]},{id:"mon",name:"Monsey / Monroe",areas:["Monsey/Monroe","Monsey","Monroe"]},{id:"mid",name:"Middleton",areas:["Middleton"]}];
 const dvG=a=>{const m=a&&typeof a=="object"?(a.mid?"Middleton":a.area):a;return DGROUPS.find(g=>g.areas.indexOf(m)>=0)||DGROUPS[0]};
 const dvDate=a=>DV.dt[dvG(a).id]||dvTomorrow();
 const dvDay=s=>{const p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-US",{weekday:"long"})};
