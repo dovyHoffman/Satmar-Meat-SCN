@@ -79,6 +79,7 @@ label{display:block;font-size:13px;color:var(--mut)}label input,label textarea,l
 .bxs.sm{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.bxs.sm .bx{padding:8px 10px}.bxs.sm .lt{width:32px;height:32px;font-size:14px;border-radius:9px}.bxs.sm .big{font-size:20px}.bxs.sm .bh{margin-bottom:6px;gap:8px}.bxs.sm .br{font-size:11px;margin-top:3px}.bxs.sm .br span{width:56px}
 .mhero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 12%,var(--card)),var(--card))}
 .mst{display:flex;gap:10px}.mst div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:8px 16px;text-align:center}.mst b{display:block;font-size:24px;line-height:1.1}.mst span{font-size:12px;color:var(--mut)}
+.phrow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.phtabs{flex:0 1 auto}.phm{flex:1 1 560px;min-width:0}.phh{margin-bottom:8px}.phg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}.phc{border:1px solid var(--ln);border-radius:12px;padding:10px;background:var(--card);min-width:0}.pht{display:flex;justify-content:space-between;align-items:center}.phs{font-size:12px;padding:2px 8px;border-radius:10px;font-weight:600}.phs.draft{background:#fef3c7;color:#92400e}.phs.approved{background:#dcfce7;color:#166534}.phc textarea{font-size:13px;line-height:1.35}
 .mg{margin-bottom:12px}.mgl{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}.mrow{display:flex;flex-wrap:wrap;gap:8px}
 .mt{display:inline-flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:14px;border:1px solid var(--ln);background:var(--card)}.mt:hover{border-color:var(--c)}
 .mt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent)}
@@ -160,7 +161,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b618">
+<meta name="build" content="b619">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -581,6 +582,94 @@ function showMenu(id){
  <div class="bar"><button class="pri" data-x="1">Close</button></div></div>`;
  document.body.appendChild(d)}
 const MGRP=[["Grocery boxes",["A","B","C","D"]],["Meals",["E","H","F"]],["Shabbos",["3","5","G"]],["Raw meat",["S","M","L"]],["No Beef",["Sc","Mc","Lc","Bc"]]];
+/* ===== Phone menus (Supper / Shabbos / Raw) ===== */
+const PH={row:undefined,loading:false,ed:{},msg:"",err:"",busy:false};
+const PHK=[["supper","Supper menu"],["shabbos","Shabbos menu"],["raw","Raw menu"]];
+function phMon(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));d.setHours(12,0,0,0);const w=d.getDay();d.setDate(d.getDate()+(w==0?1:1-w));return d}
+function phD(off){const d=phMon();d.setDate(d.getDate()+off);return d}
+const phF=d=>(d.getMonth()+1)+"/"+d.getDate(),phDay=(off)=>{const d=phD(off);return d.toLocaleDateString("en-US",{weekday:"long"})+", "+phF(d)};
+const PHFIX={"musterd":"Mustard","souse":"Sauce","barely":"Barley","dounuts":"Donuts","donates":"Donuts","doughnuts":"Doughnuts","ceser":"Caesar","venila":"Vanilla","custerd":"Custard","totrila":"Tortilla","gala":"Goulash"};
+function phName(s){let t=String(s||"").replace(/^\s*\d+\s+/,"").replace(/\bw\//gi,"with").replace(/&/g,"and").replace(/\b\d+\s*(oz|pk|lb)\b\.?/gi,"").replace(/\bper\s+\d+\b/gi,"").replace(/\b(med|prepack)\b\.?/gi,"").replace(/\bveg\b/gi,"vegetable").replace(/\bregular\b/gi,"").replace(/\s+/g," ").trim();
+ t=t.toLowerCase().split(" ").map(w=>PHFIX[w]||w).join(" ");
+ if(/^totrila chip|^tortilla chip$/i.test(t))t="tortilla chips";if(/^tray lox$/i.test(t))t="lox tray";
+ return t.replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bAnd\b/g,"and").replace(/\bWith\b/g,"with").trim()}
+function phLines(k){const m=MENU.lists[k];return m?m.lines.map(phName).filter(Boolean):[]}
+function phUniq(a){const s={},o=[];a.forEach(x=>{const k=x.toLowerCase();if(!s[k]){s[k]=1;o.push(x)}});return o}
+function phJoin(a){return a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1]}
+const phKey=x=>x.toLowerCase().replace(/[^a-z]/g,"");
+const phMeat=x=>/beef|chicken|meat|capon|schwarma|chulent|cutlet|turkey|brisket/i.test(x)&&!/chulent mix/i.test(x);
+function phShab(x){const t=x.toLowerCase();
+ if(/fish|salmon|herring/.test(t))return 0;if(/soup|matzah ball|farfel|noodles/.test(t))return 2;if(/potato salad/.test(t))return 4;
+ if(/dip|chummus|hummus|tahini|salad|eggplant|chick peas/.test(t))return 1;if(/beef|chicken|meat|liver|goulash/.test(t))return 3;
+ if(/donut|doughnut|apple|braid|cake|cookie|dessert/.test(t))return 5;return 4}
+function phOpts(k){const o=(PH.row&&PH.row[k]&&PH.row[k].opts)||{};return o}
+function phDefOpt(k){
+ const sur=k=="raw"?"":"Between "+phDay(2)+", and "+phDay(4)+", a Chanuka surprise box will be delivered for families of 3 and up."+(k=="supper"?" Next week, it will be delivered for families of 2.":"");
+ let r1="";if(k=="raw"){const m=phUniq(phLines("B").filter(phMeat));r1=m.length?"Only for families of 1: "+m.length+" Packs of Meat: "+phJoin(m)+".":""}
+ return {sur:sur,r1:r1}}
+function phAuto(k){
+ const o=Object.assign({},phDefOpt(k),phOpts(k)),L=[],gb="Between "+phDay(1)+", and "+phDay(2)+", a grocery box will be delivered";
+ L.push("Meals and Grocery Menu for This Week,");
+ if(k=="supper"){
+  const H=phUniq(phLines("H")),hk={};H.forEach(x=>hk[phKey(x)]=1);const E=phUniq(phLines("E")).filter(x=>!hk[phKey(x)]),F=phUniq(phLines("F"));
+  L.push(phDay(0)+", a supper box will be delivered.");if(H.length)L.push(phJoin(H)+".");
+  if(E.length){L.push("Additional for families 2 and up:");L.push(phJoin(E)+".")}
+  if(F.length){L.push("For families of 2 only:");L.push(phJoin(F)+".")}
+  L.push(gb+" for families 3 and up.");if(o.sur)L.push(o.sur);
+  L.push("The menu may be changed or updated.","The menu will be updated every Monday.","You can always listen to the menu at 929-250-1110 Ext. 1.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
+ else if(k=="shabbos"){
+  L.push(gb+" for families 3 and up.");if(o.sur)L.push(o.sur);
+  L.push(phDay(3)+", a Shabbos box will be delivered for families 2 and up.");
+  const it=phUniq(phLines("3")).map((x,i)=>({x:x,g:phShab(x),i:i})).sort((a,b)=>a.g-b.g||a.i-b.i).map(a=>a.x);if(it.length)L.push(phJoin(it)+".");
+  L.push("The menu may be changed or updated.","The menu will be updated every Monday.","You can always listen to the menu at 929-250-1110 Ext. 1.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
+ else{
+  const B=phUniq(phLines("B").filter(x=>!phMeat(x))),bk={};phLines("B").forEach(x=>bk[phKey(x)]=1);
+  const A=phUniq(phLines("A")).filter(x=>!bk[phKey(x)]),S2=phUniq(phLines("S").filter(phMeat)),Ad=A.concat(S2),D=phUniq(phLines("D"));
+  L.push(gb+".");if(B.length)L.push(phJoin(B)+".");
+  if(o.r1)L.push(o.r1);
+  if(Ad.length){L.push("Additional for families 2 and up:");L.push(phJoin(Ad)+".")}
+  if(D.length)L.push("Families 5 and up will get an additional grocery box from a local grocery: "+phJoin(D)+".");
+  if(o.sur)L.push(o.sur);
+  L.push("The menu may be changed or updated, especially on produce items.","The menu will be updated every Tuesday.","You can always listen to the menu at 929-250-1110 Ext. 2.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
+ return L.join("\n")}
+function phCur(){const wk=phF(phMon());return PH.row&&PH.row.week==wk?PH.row:null}
+function phText(k){const r=phCur(),m=r&&r[k];return PH.ed[k]!=null?PH.ed[k]:(m&&m.txt!=null?m.txt:phAuto(k))}
+async function phLoad(){if(!sb||PH.loading)return;PH.loading=true;
+ try{const r=await sb.from("app_settings").select("value").eq("key","phone_menus").limit(1);if(r.error)throw r.error;PH.row=(r.data&&r.data[0]&&r.data[0].value)||null;PH.err=""}
+ catch(e){PH.row=null;PH.err="Could not read the phone menus ("+dberr(e)+")."}
+ PH.loading=false;if(S.view=="menu")render()}
+const phEdit=()=>["owner","admin","manager"].indexOf(S.user.role)>=0,phAppr=()=>["owner","admin"].indexOf(S.user.role)>=0;
+async function phPut(k,fn){PH.busy=true;PH.err="";PH.msg="";render();
+ try{const r=await sb.from("app_settings").select("value").eq("key","phone_menus").limit(1);if(r.error)throw r.error;
+  let v=(r.data&&r.data[0]&&r.data[0].value)||{};const wk=phF(phMon());if(v.week!=wk)v={week:wk};v[k]=v[k]||{};fn(v[k]);
+  const u=await sb.from("app_settings").upsert({key:"phone_menus",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;PH.row=v;delete PH.ed[k]}
+ catch(e){PH.err="Not saved: "+dberr(e)}
+ PH.busy=false;render()}
+const phNow=()=>new Date().toLocaleString("en-US",{timeZone:"America/New_York"});
+function phSave(k){const t=document.getElementById("ph_"+k).value;if(!phEdit())return;
+ phPut(k,m=>{m.txt=t;m.status="draft";delete m.by_appr;delete m.at_appr;m.edited=S.user.name+" · "+phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" saved as a draft."})}
+function phAutoBack(k){if(!phEdit()||!confirm("Go back to the automatic text? Your edits to this menu are removed."))return;phPut(k,m=>{delete m.txt;m.status="draft";delete m.by_appr;delete m.at_appr;delete m.edited})}
+function phOpt(k,f){const el=document.getElementById("pho_"+k+"_"+f);if(!el||!phEdit())return;const v=el.value.trim();phPut(k,m=>{m.opts=Object.assign({},m.opts||{});m.opts[f]=v;delete m.txt;m.status="draft";delete m.by_appr;delete m.at_appr})}
+function phApprove(k){if(!phAppr())return;const t=document.getElementById("ph_"+k).value;phPut(k,m=>{m.txt=t;m.status="approved";m.by_appr=S.user.name;m.at_appr=phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" approved."})}
+function phUnappr(k){if(!phAppr())return;phPut(k,m=>{m.status="draft";delete m.by_appr;delete m.at_appr})}
+async function phCopy(k,open){const t=document.getElementById("ph_"+k).value;let ok=false;
+ try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(e2){}}
+ if(open){const w=window.open("https://elevenlabs.io/app/speech-synthesis/text-to-speech","_blank");
+  await phPut(k,m=>{m.sent=(m.sent||[]).concat([{by:S.user.name,at:phNow()}]).slice(-10)});if(!PH.err)PH.msg=ok?"Text copied. ElevenLabs is open: paste it, choose the voice Liam, and generate.":"Could not copy automatically. Select the text in the box and copy it."}
+ else{PH.msg=ok?"Text copied.":"Could not copy automatically. Select the text and copy it.";render()}}
+function phPanel(k,nm){const r=phCur(),m=(r&&r[k])||{},st=m.status=="approved"?"approved":"draft",tx=phText(k),ed=phEdit(),d=Object.assign({},phDefOpt(k),phOpts(k));
+ const txt=m.txt!=null?m.txt:null,dirty=PH.ed[k]!=null&&PH.ed[k]!=(txt!=null?txt:phAuto(k));
+ return `<div class="phc"><div class="pht"><b>${esc(nm)}</b><span class="phs ${st}">${st=="approved"?"Approved":"Draft"}</span></div>
+ <div class="note" style="margin:2px 0 6px">${m.txt!=null?"Edited text":"Automatic text"}${m.edited?" · "+esc(m.edited):""}${st=="approved"?" · approved by "+esc(m.by_appr||"")+" "+esc(m.at_appr||""):""}</div>
+ ${k=="raw"?`<label class="note" style="display:block">Families of 1 meat line (typed by the office)<input id="pho_raw_r1" value="${esc(d.r1)}" ${ed?"":"disabled"} style="width:100%" onchange="phOpt('raw','r1')"></label>`:""}
+ <label class="note" style="display:block;margin-top:6px">Surprise box line (empty = none)<input id="pho_${k}_sur" value="${esc(d.sur)}" ${ed?"":"disabled"} style="width:100%" onchange="phOpt('${k}','sur')"></label>
+ <textarea id="ph_${k}" rows="14" style="width:100%;margin-top:6px" ${ed?"":"readonly"} oninput="PH.ed['${k}']=this.value">${esc(tx)}</textarea>
+ <div class="bar" style="flex-wrap:wrap">${ed?`<button onclick="phSave('${k}')" ${PH.busy?"disabled":""}>Save${dirty?" *":""}</button>`:""}${ed&&m.txt!=null?`<button onclick="phAutoBack('${k}')">Back to automatic</button>`:""}<button onclick="phCopy('${k}')">Copy</button>
+ ${phAppr()?(st=="approved"?`<button onclick="phUnappr('${k}')">Back to draft</button>`:`<button class="pri" onclick="phApprove('${k}')" ${PH.busy?"disabled":""}>Approve</button>`):""}
+ ${ed?`<button class="pri" ${st=="approved"&&!dirty?"":"disabled title=\"Approve the text first\""} onclick="phCopy('${k}',1)">Create recording</button>`:""}</div>
+ ${m.sent&&m.sent.length?`<p class="note" style="margin:4px 0 0">Last sent for recording: ${esc(m.sent[m.sent.length-1].by)} · ${esc(m.sent[m.sent.length-1].at)}</p>`:""}</div>`}
+function phHtml(){if(PH.row===undefined&&!PH.loading)setTimeout(phLoad,0);
+ return `<div class="phm"><div class="phh"><b>Phone menus · week of ${esc(phF(phMon()))}</b><span class="note"> Made from this week's menu. Edit, then Approve. Nothing is recorded until it is approved.</span></div>${PH.msg?`<p class="msg">${esc(PH.msg)}</p>`:""}${PH.err?`<p class="err">${esc(PH.err)}</p>`:""}<div class="phg">${PHK.map(x=>phPanel(x[0],x[1])).join("")}</div></div>`}
 function vMenu(){
  if(!MENU.real)return `<div class="card"><h2>Menu</h2>${MENU.err?`<p class="err">${esc(MENU.err)}</p>`:`<p class="note">Loading the menu…</p>`}</div>`;
  const own=S.user.role=="owner",codes=MENU.order.filter(k=>MENU.lists[k]),code=S.mcode&&MENU.lists[S.mcode]?S.mcode:codes[0];
@@ -597,7 +686,7 @@ function vMenu(){
   <p><button class="pri" onclick="menuSave('${code}')">Save menu ${esc(code)}</button> <button onclick="render()">Undo my edits</button></p></div>`:"";
  return `<div class="card mhero"><div><h2 style="margin:0">Menu · ${esc(MENU.week)}</h2><p class="note" style="margin:4px 0 0">What each box code gets this week. Click the box code tag on any customer to see that customer's menu. Saved in the database; only the admin can edit it.</p></div>
   <div class="mst"><div><b>${codes.length}</b><span>menus</span></div><div><b>${total}</b><span>different items</span></div></div></div>
- <div class="card">${tabs}</div>
+ <div class="card phrow"><div class="phtabs">${tabs}</div>${phHtml()}</div>
  <div class="card mcard" style="--c:${col(code)}"><div class="mtop"><div class="lt">${esc(code)}</div><div><h2 style="margin:0">Menu ${esc(code)}</h2><div class="note">${m.lines.length} items${cnt[code]!=null&&S.user&&S.user.role=="owner"?" · "+cnt[code]+" boxes to prepare":""}</div></div><button style="margin-left:auto" onclick="menuPrint('${esc(code)}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg>Print</button></div>
   ${chips.length?`<div class="chips">${chips.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div>`:""}
   ${m.lines.length?`<div class="mgrid">${m.lines.map((x,i)=>`<div class="mit"><span class="mn">${i+1}</span><span>${esc(x)}</span></div>`).join("")}</div>`:`<p class="no">Nothing on the menu yet for code ${esc(code)} this week.</p>`}</div>
