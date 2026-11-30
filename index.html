@@ -160,7 +160,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b610">
+<meta name="build" content="b611">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2759,10 +2759,47 @@ async function prodMailOpen(g){
 /* b571: the owner's New list Dashboard publishes only COUNTS (no customer data); the Dashboard shows them read-only to Admin */
 function nlPubSched(o){const j=JSON.stringify(o);if(j===NL.pubLast)return;NL.pubLast=j;clearTimeout(NL.pubT);NL.pubT=setTimeout(()=>{try{sb.from("app_settings").upsert({key:"newlist_summary",value:Object.assign({at:new Date().toISOString()},o),updated_at:new Date().toISOString()}).then(()=>{},()=>{})}catch(e){}},3000)}
 function nlSumLoad(){if(!S.real||!sb||S.nlS!==undefined)return;S.nlS=null;sb.from("app_settings").select("value").eq("key","newlist_summary").limit(1).then(r=>{S.nlS=(r.data&&r.data[0]&&r.data[0].value)||false;if(S.view=="dashboard")render()},()=>{S.nlS=false})}
-function vNl(){if(!S.user||!/^(owner|admin)$/.test(S.user.role))return "";nlSumLoad();const v=S.nlS;if(!v)return "";
+/* Dashboard card "New list · next week": worked out live (customers + pending Changes-page requests for next week). Box-settings popup = in-house testing only, kept in this browser, never saved to live data. */
+const nxLabel=()=>nwDate().toLocaleDateString("en-US",{month:"short",day:"numeric"});
+function NXT(){try{const t=JSON.parse(localStorage.getItem("nx_test")||"null");return t&&t[1]?t:null}catch(e){return null}}
+function nxCalc(ts){
+ const keep={};for(let n=1;n<=10;n++)keep[n]=SET[n].slice();
+ try{if(ts)for(let n=1;n<=10;n++)SET[n]=ts[n].slice();
+  const ex=l=>Object.keys(EXTRA[l]||{}).reduce((t,a)=>t+(+EXTRA[l][a]||0),0),ew=nwk(),cn={},co={},cnt={food:0,area:0,mid:0,addr:0};let nreq=0,fam=0,ppl=0,box=0,pplN=0,boxN=0;
+  const add=(m,code)=>String(code).split(" ").forEach(l=>{if(l)m[l]=(m[l]||0)+1});
+  const act=cust.filter(c=>c.active);
+  act.forEach(c=>{const hhn=Number.isInteger(c.hh)&&c.hh>=1;pplN+=c.hh||0;if(c.base=="box")boxN++;if(hhn)add(co,cdOf(c));
+   const p={food:c.food,base:c.base,area:c.area,mid:c.mid},n=c.next&&(!c.next.ew||c.next.ew==ew)?c.next:null;let moved=false;
+   if(n){nreq++;if(n.food=="mid"){p.mid=true;cnt.mid++;moved=true}else if(n.food){p.food=n.food;p.base=n.base||p.base;p.mid=false;cnt.food++;moved=true}if(n.area){p.area=n.area;cnt.area++}if(n.a||n.addr)cnt.addr++}
+   fam++;ppl+=c.hh||0;if(p.base=="box")box++;
+   if(hhn)add(cn,(c.bc&&!moved&&!ts)?c.bc:(c.bc&&!moved)?c.bc:codesFor(p.food,c.hh,p.area,p.mid,p.base))});
+  const L=LET.map(l=>[l,(cn[l]||0)+ex(l),(co[l]||0)+ex(l)]).filter(x=>x[1]||x[2]);
+  return {lab:nxLabel(),fam:[fam,act.length],ppl:[ppl,pplN],box:[box,boxN],meals:[fam-box,act.length-boxN],L:L,nreq:nreq,cnt:cnt}}
+ finally{for(let n=1;n<=10;n++)SET[n]=keep[n]}}
+function nxOpen(){S.nxPop=true;render()}
+function nxClose(){S.nxPop=false;render()}
+function nxReset(){try{localStorage.removeItem("nx_test")}catch(e){}S.nxPop=false;S.nxErr="";render()}
+function nxSave(){
+ const nw={};let bad="";
+ for(let n=1;n<=10;n++){nw[n]=[];for(let ci=0;ci<6;ci++){const v=document.getElementById("nx_"+n+"_"+ci).value.trim().replace(/\s+/g," ").toUpperCase();
+  if(!v||v.split(" ").some(t=>!OKT.has(t)&&!(ci==5&&MNOK.has(t)))){bad="Household "+n+", "+FCOL[ci][1]+": use only A B C D E F G H 3 5 S M L"+(ci==5?" or MN1 MN2 MN3+":"")+" separated by spaces."}nw[n].push(v)}}
+ if(bad){S.nxErr=bad;render();return}
+ let same=true;for(let n=1;n<=10;n++)if(nw[n].join("|")!=SET[n].join("|"))same=false;
+ try{if(same)localStorage.removeItem("nx_test");else localStorage.setItem("nx_test",JSON.stringify(nw))}catch(e){}
+ S.nxErr="";S.nxPop=false;render()}
+function nxPopup(){
+ const cur=NXT()||SET,rows=[1,2,3,4,5,6,7,8,9,10].map(n=>`<tr><td><b>${n}</b></td>${[4,1,0,2,3,5].map(ci=>`<td><input id="nx_${n}_${ci}" value="${esc(cur[n][ci])}" style="width:64px;font-size:11px;padding:2px 3px;font-weight:700;text-align:center"></td>`).join("")}</tr>`).join("");
+ return `<div class="ov" style="z-index:60" onclick="if(event.target==this)nxClose()"><div class="mod" style="max-width:600px;width:96vw;padding:18px;max-height:92vh;overflow:auto"><div style="font-size:17px;font-weight:700">Box settings · test only</div>
+ <p class="note">For in-house testing. What you type here only changes the numbers on this card, in this browser. It is never saved to the live box settings and changes no customer, label, delivery or billing.</p>
+ <div class="wrap"><table style="font-size:11px"><tr><th>HH</th>${[4,1,0,2,3,5].map(ci=>`<th>${FCOL[ci][1]}</th>`).join("")}</tr>${rows}</table></div>
+ ${S.nxErr?`<p class="err">${esc(S.nxErr)}</p>`:""}
+ <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="pri" onclick="nxSave()">Show these numbers</button><button onclick="nxReset()">Reset to live settings</button><button onclick="nxClose()">Close</button></div></div></div>`}
+function vNl(){if(!S.user||!/^(owner|admin)$/.test(S.user.role)||!S.real||!cust.length)return "";nlSumLoad();
+ const lab=nxLabel(),v=S.nlS,ts=NXT(),pub=!ts&&v&&v.lab==lab,X=pub?v:nxCalc(ts);
  const dl=(a,b)=>{const d=a-b;return d?`<span class="note" style="color:${d>0?"#067647":"#b42318"}">${d>0?"+":""}${d} vs now (${b.toLocaleString()})</span>`:""},kp=(l,x)=>`<div class="kpi"><span class="note">${l}</span><b>${x[0].toLocaleString()}</b>${dl(x[0],x[1])}</div>`;
- const at=v.at?new Date(v.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
- return `<div class="card"><h2>New list · next week${v.lab?" ("+esc(v.lab)+")":""}</h2><p class="note">Read only. Numbers from the list the owner is preparing${at?" (updated "+esc(at)+")":""}. Nothing here changes customers or billing.</p><div class="kpis">${kp("Families",v.fam)}${kp("People",v.ppl)}${kp("Box",v.box)}${kp("Meals",v.meals)}</div>${(v.L||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${v.L.map(x=>`<div style="border:1px solid var(--ln);border-radius:10px;padding:5px 12px;text-align:center;min-width:56px"><div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">${esc(x[0])}</div><div style="font-size:19px;font-weight:700;line-height:1.15">${(+x[1]).toLocaleString()}</div>${x[1]!==x[2]?`<div style="font-size:11px;color:${x[1]>x[2]?"#067647":"#b42318"}">${x[1]>x[2]?"+":""}${x[1]-x[2]}</div>`:""}</div>`).join("")}</div>`:""}</div>`}
+ const at=pub&&v.at?new Date(v.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"",cn=X.cnt||{},parts=[cn.food?cn.food+" food/type":"",cn.area?cn.area+" area":"",cn.mid?cn.mid+" Middleton":"",cn.addr?cn.addr+" new address":""].filter(Boolean);
+ const chg=pub?"":`<p style="margin:8px 0 0"><a href="#" onclick="go('changes');return false" style="font-weight:600">${X.nreq?X.nreq+" change"+(X.nreq==1?"":"s")+" from the Changes page (since Sunday 7 pm)":"No changes from the Changes page yet"}</a>${parts.length?` <span class="note">· ${parts.join(" · ")}</span>`:""}</p>`;
+ return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><h2>New list · next week (${esc(lab)})</h2><button onclick="nxOpen()" style="padding:4px 10px;font-size:12px;min-height:30px">Box settings (test)</button></div>${ts?`<p style="margin:4px 0"><span class="tag" style="background:#fff4e5;color:#b54708;border:1px solid #f7c98b">Testing box settings · not live</span> <button onclick="nxReset()" style="padding:2px 8px;font-size:12px;min-height:26px">Reset</button></p>`:""}<p class="note">Read only. ${pub?"Numbers from the list the owner is preparing"+(at?" (updated "+esc(at)+")":""):"Live numbers: today's customers plus the changes on the Changes page for next week"}. Nothing here changes customers or billing.</p><div class="kpis">${kp("Families",X.fam)}${kp("People",X.ppl)}${kp("Box",X.box)}${kp("Meals",X.meals)}</div>${chg}${(X.L||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${X.L.map(x=>`<div style="border:1px solid var(--ln);border-radius:10px;padding:5px 12px;text-align:center;min-width:56px"><div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">${esc(x[0])}</div><div style="font-size:19px;font-weight:700;line-height:1.15">${(+x[1]).toLocaleString()}</div>${x[1]!==x[2]?`<div style="font-size:11px;color:${x[1]>x[2]?"#067647":"#b42318"}">${x[1]>x[2]?"+":""}${x[1]-x[2]}</div>`:""}</div>`).join("")}</div>`:""}${S.nxPop?nxPopup():""}</div>`}
 function nlProdView(){
  const H=esc,useDraft=NL.useDraft!==false&&!!nlDD(),J=nlProj(useDraft),now=cust.filter(c=>c.active),list=[...J.P.values()];
  const cn={},cx={};LET.forEach(l=>{cn[l]={};cx[l]={}});
