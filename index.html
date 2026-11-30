@@ -160,7 +160,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b615">
+<meta name="build" content="b616">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -537,11 +537,19 @@ function uiConfirm(msg,o){o=o||{};return new Promise(res=>{
  document.addEventListener("keydown",kd);document.body.appendChild(d)})}
 /* A change (approval, household, type, switch off) lands for the UPCOMING week only. Before it, last week's customers are saved (frozen) so its billing never moves. */
 function upKey(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+((8-d.getDay())%7||7));return wkKey(d)}
+/* A family merged on the Duplicates tab is still billed as separate lines (one per original row; the 2nd, 3rd... get "(2)", "(3)"). Built when a list is approved; saved in app_settings "bill_split". */
+function nlSplitBuild(D){const m={};if(!D||!Array.isArray(D.mlog))return m;
+ D.mlog.forEach(g=>{const ks=[g.k].concat(g.o||[]),L=ks.map(k=>(D.rows||[]).find(r=>nk(r.agency_ref||r.ref)==k)).filter(Boolean);if(L.length<2)return;
+  m[L[0].agency+"|"+L[0].agency_ref]=L.map(r=>({n:r.name||"",base:r.base,food:r.food||(r.base=="box"?"raw":"meals"),hh:Number(r.hh)||1,enh:Number(r.enh)||0}))});return m}
+async function nlSplitSave(D){try{const v={w:D.label||"",m:nlSplitBuild(D)};const r=await sb.from("app_settings").upsert({key:"bill_split",value:v,updated_at:new Date().toISOString()});if(!r.error)S.bsplit=v}catch(e){}}
+function billLines(c,enh){const sp=S.bsplit&&S.bsplit.m&&S.bsplit.m[c.agency+"|"+c.ref];if(!Array.isArray(sp)||sp.length<2)return [{agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:enh==null?(c.enh||0):enh}];
+ return sp.map((q,j)=>({agency_ref:j?c.ref+" ("+(j+1)+")":c.ref,name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0}))}
 async function billFreeze(){
  if(!S.real||!sb||!S.user||S.user.role!="owner")return;
  const u=upKey(),prev=new Date(u.getTime()-7*864e5);prev.setHours(0,0,0,0);const t=prev.getTime(),wk=isoD(prev);
  const ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);if(ex.error)throw ex.error;if(ex.count>0)return;
- const rows=cust.filter(c=>c.agency!="SM"&&(c.active||(c.offFrom&&t<c.offFrom))).map(c=>({week:wk,agency:c.agency,agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:c.enh||0}));
+ if(S.bsplit===undefined){try{const g=await sb.from("app_settings").select("value").eq("key","bill_split").maybeSingle();S.bsplit=(g.data&&g.data.value)||null}catch(e){}}
+ const rows=cust.filter(c=>c.agency!="SM"&&(c.active||(c.offFrom&&t<c.offFrom))).flatMap(c=>billLines(c).map(l=>Object.assign({week:wk,agency:c.agency},l)));
  for(let i=0;i<rows.length;i+=500){const r=await sb.from("billing_snap").upsert(rows.slice(i,i+500),{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(r.error)throw r.error}
  BILL.snap=BILL.snap||{};BILL.snap[t]=rows}
 async function toggleActive(id){
@@ -1560,8 +1568,8 @@ function billListRows(rows){
   if(H&&H.length){const nk=v=>String(v||"").toLowerCase().replace(/\s/g,""),byRef={};cust.forEach(c=>byRef[nk(c.ref)]=c);
    H.filter(h=>h.in_list).forEach(h=>{const c=byRef[nk(h.ref)]||{},pr=proof[t+"|"+h.company+"|"+h.ref],q=String(h.request||"").toLowerCase(),base=/box/i.test(h.food_type)?"box":"meals",hh=+h.hh||+c.hh||1,food=/raw/.test(q)?(/no\s*beef/.test(q)?"rawnb":"raw"):/shabbos/.test(q)?"shabbos":/supper/.test(q)?"supper":"meals";
     out.push({order_id:"sheet",delivered_at:mid.toISOString(),agency:h.company,agency_ref:h.ref,name:c.name||h.ref,base:base,food:food,hh:hh,enh:0,boxes:base=="box"?hh:1,letters:"",receipt_url:pr?pr.receipt_url||"":"",photo_urls:pr?pr.photo_urls||[]:[]})});return}
-  cust.filter(c=>c.active||(c.offFrom&&t<c.offFrom)).forEach(c=>{const pr=proof[t+"|"+c.agency+"|"+c.ref];
-   out.push({order_id:"sheet",delivered_at:mid.toISOString(),agency:c.agency,agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:0,boxes:c.base=="box"?c.hh:1,letters:"",receipt_url:pr?pr.receipt_url||"":"",photo_urls:pr?pr.photo_urls||[]:[]})})});
+  cust.filter(c=>c.active||(c.offFrom&&t<c.offFrom)).forEach(c=>{billLines(c,0).forEach(l=>{const pr=proof[t+"|"+c.agency+"|"+l.agency_ref]||proof[t+"|"+c.agency+"|"+c.ref];
+   out.push({order_id:"sheet",delivered_at:mid.toISOString(),agency:c.agency,agency_ref:l.agency_ref,name:l.name,base:l.base,food:l.food,hh:l.hh,enh:0,boxes:l.base=="box"?l.hh:1,letters:"",receipt_url:pr?pr.receipt_url||"":"",photo_urls:pr?pr.photo_urls||[]:[]})})})});
  return out.filter(r=>r.agency!="SM")}
 function bSnapRow(t,r){const a=(BILL.snap||{})[t];return a&&a.find(x=>x.agency==r.co&&x.agency_ref==r.id)||null}
 function bEdit(t,co,ref,c,k){
@@ -1896,7 +1904,7 @@ async function loadDB(){
    cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,noSmsC:!!c.no_sms_cell,cin:c.cin||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
     auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})});
   const byU={};cust.forEach(c=>byU[c.uuid]=c);
-  try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
+  try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="bill_split")S.bsplit=r.value||null;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
   try{const rq=await pReq;rq.forEach(r=>{const c=byU[r.customer_id];if(c)c.next=Object.assign({},r.payload,{rid:r.id,ew:r.effective_week,at:new Date(r.requested_at).toLocaleDateString()})})}catch(e){}
   zipIdxBuild();try{
   cust.forEach(c=>{const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}})}finally{ZI=null}
@@ -2641,7 +2649,7 @@ async function nlDelWeek(){
   NL.ws="cur";NL.view="draft";await nlSave();NL.msg="Tab Week "+lab+" deleted."}catch(e){NL.err="Not deleted: "+dberr(e)}
  render()}
 async function nlFinishWeek(keepMsg){
- if(NL.ws=="next"){const D1=NL.d;D1.label=D1.label||((NL.W.cur&&NL.W.cur.label)==nlMon(0)?nlMon(1):nlMon(0));await nlArchive(NL.W.prev);NL.W.prev=NL.W.cur;NL.W.cur=D1;NL.W.next=null;NL.ws="cur";NL.view="draft";NL.msg=(keepMsg?NL.msg+" ":"")+"Everything is approved. This list is now saved as the tab Week "+D1.label+". (Two-case families and skipped rows are held back by design.)"}
+ if(NL.ws=="next"){const D1=NL.d;D1.label=D1.label||((NL.W.cur&&NL.W.cur.label)==nlMon(0)?nlMon(1):nlMon(0));await nlArchive(NL.W.prev);await nlSplitSave(D1);NL.W.prev=NL.W.cur;NL.W.cur=D1;NL.W.next=null;NL.ws="cur";NL.view="draft";NL.msg=(keepMsg?NL.msg+" ":"")+"Everything is approved. This list is now saved as the tab Week "+D1.label+". (Two-case families and skipped rows are held back by design.)"}
  else NL.msg=(keepMsg?NL.msg+" ":"")+"Everything in this week is approved.";
  await nlSave()}
 async function nlApplyDo(cat){
