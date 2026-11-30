@@ -160,7 +160,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b617">
+<meta name="build" content="b618">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4174,6 +4174,8 @@ function dvPick(){return dvRows().rows.filter(r=>!DV.off[r.c.uuid||r.c.id])}
 async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
  try{let rows;try{rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at,line",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}catch(e0){rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}
+  try{const dd=await sb.from("app_settings").select("value").eq("key","delivery_deleted").limit(1);DV.del=(dd.data&&dd.data[0]&&dd.data[0].value&&typeof dd.data[0].value=="object")?dd.data[0].value:{}}catch(e){DV.del=DV.del||{}}
+  rows=rows.filter(r=>!(DV.del||{})[r.batch||r.delivery_date]);
   DV.sent={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1));DV.loaded=true;DV.err=""}
  catch(e){DV.err="Could not read what was already sent ("+dberr(e)+"). If this says the table is missing, the database update for this page has not been run yet."}
 try{const r=await sb.rpc("archive_tabs");if(!r.error)DV.arch=(r.data||[])}catch(e){}
@@ -4326,7 +4328,7 @@ function vPrev(){
   const L=dvTabLines(cur);
   if(cur.src=="arch"&&!L&&!DV.archLoading)setTimeout(()=>dvOpenArch(cur.k),0);
   if(!BILL.impAll&&!BILL.impLoading)setTimeout(loadImpAll,0);
-  return dvTabs()+`<div class="card"><div class="bar" style="align-items:center;flex-wrap:wrap"><button onclick="DV.ptab=null;render()">← Back to the weeks</button>${DV.ren==cur.k?`<input id="dv_rn" value="${esc(cur.name||"")}" style="width:240px"><button class="pri" onclick="dvRenameSave()">Save name</button><button onclick="DV.ren=null;render()">Cancel</button>`:`<h2 style="margin:0">${esc(cur.name||cur.k)}</h2><button onclick="DV.ren='${esc(cur.k)}';render()">Rename</button>`}<span class="note">${cur.n.toLocaleString()} deliveries${cur.at?" · sent "+esc(fdate(cur.at)):""}${podNote(cur,L)}</span><button class="pri" onclick="dvPrevCsv('${esc(cur.k).replace(/'/g,"\\'")}')" ${L?"":"disabled"}>Download CSV</button></div>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
+  return dvTabs()+`<div class="card"><div class="bar" style="align-items:center;flex-wrap:wrap"><button onclick="DV.ptab=null;render()">← Back to the weeks</button>${DV.ren==cur.k?`<input id="dv_rn" value="${esc(cur.name||"")}" style="width:240px"><button class="pri" onclick="dvRenameSave()">Save name</button><button onclick="DV.ren=null;render()">Cancel</button>`:`<h2 style="margin:0">${esc(cur.name||cur.k)}</h2><button onclick="DV.ren='${esc(cur.k)}';render()">Rename</button>${S.user&&S.user.role=="owner"?`<button onclick="dvDelBatch('${esc(cur.k).replace(/'/g,"\\'")}')" style="color:#b42318;border-color:#f1b5ae">Delete</button>`:""}`}<span class="note">${cur.n.toLocaleString()} deliveries${cur.at?" · sent "+esc(fdate(cur.at)):""}${podNote(cur,L)}</span><button class="pri" onclick="dvPrevCsv('${esc(cur.k).replace(/'/g,"\\'")}')" ${L?"":"disabled"}>Download CSV</button></div>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
   ${L?`<div style="overflow:auto;margin-top:10px"><table class="tl"><tr><th>POD links</th>${PHEAD.map(h=>`<th>${h}</th>`).join("")}</tr>${L.map(r=>{const pl=podFor(r,cur.d);return `<tr><td style="white-space:nowrap">${pl==null?`<span class="note">${BILL.impErr?"?":"…"}</span>`:pl.length?pl.map((u,i)=>LNK(u,"POD"+(pl.length>1?" "+(i+1):""))).join(" · "):`<span class="note">–</span>`}</td>${PKEYS.map(k=>{const v=r[k];return `<td title="${esc(v)}">${esc(v)}</td>`}).join("")}</tr>`}).join("")}</table></div>`:`<p class="note">Opening…</p>`}</div>`}
  const W={};T.forEach(t=>{if(!t.d)return;const w=dvWk(t.d),k=isoD(w);(W[k]=W[k]||{k:k,w:w,tabs:[]}).tabs.push(t)});
  const ws=Object.values(W).sort((a,b)=>a.k<b.k?1:-1);
@@ -4334,6 +4336,15 @@ function vPrev(){
   ${ws.length?ws.map(x=>{const open=DV.pwk==x.k,n=x.tabs.reduce((a,t)=>a+t.n,0),tabs=x.tabs.slice().sort((a,b)=>(a.name||a.k)<(b.name||b.k)?-1:1);
    return `<div class="wkrow${open?" open":""}"><button class="wkh" onclick="DV.pwk=${open?"null":`'${x.k}'`};render()"><span class="wkc">${open?"▾":"▸"}</span><b>${esc(dvWkLbl(x.w))}</b><span class="note">${x.tabs.length} tab${x.tabs.length==1?"":"s"} · ${n.toLocaleString()} deliveries</span></button>
    ${open?`<div class="chps" style="padding:4px 4px 12px 30px">${tabs.map(t=>`<button class="chp" style="background:#fff" onclick="${t.src=="arch"?`DV.pwk='${x.k}';dvOpenArch('${esc(t.k).replace(/'/g,"\\'")}')`:`dvOpenTab('${esc(t.k)}','${x.k}')`}"><span>${esc(t.name||t.k)}</span><small>${t.n}</small></button>`).join("")}</div>`:""}</div>`}).join(""):(!DV.loaded?`<p class="no">${DV.err?esc(DV.err)+' <button onclick="DV.err=\'\';loadSends()">Try again</button>':"Loading previous deliveries…"}</p>`:`<p class="no">Nothing here yet. Confirm a list on "New delivery", or import the old tabs on the Import page.</p>`)}</div>`}
+async function dvDelBatch(k){
+ const t=dvAllTabs().find(x=>x.k==k);if(!t||!S.user||S.user.role!="owner")return;
+ const ok=await uiConfirm("Delete the list "+(t.name||t.k)+"?\n\n"+t.n.toLocaleString()+" deliveries"+(t.at?" sent "+fdate(t.at):"")+".\n\nThe list disappears from Previous deliveries, and these customers show as NOT sent again on New delivery. The file you already downloaded is not changed. It is only hidden (kept in the database and in History), so it can be brought back.",{ok:"Yes, delete this list",danger:true});
+ if(!ok)return;
+ try{const g=await sb.from("app_settings").select("value").eq("key","delivery_deleted").maybeSingle();const v=Object.assign({},(g.data&&g.data.value)||{});v[t.bk]={at:new Date().toISOString(),by:S.user.name||"",name:t.name||"",n:t.n};
+  const r=await sb.from("app_settings").upsert({key:"delivery_deleted",value:v,updated_at:new Date().toISOString()});if(r.error)throw r.error;
+  DV.ptab=null;DV.del=v;await loadSends();S.msg="List deleted: "+(t.name||t.k)+".";S.err=""}
+ catch(e){S.err="Not deleted: "+dberr(e);S.msg=""}
+ render()}
 function dvRenameSave(){const k=DV.ren,t=dvAllTabs().find(x=>x.k==k),e=document.getElementById("dv_rn");if(!t||!e)return;const nm=e.value.trim().replace(/[\\\/:*?"<>|]+/g,"-").slice(0,80);if(!nm)return;DV.names=DV.names||{};DV.names[t.bk]=nm;DV.ren=null;dvSaveNames();render()}
 function dvPrevCsv(k){
  const t=dvAllTabs().find(x=>x.k==k),L=t&&dvTabLines(t);if(!L)return;
