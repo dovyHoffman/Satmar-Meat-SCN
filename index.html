@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b636">
+<meta name="build" content="b637">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2646,15 +2646,32 @@ async function nlFiles(files){
 /* add-ons file: people on this week's list get the file's household ADDED; anyone not on the list is a new customer */
 function nlAddFind(D,ref,file){const pre=(/^\s*([A-Za-z]{2,4})\b/.exec(String(file))||[])[1];const all=(D.rows||[]).filter(r=>nk(r.agency_ref)==nk(ref));return (pre&&all.find(r=>String(r.agency||"").toUpperCase()==pre.toUpperCase()))||all[0]||null}
 const nlAddCust=(ag,ref)=>cust.find(c=>String(c.agency||"").toUpperCase()==String(ag||"").toUpperCase()&&nk(c.ref)==nk(ref));
+/* an add-on row whose ID is not in the system: look for the same family under another ID (same agency, same name, same household as "was") */
+function nlAddCand(r,was){const words=String(r.name||"").toLowerCase().split(/[^a-z]+/).filter(x=>x.length>1);if(!words.length)return [];
+ return cust.filter(c=>c.active&&String(c.agency||"").toUpperCase()==String(r.agency||"").toUpperCase()&&nk(c.ref)!=nk(r.agency_ref)&&Number(c.hh)==Number(was)&&words.every(x=>String(c.name||"").toLowerCase().split(/[^a-z]+/).indexOf(x)>=0))}
+function nlAddFixHtml(){if(!(S.user&&S.user.role=="owner"&&NL.ws=="cur"))return "";let P;try{P=nlAddPlan()}catch(e){return ""}if(!P.fix||!P.fix.length)return "";const H=esc;
+ return `<div style="margin:10px 0 0;padding:10px 12px;border:1px solid #f59e0b;border-radius:10px;background:color-mix(in srgb,#f59e0b 8%,var(--card))"><b>Not found by ID</b> <span class="note">· nothing changes until you press a button.</span>${P.fix.map(f=>{const k=encodeURIComponent(f.key),e=nlEff({r:f.r,k:nlKey(f.r)});
+  return `<div style="margin-top:8px"><b>${H(f.r.agency_ref)}</b> · ${H(f.r.name)} · household ${H(String(f.was))} → ${H(String(e.hh))}${f.cd.length?f.cd.map((c,i)=>`<div style="margin:4px 0 0 10px">Found in your customers: <b>${H(c.name)}</b> · ${H(c.ref)} · ${c.base=="box"?"Box":"Meals"} · household ${c.hh}${c.area?" · "+H(String(c.area)):""}<div class="bar" style="margin-top:4px"><button onclick="nlAddFix(decodeURIComponent('${k}'),${i},'old')">Apply to the old ID (${H(c.ref)})</button><button class="pri" onclick="nlAddFix(decodeURIComponent('${k}'),${i},'new')">Change the ID to ${H(f.r.agency_ref)} and apply</button></div></div>`).join(""):`<div class="note" style="margin-left:10px">No similar customer found. It stays skipped.</div>`}</div>`}).join("")}</div>`}
+async function nlAddFix(key,idx,mode){const D=NL.d;if(!D||NL.busy||!S.user||S.user.role!="owner")return;let P;try{P=nlAddPlan()}catch(e){return}
+ const f=(P.fix||[]).find(x=>x.key==key),c=f&&f.cd[idx];if(!c)return;NL.err="";NL.msg="";
+ if(mode=="old"){D.idFix=D.idFix||{};D.idFix[key]={uuid:c.uuid,ref:c.ref};try{await nlSave();NL.msg="The add-on for "+f.r.agency_ref+" will be applied to "+c.name+" ("+c.ref+") when you press Approve. Nothing is changed yet. The next file with "+f.r.agency_ref+" will ask again."}catch(e){NL.err="Not saved: "+dberr(e)}render();return}
+ if(cust.some(q=>q!==c&&String(q.agency||"").toUpperCase()==String(c.agency||"").toUpperCase()&&nk(q.ref)==nk(f.r.agency_ref))){NL.err="Another customer already has the ID "+f.r.agency_ref+". Nothing was changed.";render();return}
+ if(!await uiConfirm("Change the ID of "+c.name+" from "+c.ref+" to "+f.r.agency_ref+"?\n\nOnly the ID changes (household, type and address stay). Bills of past weeks stay under the old ID. The add-on is applied when you press Approve.",{ok:"Yes, change the ID"}))return;
+ NL.busy=true;render();
+ try{const u=await sb.from("customers").update({agency_ref:f.r.agency_ref}).eq("id",c.uuid);if(u.error)throw u.error;
+  LG(c.name,"ID",c.ref,f.r.agency_ref);await loadDB();NL.msg="ID changed: "+c.name+" is now "+f.r.agency_ref+". Press Approve to apply the add-on."}
+ catch(e){NL.err="Not changed: "+dberr(e)}
+ NL.busy=false;render()}
 function nlAddPlan(){
  const D=NL.d,P={up:[],nw:[],skip:[]};if(!D)return P;D.apOn=D.apOn||{};
  (D.addLog||[]).forEach(l=>{
   (l.up||[]).forEach(x=>{const r=nlAddFind(D,x[0],l.file);if(!r){P.skip.push(x[0]+": not found in the list");return}
-   const key=String(r.agency).toUpperCase()+"|"+nk(r.agency_ref),k=nlKey(r),e=nlEff({r:r,k:k}),c=nlAddCust(r.agency,r.agency_ref),ap=D.apOn[key]||{d:0,e:0};
-   if(!c){P.skip.push(r.agency_ref+": not in your customers");return}
+   const key=String(r.agency).toUpperCase()+"|"+nk(r.agency_ref),k=nlKey(r),e=nlEff({r:r,k:k});let c=nlAddCust(r.agency,r.agency_ref);const ap=D.apOn[key]||{d:0,e:0};let fixRef=null;
+   if(!c){const fx=D.idFix&&D.idFix[key];if(fx){c=cust.find(q=>q.uuid==fx.uuid);if(c)fixRef=c.ref}}
+   if(!c){P.skip.push(r.agency_ref+": not in your customers");(P.fix=P.fix||[]).push({key:key,r:r,was:x[1],cd:nlAddCand(r,x[1])});return}
    const delta=(Number(e.hh)||0)-(Number(x[1])||0),need=delta-(ap.d||0),enhNeed=(Number(x[3])||0)-(ap.e||0);
    if(!need&&!enhNeed)return;
-   P.up.push({key:key,r:r,c:c,need:need,enhNeed:enhNeed,delta:delta,enhTot:Number(x[3])||0,target:(Number(c.hh)||0)+need,name:c.name})});
+   P.up.push({key:key,r:r,c:c,fixRef:fixRef,need:need,enhNeed:enhNeed,delta:delta,enhTot:Number(x[3])||0,target:(Number(c.hh)||0)+need,name:c.name})});
   (l.added||[]).forEach(ref=>{const r=nlAddFind(D,ref,l.file);if(!r){P.skip.push(ref+": not found in the list");return}
    const key=String(r.agency).toUpperCase()+"|"+nk(r.agency_ref),k=nlKey(r),e=nlEff({r:r,k:k}),c=nlAddCust(r.agency,r.agency_ref);
    if(c){const ap=D.apOn[key];if(ap&&ap.n&&Number(c.hh)!==Number(e.hh)&&Number(e.hh)>=1)P.up.push({key:key,r:r,c:c,need:0,enhNeed:0,set:Number(e.hh),target:Number(e.hh),name:c.name,isNew:true});return}
@@ -2686,7 +2703,7 @@ async function nlApplyAddOns(){
    try{const u=upKey(),prev=new Date(u.getTime()-7*864e5);prev.setHours(0,0,0,0);const wk=isoD(prev),ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);
     if(!ex.error&&ex.count>0){const sr=[];P.nw.forEach((x,i)=>{const o=rows[i],cs=x.r.cases;if(Array.isArray(cs)&&cs.length>1){/* two cases: billed as two separate lines (the second gets "(2)" like the sheet imports) */cs.forEach((q,j)=>sr.push({week:wk,agency:o.agency,agency_ref:j?o.agency_ref+" ("+(j+1)+")":o.agency_ref,name:o.name,base:q.base,food:q.food||o.food,hh:q.hh||q.enh||1,enh:q.enh||0}))}else sr.push({week:wk,agency:o.agency,agency_ref:o.agency_ref,name:o.name,base:o.base,food:o.food,hh:o.hh,enh:o.enh||0})});const q=await sb.from("billing_snap").upsert(sr,{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error}}catch(e){throw new Error("The new customers were saved, but could not be added to this week's billing: "+dberr(e))}}
   await billFreeze();
-  const items=P.up.map(x=>({agency:x.r.agency,ref:x.r.agency_ref,hh:x.target,enh:x.enhNeed?(Number(x.c.enh)||0)+x.enhNeed:null}));
+  const items=P.up.map(x=>({agency:x.r.agency,ref:x.fixRef||x.r.agency_ref,hh:x.target,enh:x.enhNeed?(Number(x.c.enh)||0)+x.enhNeed:null}));
   let n=0;if(items.length){const q=await sb.rpc("apply_list_draft",{p:items});if(q.error)throw q.error;n=q.data||0}
   D.apOn=D.apOn||{};P.up.forEach(x=>{const a=D.apOn[x.key]||{d:0,e:0};if(!x.isNew){a.d=x.delta;a.e=x.enhTot}D.apOn[x.key]=a});P.nw.forEach(x=>{D.apOn[x.key]=Object.assign(D.apOn[x.key]||{d:0,e:0},{n:1})});
   D.apAt=new Date().toISOString();await nlSave();await loadDB();
@@ -2701,7 +2718,7 @@ function nlAddView(D){
   const up=l.up||[],ad=l.added||[];
   return `<div style="margin:8px 0;padding:8px 10px;border:1px solid var(--ln);border-radius:10px"><b>${H(l.file)}</b> ${S.user&&S.user.role=="owner"&&NL.ws=="cur"?`<button onclick="nlAddUndo(${li})" style="float:right;padding:2px 10px">Remove file</button>`:""}<span class="note">· ${up.length} households raised · ${ad.length} new customers${l.at?" · "+H(new Date(l.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</span>
   ${up.length?`<div class="wrap"><table style="font-size:13px"><tr><th>ID</th><th>Name</th><th>Type</th><th>Menu</th><th>Was</th><th>Now</th></tr>${up.map(x=>{const r=find(x[0],l.file);return `<tr><td>${H(x[0])}</td><td>${H(r?r.name:"")}</td><td>${r?(r.base=="box"?"Box":"Meals"):""}</td><td>${r?H(optName(r.base,r.food)||""):""}</td><td>${x[1]}</td><td>${inp(r)}</td></tr>`}).join("")}</table></div>`:""}
-  ${ad.length?`<div class="wrap"><table style="font-size:13px"><tr><th>New customer ID</th><th>Name</th><th>Type</th><th>Menu</th><th>Household</th></tr>${ad.map(ref=>{const r=find(ref,l.file);const cs=r&&r.cases&&r.cases.length>1?`<div class="note">Two cases: ${r.cases.map(q=>(q.base=="box"?"Box":"Meals")+" "+(q.hh||q.enh||"")).join(" + ")}</div>`:"";return `<tr><td>${H(ref)}</td><td>${H(r?r.name:"")}</td><td>${r?(r.base=="box"?"Box":"Meals"):""}${cs}</td><td>${r?H(optName(r.base,r.food)||""):""}</td><td>${inp(r)}</td></tr>`}).join("")}</table></div>`:""}</div>`}).join("")}</div>`}
+  ${ad.length?`<div class="wrap"><table style="font-size:13px"><tr><th>New customer ID</th><th>Name</th><th>Type</th><th>Menu</th><th>Household</th></tr>${ad.map(ref=>{const r=find(ref,l.file);const cs=r&&r.cases&&r.cases.length>1?`<div class="note">Two cases: ${r.cases.map(q=>(q.base=="box"?"Box":"Meals")+" "+(q.hh||q.enh||"")).join(" + ")}</div>`:"";return `<tr><td>${H(ref)}</td><td>${H(r?r.name:"")}</td><td>${r?(r.base=="box"?"Box":"Meals"):""}${cs}</td><td>${r?H(optName(r.base,r.food)||""):""}</td><td>${inp(r)}</td></tr>`}).join("")}</table></div>`:""}</div>`}).join("")}${nlAddFixHtml()}</div>`}
 async function nlAddOns(files){
  files=[...(files||[])];if(!files.length)return;NL.err="";NL.msg="";const D=NL.d;
  if(!D||!D.rows||!D.rows.length){NL.err="Upload the new list first, then the add-ons.";render();return}
