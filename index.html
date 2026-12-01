@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b634">
+<meta name="build" content="b635">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -615,9 +615,14 @@ function phShab(x){const t=x.toLowerCase();
  if(/dip|chummus|hummus|tahini|salad|eggplant|chick peas/.test(t))return 1;if(/beef|chicken|meat|liver|goulash/.test(t))return 3;
  if(/donut|doughnut|apple|braid|cake|cookie|dessert/.test(t))return 5;return 4}
 function phOpts(k){const o=(PH.row&&PH.row[k]&&PH.row[k].opts)||{};return o}
+/* household sizes that get a box letter, read from the Box settings (dashboard) */
+function phHH(letters,cols,excl){const o=[];for(let n=1;n<=10;n++){const r=SET[n];if(!r)continue;const has=cols.some(c=>{const t=(r[c]||"").split(" ");return t.some(x=>letters.indexOf(x)>=0)&&!(excl&&t.some(x=>excl.indexOf(x)>=0))});if(has)o.push(n)}return o}
+function phWho(a,of){if(!a.length)return "";if(a.length==10)return "all families";if(a.length==1)return "families of "+a[0]+" only";
+ const run=a.every((x,i)=>!i||x==a[i-1]+1),o=of?"of ":"";if(run&&a[a.length-1]==10)return "families "+o+a[0]+" and up";if(run)return "families "+o+a[0]+" to "+a[a.length-1];return "families of "+phJoin(a.map(String))}
+const phFor=(who)=>who&&who!="all families"?" for "+who:"";
 function phDefOpt(k){
- const sur=k=="raw"?"":"Between "+phDay(2)+", and "+phDay(4)+", a Chanuka surprise box will be delivered for families of 3 and up."+(k=="supper"?" Next week, it will be delivered for families of 2.":"");
- let r1="";if(k=="raw"){const m=phUniq(phLines("B").filter(phMeat));r1=m.length?"Only for families of 1: "+m.length+" Packs of Meat: "+phJoin(m)+".":""}
+ const sur=k=="raw"?"":"Between "+phDay(2)+", and "+phDay(4)+", a Chanuka surprise box will be delivered"+phFor(phWho(phHH(["G"],k=="supper"?[0,2]:[3]),1))+"."+(k=="supper"?" Next week, it will be delivered for families of 2.":"");
+ let r1="";if(k=="raw"){const m=phUniq(phLines("B").filter(phMeat));r1=m.length?"Only for "+(phWho(phHH(["B"],[1,4],["A"]))||"families of 1 only").replace(/ only$/,"")+": "+m.length+" Packs of Meat: "+phJoin(m)+".":""}
  return {sur:sur,r1:r1}}
 function phAuto(k){
  const o=Object.assign({},phDefOpt(k),phOpts(k)),L=[],gb="Between "+phDay(1)+", and "+phDay(2)+", a grocery box will be delivered";
@@ -625,13 +630,13 @@ function phAuto(k){
  if(k=="supper"){
   const H=phUniq(phLines("H")),hk={};H.forEach(x=>hk[phKey(x)]=1);const E=phUniq(phLines("E")).filter(x=>!hk[phKey(x)]),F=phUniq(phLines("F"));
   L.push(phDay(0)+", a supper box will be delivered.");if(H.length)L.push(phJoin(H)+".");
-  if(E.length){L.push("Additional for families 2 and up:");L.push(phJoin(E)+".")}
-  if(F.length){L.push("For families of 2 only:");L.push(phJoin(F)+".")}
-  L.push(gb+" for families 3 and up.");if(o.sur)L.push(o.sur);
+  if(E.length){L.push("Additional for "+(phWho(phHH(["E"],[0,2]))||"families 2 and up")+":");L.push(phJoin(E)+".")}
+  if(F.length){L.push("For "+(phWho(phHH(["F"],[0,2]))||"families of 2 only")+":");L.push(phJoin(F)+".")}
+  L.push(gb+phFor(phWho(phHH(["A","B","C","D"],[0,2])))+".");if(o.sur)L.push(o.sur);
   L.push("The menu may be changed or updated.","The menu will be updated every Monday.","You can always listen to the menu at 929-250-1110 Ext. 1.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
  else if(k=="shabbos"){
-  L.push(gb+" for families 3 and up.");if(o.sur)L.push(o.sur);
-  L.push(phDay(3)+", a Shabbos box will be delivered for families 2 and up.");
+  L.push(gb+phFor(phWho(phHH(["A","B","C","D"],[3])))+".");if(o.sur)L.push(o.sur);
+  L.push(phDay(3)+", a Shabbos box will be delivered"+phFor(phWho(phHH(["3"],[3])))+".");
   const it=phUniq(phLines("3")).map((x,i)=>({x:x,g:phShab(x),i:i})).sort((a,b)=>a.g-b.g||a.i-b.i).map(a=>a.x);if(it.length)L.push(phJoin(it)+".");
   L.push("The menu may be changed or updated.","The menu will be updated every Monday.","You can always listen to the menu at 929-250-1110 Ext. 1.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
  else{
@@ -639,8 +644,8 @@ function phAuto(k){
   const A=phUniq(phLines("A")).filter(x=>!bk[phKey(x)]),S2=phUniq(phLines("S").filter(phMeat)),Ad=A.concat(S2),D=phUniq(phLines("D"));
   L.push(gb+".");if(B.length)L.push(phJoin(B)+".");
   if(o.r1)L.push(o.r1);
-  if(Ad.length){L.push("Additional for families 2 and up:");L.push(phJoin(Ad)+".")}
-  if(D.length)L.push("Families 5 and up will get an additional grocery box from a local grocery: "+phJoin(D)+".");
+  if(Ad.length){L.push("Additional for "+(phWho(phHH(["A"],[1,4]))||"families 2 and up")+":");L.push(phJoin(Ad)+".")}
+  if(D.length)L.push((w=>w.charAt(0).toUpperCase()+w.slice(1))(phWho(phHH(["D"],[1,4]))||"families 5 and up")+" will get an additional grocery box from a local grocery: "+phJoin(D)+".");
   if(o.sur)L.push(o.sur);
   L.push("The menu may be changed or updated, especially on produce items.","The menu will be updated every Tuesday.","You can always listen to the menu at 929-250-1110 Ext. 2.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
  return L.join("\n")}
