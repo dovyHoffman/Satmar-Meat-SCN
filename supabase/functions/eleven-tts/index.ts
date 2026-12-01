@@ -4,7 +4,8 @@
 // Calls (POST, signed-in user):
 //   {action:"status"}                      -> {hasKey, voice}              owner / admin / manager
 //   {action:"setkey", key:"..."}           -> {ok:true}                    OWNER only
-//   {action:"speak", menu:"supper", text}  -> {audio:<base64 mp3>, voice}  owner / admin / manager,
+//   {action:"speak", menu:"supper", text}  -> {url, dl, name, voice} (mp3 saved in private bucket menu-recordings)
+//   {action:"get", menu}                   -> {url, dl, name} or {none:true}  owner / admin / manager,
 //        and only if that menu is APPROVED for this week and the text is exactly the approved text.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -14,13 +15,20 @@ const cors = {
   "access-control-allow-headers": "authorization, content-type, apikey, x-client-info",
 };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
-const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const VOICE_NAME = "Liam";
 
 function weekLabel(): string {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
   d.setHours(12, 0, 0, 0); const w = d.getDay(); d.setDate(d.getDate() + (w === 0 ? 1 : 1 - w));
   return (d.getMonth() + 1) + "/" + d.getDate();
+}
+
+async function links(menu: string) {
+  const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
+  const name = "menu-" + menu + "-" + weekLabel().replace("/", "-") + ".mp3";
+  const a = await sb.storage.from("menu-recordings").createSignedUrl(path, 3600);
+  const d = await sb.storage.from("menu-recordings").createSignedUrl(path, 3600, { download: name });
+  return { url: a.data?.signedUrl || "", dl: d.data?.signedUrl || "", name };
 }
 
 Deno.serve(async (req) => {
@@ -66,7 +74,15 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
       });
       if (!r.ok) return j({ error: "ElevenLabs could not make the recording (" + r.status + "): " + (await r.text()).slice(0, 200) }, 502);
-      return j({ audio: b64(new Uint8Array(await r.arrayBuffer())), voice: voice.name });
+      const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
+      const up = await sb.storage.from("menu-recordings").upload(path, new Uint8Array(await r.arrayBuffer()), { contentType: "audio/mpeg", upsert: true });
+      if (up.error) return j({ error: "Recording made but not saved: " + up.error.message }, 500);
+      return j({ ...(await links(menu)), voice: voice.name });
+    }
+    if (body.action === "get") {
+      const menu = String(body.menu || "");
+      if (!["supper", "shabbos", "raw"].includes(menu)) return j({ error: "Unknown menu." }, 400);
+      const l = await links(menu); return l.url ? j(l) : j({ none: true });
     }
     return j({ error: "Unknown action." }, 400);
   } catch (e) { return j({ error: String((e as Error).message || e) }, 500); }
