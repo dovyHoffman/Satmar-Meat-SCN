@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b635">
+<meta name="build" content="b636">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -630,7 +630,7 @@ function phAuto(k){
  if(k=="supper"){
   const H=phUniq(phLines("H")),hk={};H.forEach(x=>hk[phKey(x)]=1);const E=phUniq(phLines("E")).filter(x=>!hk[phKey(x)]),F=phUniq(phLines("F"));
   L.push(phDay(0)+", a supper box will be delivered.");if(H.length)L.push(phJoin(H)+".");
-  if(E.length){L.push("Additional for "+(phWho(phHH(["E"],[0,2]))||"families 2 and up")+":");L.push(phJoin(E)+".")}
+  if(E.length){L.push("Additional for "+(phWho(phHH(["E","F"],[0,2]))||"families 2 and up")+":");L.push(phJoin(E)+".")}
   if(F.length){L.push("For "+(phWho(phHH(["F"],[0,2]))||"families of 2 only")+":");L.push(phJoin(F)+".")}
   L.push(gb+phFor(phWho(phHH(["A","B","C","D"],[0,2])))+".");if(o.sur)L.push(o.sur);
   L.push("The menu may be changed or updated.","The menu will be updated every Monday.","You can always listen to the menu at 929-250-1110 Ext. 1.","To listen to the status, of your delivery, Ext. 3.","Satmar Meat - Meals Program.")}
