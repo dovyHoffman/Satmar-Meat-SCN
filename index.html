@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b633">
+<meta name="build" content="b634">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -651,12 +651,13 @@ async function phLoad(){if(!sb||PH.loading)return;PH.loading=true;
  catch(e){PH.row=null;PH.err="Could not read the phone menus ("+dberr(e)+")."}
  PH.loading=false;if(S.view=="menu")render()}
 const phEdit=()=>["owner","admin","manager"].indexOf(S.user.role)>=0,phAppr=()=>["owner","admin"].indexOf(S.user.role)>=0;
-async function phPut(k,fn){PH.busy=true;PH.err="";PH.msg="";render();
+function phRender(){const y=window.scrollY;render();phFit();window.scrollTo(0,y)}
+async function phPut(k,fn){PH.busy=true;PH.err="";PH.msg="";
  try{const r=await sb.from("app_settings").select("value").eq("key","phone_menus").limit(1);if(r.error)throw r.error;
   let v=(r.data&&r.data[0]&&r.data[0].value)||{};const wk=phF(phMon());if(v.week!=wk)v={week:wk};v[k]=v[k]||{};fn(v[k]);
   const u=await sb.from("app_settings").upsert({key:"phone_menus",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;PH.row=v;delete PH.ed[k]}
  catch(e){PH.err="Not saved: "+dberr(e)}
- PH.busy=false;render()}
+ PH.busy=false;phRender()}
 const phNow=()=>new Date().toLocaleString("en-US",{timeZone:"America/New_York"});
 function phSave(k){const t=document.getElementById("ph_"+k).value;if(!phEdit())return;
  phPut(k,m=>{m.txt=t;m.status="draft";delete m.by_appr;delete m.at_appr;delete m.sent;m.edited=S.user.name+" · "+phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" saved as a draft."})}
@@ -697,15 +698,15 @@ async function phFn(b){const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.ses
  const r=await fetch(SB_URL+"/functions/v1/eleven-tts",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(b)});
  let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.error)throw new Error(j.error||("Error "+r.status));return j}
 async function phSetKey(){const el=document.getElementById("ph_key"),v=(el.value||"").trim();if(!v)return;
- PH.msg="";PH.err="";PH.busy=true;render();
+ PH.msg="";PH.err="";PH.busy=true;phRender();
  try{await phFn({action:"setkey",key:v});PH.msg="ElevenLabs key saved. It is stored on the server and cannot be seen again.";PH.el=await phFn({action:"status"})}catch(e){PH.err="Key not saved: "+String(e.message||e)}
- PH.busy=false;render()}
-async function phRec(k,again){if(PH.rec)return;if(again&&!confirm("Record this menu again? The new recording replaces the current one (same file name)."))return;const t=document.getElementById("ph_"+k).value;PH.rec=k;PH.err="";PH.msg="";render();
+ PH.busy=false;phRender()}
+async function phRec(k,again){if(PH.rec)return;if(again&&!confirm("Record this menu again? The new recording replaces the current one (same file name)."))return;const t=document.getElementById("ph_"+k).value;PH.rec=k;PH.err="";PH.msg="";phRender();
  try{const j=await phFn({action:"speak",menu:k,text:t});PH.audio[k]={url:j.url,dl:j.dl,name:j.name};
   PH.msg=PHK.find(x=>x[0]==k)[1]+": recording ready (voice "+j.voice+"). Listen to it, then download it.";
   await phPut(k,m=>{m.sent=(m.sent||[]).concat([{by:S.user.name,at:phNow()}]).slice(-10)})}
  catch(e){PH.err="Recording not made: "+String(e.message||e)}
- PH.rec="";render()}
+ PH.rec="";phRender()}
 function phElCard(){if(!PH.el&&!PH.elL)setTimeout(phElLoad,0);const e=PH.el||{},own=S.user.role=="owner";
  return `<div class="card"><h2 style="margin:0 0 4px">ElevenLabs</h2>${PH.elErr?`<p class="err">${esc(PH.elErr)}</p>`:""}
  <p class="note" style="margin:0 0 6px">${!PH.el?"Checking…":e.hasKey?"Connected. Create recording makes the voice file (voice "+esc(e.voice||"Liam")+") from the approved text only. Nothing is sent to the phone system.":"Not connected yet. Until then Create recording copies the text and opens ElevenLabs."}</p>
