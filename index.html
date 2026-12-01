@@ -161,7 +161,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b621">
+<meta name="build" content="b622">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -583,7 +583,7 @@ function showMenu(id){
  document.body.appendChild(d)}
 const MGRP=[["Grocery boxes",["A","B","C","D"]],["Meals",["E","H","F"]],["Shabbos",["3","5","G"]],["Raw meat",["S","M","L"]],["No Beef",["Sc","Mc","Lc","Bc"]]];
 /* ===== Phone menus (Supper / Shabbos / Raw) ===== */
-const PH={row:undefined,loading:false,ed:{},msg:"",err:"",busy:false};
+const PH={el:null,audio:{},rec:"",row:undefined,loading:false,ed:{},msg:"",err:"",busy:false};
 const PHK=[["supper","Supper menu"],["shabbos","Shabbos menu"],["raw","Raw menu"]];
 function phMon(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));d.setHours(12,0,0,0);const w=d.getDay();d.setDate(d.getDate()+(w==0?1:1-w));return d}
 function phD(off){const d=phMon();d.setDate(d.getDate()+off);return d}
@@ -666,7 +666,8 @@ function phPanel(k,nm){const r=phCur(),m=(r&&r[k])||{},st=m.status=="approved"?"
  <textarea id="ph_${k}" rows="14" style="width:100%;margin-top:6px" ${ed?"":"readonly"} oninput="PH.ed['${k}']=this.value">${esc(tx)}</textarea>
  <div class="bar" style="flex-wrap:wrap">${ed?`<button onclick="phSave('${k}')" ${PH.busy?"disabled":""}>Save${dirty?" *":""}</button>`:""}${ed&&m.txt!=null?`<button onclick="phAutoBack('${k}')">Back to automatic</button>`:""}<button onclick="phCopy('${k}')">Copy</button>
  ${phAppr()?(st=="approved"?`<button onclick="phUnappr('${k}')">Back to draft</button>`:`<button class="pri" onclick="phApprove('${k}')" ${PH.busy?"disabled":""}>Approve</button>`):""}
- ${ed?`<button class="pri" ${st=="approved"&&!dirty?"":"disabled title=\"Approve the text first\""} onclick="phCopy('${k}',1)">Create recording</button>`:""}</div>
+ ${ed?`<button class="pri" ${st=="approved"&&!dirty?"":"disabled title=\"Approve the text first\""} onclick="${PH.el&&PH.el.hasKey?`phRec('${k}')`:`phCopy('${k}',1)`}">${PH.rec==k?"Making the recording…":"Create recording"}</button>`:""}</div>
+ ${PH.audio[k]?`<div style="margin-top:6px"><audio controls src="${PH.audio[k].url}" style="width:100%"></audio><a class="btn" href="${PH.audio[k].url}" download="${esc(PH.audio[k].name)}">Download the recording</a></div>`:""}
  ${m.sent&&m.sent.length?`<p class="note" style="margin:4px 0 0">Last sent for recording: ${esc(m.sent[m.sent.length-1].by)} · ${esc(m.sent[m.sent.length-1].at)}</p>`:""}</div>`}
 function phSaved(k){const r=phCur(),m=r&&r[k];return m&&m.txt!=null?m.txt:phAuto(k)}
 async function phVCopy(k,sh){const t=phSaved(k);
@@ -676,7 +677,26 @@ async function phVCopy(k,sh){const t=phSaved(k);
 function phViewHtml(){if(PH.row===undefined&&!PH.loading)setTimeout(phLoad,0);const r=phCur();
  return `<div class="card"><h2 style="margin:0 0 8px">Phone menus · week of ${esc(phF(phMon()))} <span id="phv_m" class="note" style="font-weight:400"></span></h2><div class="phg phg3">${PHK.map(x=>{const k=x[0],m=(r&&r[k])||{},st=m.status=="approved"?"approved":"draft";
   return `<div class="phc"><div class="pht"><b>${esc(x[1])}</b><span class="phs ${st}">${st=="approved"?"Approved":"Draft"}</span></div><textarea rows="9" readonly style="width:100%;margin-top:6px" onfocus="this.select()">${esc(phSaved(k))}</textarea><div class="bar"><button onclick="phVCopy('${k}')">Copy</button><button onclick="phVCopy('${k}',1)">Share</button></div></div>`}).join("")}</div></div>`}
-function vRecording(){return `<div class="card"><h2 style="margin:0">Recording</h2><p class="note" style="margin:4px 0 0">Make the three phone menus here: edit the text, approve it, then create the recording. Everyone on the Menu page sees the result and can copy or share it.</p></div><div class="card">${phHtml()}</div>`}
+async function phElLoad(){if(!sb||PH.elL)return;PH.elL=1;try{PH.el=await phFn({action:"status"});PH.elErr=""}catch(e){PH.el={hasKey:false};PH.elErr=String(e.message||e)}PH.elL=0;if(S.view=="recording")render()}
+async function phFn(b){const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token;
+ const r=await fetch(SB_URL+"/functions/v1/eleven-tts",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(b)});
+ let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.error)throw new Error(j.error||("Error "+r.status));return j}
+async function phSetKey(){const el=document.getElementById("ph_key"),v=(el.value||"").trim();if(!v)return;
+ PH.msg="";PH.err="";PH.busy=true;render();
+ try{await phFn({action:"setkey",key:v});PH.msg="ElevenLabs key saved. It is stored on the server and cannot be seen again.";PH.el=await phFn({action:"status"})}catch(e){PH.err="Key not saved: "+String(e.message||e)}
+ PH.busy=false;render()}
+async function phRec(k){if(PH.rec)return;const t=document.getElementById("ph_"+k).value;PH.rec=k;PH.err="";PH.msg="";render();
+ try{const j=await phFn({action:"speak",menu:k,text:t}),bin=atob(j.audio),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  if(PH.audio[k])URL.revokeObjectURL(PH.audio[k].url);PH.audio[k]={url:URL.createObjectURL(new Blob([u],{type:"audio/mpeg"})),name:"menu-"+k+"-"+phF(phMon()).replace("/","-")+".mp3"};
+  PH.msg=PHK.find(x=>x[0]==k)[1]+": recording ready (voice "+j.voice+"). Listen to it, then download it.";
+  await phPut(k,m=>{m.sent=(m.sent||[]).concat([{by:S.user.name,at:phNow()}]).slice(-10)})}
+ catch(e){PH.err="Recording not made: "+String(e.message||e)}
+ PH.rec="";render()}
+function phElCard(){if(!PH.el&&!PH.elL)setTimeout(phElLoad,0);const e=PH.el||{},own=S.user.role=="owner";
+ return `<div class="card"><h2 style="margin:0 0 4px">ElevenLabs</h2>${PH.elErr?`<p class="err">${esc(PH.elErr)}</p>`:""}
+ <p class="note" style="margin:0 0 6px">${!PH.el?"Checking…":e.hasKey?"Connected. Create recording makes the voice file (voice "+esc(e.voice||"Liam")+") from the approved text only. Nothing is sent to the phone system.":"Not connected yet. Until then Create recording copies the text and opens ElevenLabs."}</p>
+ ${own?`<div class="bar" style="flex-wrap:wrap"><input id="ph_key" type="password" autocomplete="off" placeholder="${e.hasKey?"Paste a new ElevenLabs key to replace it":"Paste the ElevenLabs key"}" style="max-width:340px"><button class="pri" onclick="phSetKey()" ${PH.busy?"disabled":""}>Save key</button></div><p class="note" style="margin:4px 0 0">Only the owner sees this box. The key is kept on the server and is never shown again.</p>`:""}</div>`}
+function vRecording(){return `<div class="card"><h2 style="margin:0">Recording</h2><p class="note" style="margin:4px 0 0">Make the three phone menus here: edit the text, approve it, then create the recording. Everyone on the Menu page sees the result and can copy or share it.</p></div>${phElCard()}<div class="card">${phHtml()}</div>`}
 function phHtml(){if(PH.row===undefined&&!PH.loading)setTimeout(phLoad,0);
  return `<div class="phm"><div class="phh"><b>Phone menus · week of ${esc(phF(phMon()))}</b><span class="note"> Made from this week's menu. Edit, then Approve. Nothing is recorded until it is approved.</span></div>${PH.msg?`<p class="msg">${esc(PH.msg)}</p>`:""}${PH.err?`<p class="err">${esc(PH.err)}</p>`:""}<div class="phg">${PHK.map(x=>phPanel(x[0],x[1])).join("")}</div></div>`}
 function vMenu(){

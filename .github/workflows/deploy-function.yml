@@ -17,3 +17,6 @@ jobs:
       - run: supabase functions deploy scanovator-sync --project-ref znszotxuhkxgbszhyqcp --no-verify-jwt --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - run: supabase functions deploy eleven-tts --project-ref znszotxuhkxgbszhyqcp --no-verify-jwt --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
