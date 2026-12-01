@@ -80,6 +80,8 @@ label{display:block;font-size:13px;color:var(--mut)}label input,label textarea,l
 .mhero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 12%,var(--card)),var(--card))}
 .mst{display:flex;gap:10px}.mst div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:8px 16px;text-align:center}.mst b{display:block;font-size:24px;line-height:1.1}.mst span{font-size:12px;color:var(--mut)}
 .phrow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.phtabs{flex:0 1 auto}.phm{flex:1 1 560px;min-width:0}.phh{margin-bottom:8px}.phg.phg3{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.phg.phg3{grid-template-columns:1fr}}.phg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}.phc{border:1px solid var(--ln);border-radius:12px;padding:10px;background:var(--card);min-width:0}.pht{display:flex;justify-content:space-between;align-items:center}.phs{font-size:12px;padding:2px 8px;border-radius:10px;font-weight:600}.phs.draft{background:#fef3c7;color:#92400e}.phs.approved{background:#dcfce7;color:#166534}.phc textarea{font-size:13px;line-height:1.35}
+.mst2{display:inline-flex;gap:8px}.mst2>span{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:5px 12px;font-size:13px;color:var(--mut)}.mst2 b{font-size:18px;color:var(--tx);margin-right:3px}.mgs{display:flex;flex-wrap:wrap;gap:6px 26px}.mgs .mg{margin-bottom:4px}.mgs .mt{padding:3px 9px 3px 3px;gap:6px;border-radius:10px}.mgs .mk{width:24px;height:24px;border-radius:7px;font-size:12px}.mgs .mi2{font-size:12px}.mgs .mi2 small{font-size:10px}.mgs .mrow{gap:5px}.mgs .mgl{margin-bottom:3px;font-size:11px}
+.phc textarea{font-size:15px!important;line-height:1.5!important}.phg3 .pht b{font-size:17px}.phg.phg3{gap:16px}.phc{padding:14px}
 .mg{margin-bottom:12px}.mgl{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}.mrow{display:flex;flex-wrap:wrap;gap:8px}
 .mt{display:inline-flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:14px;border:1px solid var(--ln);background:var(--card)}.mt:hover{border-color:var(--c)}
 .mt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent)}
@@ -161,7 +163,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b624">
+<meta name="build" content="b625">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -279,7 +281,7 @@ function render(){
  let m=(S.view=="dashboard"&&u.role=="owner"?banner():"")+(S.msg?`<p class="msg">${esc(S.msg)}</p>`:"")+(S.err?`<p class="err">${esc(S.err)}</p>`:"");
  window.BMSG="";if(S.view=="billing"){window.BMSG=m;m=""}
  if(S.loading&&!S.real&&u.role!="demo"&&({dashboard:1,customers:1,card:1,changes:1,delivery:1})[S.view]){app.innerHTML=m+`<div class="ldr"><img src="logo.png" alt=""><div class="spin"></div><b>Loading your customers</b><span>Just a moment…</span></div>`;return}
- app.innerHTML=m+(inSet(u,S.view)||(S.view=="settings"&&u.role=="owner")?setTabs():"")+(({dashboard:vDash,customers:()=>vList(true),card:vCard,import:vImport,newlist:vNewList,settings:vSettings,changes:vChanges,history:vHist,chat:vChatPage,menu:()=>mTabs()+vMenu(),raw:()=>mTabs()+vRawM("raw"),meat:()=>mTabs()+vRawM("meat"),kitchen:()=>mTabs()+vKitchen(),recording:()=>mTabs()+vRecording(),billing:vBill,delivery:vDelivery}[S.view])||(()=>""))();
+ app.innerHTML=m+(inSet(u,S.view)||(S.view=="settings"&&u.role=="owner")?setTabs():"")+(({dashboard:vDash,customers:()=>vList(true),card:vCard,import:vImport,newlist:vNewList,settings:vSettings,changes:vChanges,history:vHist,chat:vChatPage,menu:()=>mTabs(menuStats())+vMenu(),raw:()=>mTabs()+vRawM("raw"),meat:()=>mTabs()+vRawM("meat"),kitchen:()=>mTabs()+vKitchen(),recording:()=>mTabs()+vRecording(),billing:vBill,delivery:vDelivery}[S.view])||(()=>""))();
  if(S.view=="card"){setupAC();fillOpt()}
  try{rwStick()}catch(e){}
  if(keep&&keep.v==S.view)try{const el=keep.id?document.getElementById(keep.id):[...app.querySelectorAll("input,textarea")].find(x=>x.placeholder==keep.ph);if(el){el.focus();if(keep.s!=null)el.setSelectionRange(keep.s,keep.e)}}catch(e){}
@@ -700,6 +702,8 @@ function phElCard(){if(!PH.el&&!PH.elL)setTimeout(phElLoad,0);const e=PH.el||{},
 function vRecording(){return `<div class="card"><h2 style="margin:0">Recording</h2><p class="note" style="margin:4px 0 0">Make the three phone menus here: edit the text, approve it, then create the recording. Everyone on the Menu page sees the result and can copy or share it.</p></div><div class="card">${phHtml()}</div>${phElCard()}`}
 function phHtml(){setTimeout(phFit,30);if(PH.row===undefined&&!PH.loading)setTimeout(phLoad,0);
  return `<div class="phm"><div class="phh"><b>Phone menus · week of ${esc(phF(phMon()))}</b><span class="note"> Made from this week's menu. Edit, then Approve. Nothing is recorded until it is approved.</span></div>${PH.msg?`<p class="msg">${esc(PH.msg)}</p>`:""}${PH.err?`<p class="err">${esc(PH.err)}</p>`:""}<div class="phg">${PHK.map(x=>phPanel(x[0],x[1])).join("")}</div></div>`}
+function menuStats(){if(!MENU.real)return "";const codes=MENU.order.filter(k=>MENU.lists[k]),total=new Set(MENU.order.reduce((a,k)=>a.concat(MENU.lists[k]?MENU.lists[k].lines:[]),[]).map(x=>x.toLowerCase())).size;
+ return `<span class="mst2"><span><b>${codes.length}</b> menus</span><span><b>${total}</b> different items</span></span>`}
 function vMenu(){
  if(!MENU.real)return `<div class="card"><h2>Menu</h2>${MENU.err?`<p class="err">${esc(MENU.err)}</p>`:`<p class="note">Loading the menu…</p>`}</div>`;
  const own=S.user.role=="owner",codes=MENU.order.filter(k=>MENU.lists[k]),code=S.mcode&&MENU.lists[S.mcode]?S.mcode:codes[0];
@@ -715,8 +719,8 @@ function vMenu(){
   <textarea id="menu_ta" rows="${Math.min(Math.max(m.lines.length+2,6),24)}" style="width:100%;max-width:560px">${esc(m.lines.join("\n"))}</textarea>
   <p><button class="pri" onclick="menuSave('${code}')">Save menu ${esc(code)}</button> <button onclick="render()">Undo my edits</button></p></div>`:"";
  return `<div class="card mhero"><div><h2 style="margin:0">Menu · ${esc(MENU.week)}</h2><p class="note" style="margin:4px 0 0">What each box code gets this week. Click the box code tag on any customer to see that customer's menu. Saved in the database; only the admin can edit it. The phone menus below are for reading, copying and sharing; they are made on the Recording page.</p></div>
-  <div class="mst"><div><b>${codes.length}</b><span>menus</span></div><div><b>${total}</b><span>different items</span></div></div></div>
- <div class="card">${tabs}</div>${phViewHtml()}
+  </div>
+ <div class="card"><div class="mgs">${tabs}</div></div>${phViewHtml()}
  <div class="card mcard" style="--c:${col(code)}"><div class="mtop"><div class="lt">${esc(code)}</div><div><h2 style="margin:0">Menu ${esc(code)}</h2><div class="note">${m.lines.length} items${cnt[code]!=null&&S.user&&S.user.role=="owner"?" · "+cnt[code]+" boxes to prepare":""}</div></div><button style="margin-left:auto" onclick="menuPrint('${esc(code)}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg>Print</button></div>
   ${chips.length?`<div class="chips">${chips.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div>`:""}
   ${m.lines.length?`<div class="mgrid">${m.lines.map((x,i)=>`<div class="mit"><span class="mn">${i+1}</span><span>${esc(x)}</span></div>`).join("")}</div>`:`<p class="no">Nothing on the menu yet for code ${esc(code)} this week.</p>`}</div>
@@ -3811,7 +3815,7 @@ async function rwLibSave(id){
  if(p.name){await sb.from("raw_week_items").update({name:p.name}).eq("item_id",id);RW.wi.forEach(x=>{if(x.item_id==id)x.name=p.name})}
  Object.assign(li,p);RW.msg="Saved "+li.name+".";RW.err="";RW.err="";render()}
 /* ---------- screens ---------- */
-const mTabs=()=>{const t=mTabsFor(S.user);return t.length>1?`<div class="bar" style="margin-bottom:8px">${t.map(x=>`<button class="${S.view==x[0]?"pri":""}" onclick="go('${x[0]}')">${x[1]}</button>`).join("")}</div>`:""};
+const mTabs=(ex)=>{const t=mTabsFor(S.user);return t.length>1?`<div class="bar" style="margin-bottom:8px;align-items:center">${t.map(x=>`<button class="${S.view==x[0]?"pri":""}" onclick="go('${x[0]}')">${x[1]}</button>`).join("")}${ex?`<span style="margin-left:auto">${ex}</span>`:""}</div>`:(ex?`<div class="bar" style="margin-bottom:8px;justify-content:flex-end">${ex}</div>`:"")};
 const vKitchen=()=>`<div class="card"><h2>Kitchen menu</h2><p class="note">Coming soon. The kitchen menu will be built here.</p></div>`;
 function vRawM(m){RW.mode=m;return vRaw()}
 function vRaw(){
