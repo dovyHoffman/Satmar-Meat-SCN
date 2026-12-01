@@ -77,8 +77,8 @@ Deno.serve(async (req) => {
       if (!voice) return j({ error: "The voice " + VOICE_NAME + " is not in this ElevenLabs account." }, 404);
       const ms = await fetch("https://api.elevenlabs.io/v1/models", { headers: { "xi-api-key": key } });
       const models = ms.ok ? ((await ms.json()) as any[]) : [];
-      const model = models.find((x) => /(^|\s)v4$/i.test(String(x.name).trim()) && x.can_do_text_to_speech !== false) || models.find((x) => /eleven[ _-]?v4/i.test(String(x.name) + " " + String(x.model_id)));
-      if (!model) return j({ error: "The model Eleven v4 was not found in this ElevenLabs account, so nothing was recorded." }, 404);
+      const model = models.find((x) => /v4/i.test(String(x.name) + " " + String(x.model_id)) && x.can_do_text_to_speech !== false);
+      if (!model) return j({ error: "The model Eleven v4 was not found in this ElevenLabs account (" + (ms.ok ? "models it offers: " + models.filter((x) => x.can_do_text_to_speech !== false).map((x) => x.name + " = " + x.model_id).join("; ") : "could not read the model list, " + ms.status) + "). Nothing was recorded." }, 404);
       const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + voice.voice_id + "?output_format=mp3_44100_128", {
         method: "POST", headers: { "xi-api-key": key, "content-type": "application/json", accept: "audio/mpeg" },
         body: JSON.stringify({ text, model_id: model.model_id, voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
