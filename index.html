@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b642">
+<meta name="build" content="b643">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2258,7 +2258,10 @@ function toDbRows(recs){const seen={},out=[],skipped={noref:0,dup:0};
  return {rows:out,skipped:skipped}}
 function csvToRecs(text){const rows=parseCsv(text).slice(1),col=(a,b)=>rows.map(r=>r.slice(a,b+1));
  return mapRows([col(0,3),col(5,8),col(9,11),col(14,19),col(20,24)])}
-function vImport(){
+function rwImportSettingsCard(){if(!S.user||S.user.role!="owner")return "";if(!RW.ok&&!RW.loading)rwLoad();
+ return `<div class="card"><h2>Import Raw Menu (Excel)</h2><p class="note">Reads your Raw_Menu.xlsx file: every weekly tab. Weeks already in the site are skipped and nothing is deleted.</p>${RW.imp?rwImportCard():RW.ok?`<button class="pri" onclick="rwImportOpen()">Choose the Raw Menu Excel file</button>`:`<p class="note">Loading the Raw Menu…</p>`}</div>`}
+function vImport(){return vImport0()+rwImportSettingsCard()}
+function vImport0(){
  if(S.user.role!="owner")return `<div class="card"><p class="err">Only the owner can import.</p></div>`;
  const I=S.imp;
  return menuFilesCard()+`<div class="card"><h2>Import customers</h2>
@@ -3706,7 +3709,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view=="
 async function rwLoad(force){
  if(!sb||RW.loading||(RW.ok&&!force))return;RW.loading=true;RW.err="";
  try{const [w,t,l,i,c]=await Promise.all([fetchAll("raw_weeks","*",q=>q.order("week_date",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_box_types","*",q=>q.order("sort").order("code")),fetchAll("raw_items","*",q=>q.order("last_used",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_week_items","*",q=>q.order("id")),fetchAll("raw_week_counts","*",q=>q.order("week_id").order("code"))]);
-  RW.weeks=w;RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}RW.ok=true;rwLoadBc();rwApprLoad()}
+  RW.weeks=w;RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}try{RW.vend=await fetchAll("raw_vendors","*",q=>q.order("name"));RW.vendOk=true}catch(e){RW.vend=[];RW.vendOk=false}RW.ok=true;rwLoadBc();rwApprLoad()}
  catch(e){RW.err="Could not load the Raw Menu ("+dberr(e)+")."}
  RW.loading=false;render()}
 /* Boxes to make of a size: what was typed for the week; if nothing is typed, the count from the dashboard (today's active customers) */
@@ -3768,6 +3771,26 @@ function rwVmPanel(){
  <div class="vml">${vs.map(v=>`<label class="vmr"><input type="checkbox" ${RW.vmSel.indexOf(v)>=0?"checked":""} onchange='rwVmTog(${JSON.stringify(v).replace(/'/g,"&#39;")})'><span class="vmn">${esc(v)}</span><span class="vmc">${cnt[v]}</span></label>`).join("")||`<div class="note" style="padding:10px">No vendor matches.</div>`}</div>
  <div class="vmk"><label style="display:block;max-width:420px">Name to keep<input id="vm_to" list="vm_dl" value="${esc(RW.vmTo)}" oninput="RW.vmTo=this.value" placeholder="Pick a ticked one or type a new name"></label><datalist id="vm_dl">${RW.vmSel.map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
  <button class="pri" onclick="rwVmGo()" ${RW.vmSel.length?"":"disabled"}>Combine ${RW.vmSel.length||""} vendor${RW.vmSel.length==1?"":"s"}</button></div></div>`}
+/* ---------- vendor list: name, address, email ---------- */
+function rwVendNames(){const cnt={};RW.lib.forEach(x=>{const v=String(x.vendor||"").trim();if(v)cnt[v]=(cnt[v]||0)+1});(RW.wi||[]).forEach(x=>{const v=String(x.vendor||"").trim();if(v&&!(v in cnt))cnt[v]=0});(RW.vend||[]).forEach(v=>{if(!(v.name in cnt))cnt[v.name]=0});return cnt}
+async function rwVendSave(name,field,val){name=String(name||"").trim();if(!name)return;RW.err="";RW.msg="";
+ const cur=(RW.vend||[]).find(v=>v.name==name),row=Object.assign({name:name,address:cur?cur.address:"",email:cur?cur.email:""},{[field]:String(val||"").trim()});
+ try{const r=await sb.from("raw_vendors").upsert(row,{onConflict:"name"}).select();if(r.error)throw r.error;const n=r.data&&r.data[0];RW.vend=(RW.vend||[]).filter(v=>v.name!=name).concat(n?[n]:[]);RW.msg="Saved "+name+"."}
+ catch(e){RW.err="Not saved: "+dberr(e)+(/raw_vendors/.test(String(e&&e.message))?" · database update 143 has not been run yet":"")}render()}
+async function rwVendAdd(){const g=i=>String((document.getElementById(i)||{}).value||"").trim(),name=g("vn_n");if(!name){RW.err="Type the vendor name.";render();return}
+ if(Object.keys(rwVendNames()).some(v=>rwNk(v)==rwNk(name))){RW.err="That vendor is already in the list. Edit it there.";render();return}
+ RW.err="";RW.msg="";try{const r=await sb.from("raw_vendors").insert({name:name,address:g("vn_a"),email:g("vn_e")}).select();if(r.error)throw r.error;RW.vend=(RW.vend||[]).concat(r.data||[]);RW.msg="Vendor added: "+name+".";RW.vadd=false}
+ catch(e){RW.err="Not saved: "+dberr(e)+(/raw_vendors/.test(String(e&&e.message))?" · database update 143 has not been run yet":"")}render()}
+function rwVendView(msg){
+ const cnt=rwVendNames(),q=rwNk(RW.vq),info={};(RW.vend||[]).forEach(v=>info[v.name]=v);
+ const key=v=>v.toLowerCase().replace(/[^a-z0-9]/g,"");let vs=Object.keys(cnt).sort((a,b)=>key(a).localeCompare(key(b))||a.localeCompare(b));
+ if(q)vs=vs.filter(v=>rwNk(v+" "+((info[v]||{}).address||"")+" "+((info[v]||{}).email||"")).indexOf(q)>=0);
+ const ej=v=>esc(JSON.stringify(v)).replace(/'/g,"&#39;");
+ return `<div class="card rwtop"><button onclick="RW.page='lib';RW.msg='';RW.err='';render()">← Back</button><h2 style="margin:0">Vendors</h2><button class="pri" style="margin-left:auto" onclick="RW.vadd=!RW.vadd;render()">${RW.vadd?"Cancel":"+ Add vendor"}</button></div>${msg}
+ ${RW.vadd?`<div class="card"><div class="rwfld"><label>Vendor name<input id="vn_n" placeholder="e.g. RK Produce"></label><label>Address<input id="vn_a" placeholder="Street, city, state, zip"></label><label>Email<input id="vn_e" type="email" placeholder="name@example.com"></label></div><button class="pri" onclick="rwVendAdd()">Add vendor</button></div>`:""}
+ <div class="card"><input class="rwsearch" id="vq" placeholder="Search ${Object.keys(cnt).length} vendors" value="${esc(RW.vq||"")}" oninput="RW.vq=this.value;clearTimeout(RW.t);RW.t=setTimeout(()=>{render();const e=document.getElementById('vq');e&&(e.focus(),e.setSelectionRange(e.value.length,e.value.length))},250)">
+ ${RW.vendOk===false?`<p class="err">The vendor details table is not in the database yet (update 143). You can see the names but not save addresses or emails.</p>`:""}
+ <div class="wrap"><table style="font-size:13px"><tr><th>Vendor</th><th>Items</th><th>Address</th><th>Email</th></tr>${vs.map(v=>{const i=info[v]||{};return `<tr><td><b>${esc(v)}</b></td><td>${cnt[v]}</td><td><input style="min-width:240px" value="${esc(i.address||"")}" onchange='rwVendSave(${ej(v)},"address",this.value)'></td><td><input type="email" style="min-width:210px" value="${esc(i.email||"")}" onchange='rwVendSave(${ej(v)},"email",this.value)'></td></tr>`}).join("")||`<tr><td colspan="4" class="note">No vendor matches.</td></tr>`}</table></div></div>`}
 function rwVmKeep(){const e=document.getElementById("vm_to");if(e)RW.vmTo=e.value}
 function rwVmFocus(){setTimeout(()=>{const e=document.getElementById("vm_q");if(e){e.focus();const l=e.value.length;e.setSelectionRange(l,l)}},0)}
 async function rwVmGo(){
@@ -3865,6 +3888,7 @@ function vRaw(){
  if(!sb||!S.user)return `<div class="card"><h2>Raw Menu</h2><p class="note">Sign in to use the Raw Menu.</p></div>`;
  if(!RW.ok){rwLoad();return `<div class="card"><h2>Raw Menu</h2>${RW.err?`<p class="err">${esc(RW.err)}</p><button onclick="RW.err='';rwLoad(true)">Try again</button>`:`<p class="note">Loading…</p>`}</div>`}
  const msg=(RW.msg?`<p class="msg">${esc(RW.msg)}</p>`:"")+(RW.err?`<p class="err">${esc(RW.err)}</p>`:"");
+ if(RW.page=="vend"&&!rbOnly())return rwVendView(msg);
  if(RW.page=="lib"&&!rbOnly())return rwLibView(msg);
  if(RW.open)return rwWeekView(msg);
  if(RW.page=="bill"&&!rwMM())return rwBillWeeks(msg);
@@ -3875,15 +3899,15 @@ function rwCurCard(inner){const w=rwCurrent();if(!w)return "";const c=rwCalc(w.i
  return `<div class="${inner?"rwcurin":"card rwcur"}"><div class="rwvh"><div><span class="note">Current week</span><h2 style="margin:2px 0">Week ${esc(w.label)}</h2></div><div class="rwamt">${rwMoney(rwTot(c))}</div></div><div class="rwbxs">${ks.map(k=>`<div class="rwbx2 rwbx2b" onclick="rwOpenBox(${w.id},'${esc(k)}')" title="Open box ${esc(k)}"><span class="tag">${esc(k)}</span> <b>${rwN(c.eff(k),0)}</b> boxes<div class="note">${rwMoney(c.perBox[k]||0)} per box</div></div>`).join("")}</div><div class="rwbar"><button class="pri rwbig" onclick="RW.open=${w.id};RW.tab='${rwMM()?"meat":"items"}';RW.msg='';render()">Items &amp; prices</button>${rwMM()?"":`<button class="rwbig" onclick="RW.open=${w.id};RW.tab='order';RW.msg='';render()">Order</button>`}<button class="rwbig" onclick="RW.open=${w.id};RW.tab='boxes';RW.msg='';render()">Box counts</button></div></div>`}
 function rwWeeksView(msg){
  msg=rwAlert()+(msg||"");
- const M=rwMM(),wl=RW.weeks.filter(w=>rwHas(w)||!RW.wi.some(x=>x.week_id==w.id));
+ const M=rwMM(),wl=RW.weeks.filter(w=>rwHas(w)||!RW.wi.some(x=>x.week_id==w.id)),curW=rwCurrent(),stOf=w=>w.status=="live"?(curW&&curW.id==w.id?"live":"done"):"draft";
  const cards=wl.map(w=>{const c=rwCalc(w.id),n=RW.wi.filter(x=>x.week_id==w.id&&((x.section=="meat")==M)).length,ks=c.codes.filter(k=>c.eff(k)>0),boxes=ks.reduce((t,k)=>t+c.eff(k),0);
-  return `<button class="rwwk" onclick="RW.open=${w.id};RW.tab='${rbOnly()?"bill":n?(M?"meat":"order"):"boxes"}';${!M&&rbSt(w).bad?"RW.bf='bad';":""}RW.msg='';RW.err='';render();rwSoft()"><div><b>Week ${esc(w.label)}</b><span class="ctag" style="--c:${w.status=="live"?"#2a9d5c":"#98a2b3"}">${w.status=="live"?"live":"draft"}</span>${M?"":rbTag(w)}</div><div class="note">${n} items · ${rwN(boxes,0)} boxes</div>${M&&ks.length?`<div class="note">${ks.map(k=>esc(k)+" "+rwN(c.eff(k),0)).join(" · ")}</div>`:""}<div class="rwamt">${rwTot(c)?rwMoney(rwTot(c)):"—"}</div></button>`}).join("");
+  return `<button class="rwwk" onclick="RW.open=${w.id};RW.tab='${rbOnly()?"bill":n?(M?"meat":"order"):"boxes"}';${!M&&rbSt(w).bad?"RW.bf='bad';":""}RW.msg='';RW.err='';render();rwSoft()"><div><b>Week ${esc(w.label)}</b><span class="ctag" style="--c:${({live:"#2a9d5c",done:"#3b5bdb",draft:"#98a2b3"})[stOf(w)]}">${stOf(w)}</span>${M?"":rbTag(w)}</div><div class="note">${n} items · ${rwN(boxes,0)} boxes</div>${M&&ks.length?`<div class="note">${ks.map(k=>esc(k)+" "+rwN(c.eff(k),0)).join(" · ")}</div>`:""}<div class="rwamt">${rwTot(c)?rwMoney(rwTot(c)):"—"}</div></button>`}).join("");
  const last=RW.weeks.find(rwHas);
  const nxt=(()=>{const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7||7));return d})();
  return `<div class="card rwhome"><h2 style="margin:0">${rwMM()?"Meat Menu":"Raw Menu"}</h2><p class="note" style="margin:4px 0 0">${rwMM()?"Plan each week's meat boxes and items. Past weeks below are the meat history with box counts and totals. Tap a week to open it.":"Plan each week's grocery boxes and items. Tap a week to open it."}</p>${msg}
- <div class="rwbar" ${rbOnly()?"style=\"display:none\"":""}>${!rwMM()?`<button class="rwbig" onclick="RW.page='bill';RW.msg='';render()">Billing${RW.weeks.some(w=>rbSt(w).bad)?" ⚠":""}</button>`:""}<button class="pri rwbig" onclick="RW.nw=!RW.nw;render()">+ New week</button><button class="rwbig" onclick="RW.page='lib';RW.msg='';render()">Item library (${RW.lib.filter(x=>rwMM()==(x.section=='meat')).length})</button>${S.user.role=="owner"&&!rwMM()?`<button class="rwbig" onclick="rwImportOpen()">Import from Excel</button>`:""}</div>
+ <div class="rwbar" ${rbOnly()?"style=\"display:none\"":""}>${!rwMM()?`<button class="rwbig" onclick="RW.page='bill';RW.msg='';render()">Billing${RW.weeks.some(w=>rbSt(w).bad)?" ⚠":""}</button>`:""}<button class="pri rwbig" onclick="RW.nw=!RW.nw;render()">+ New week</button><button class="rwbig" onclick="RW.page='lib';RW.msg='';render()">Item library (${RW.lib.filter(x=>rwMM()==(x.section=='meat')).length})</button></div>
  ${RW.nw?`<div class="rwform"><label>Week name<input id="rw_nl" value="${nxt.getMonth()+1}/${nxt.getDate()}"></label><label>Week date<input id="rw_nd" type="date" value="${isoD(nxt)}"></label><label>Start from<select id="rw_nf"><option value="">Empty week</option>${RW.weeks.filter(rwHas).map(w=>`<option value="${w.id}">Week ${esc(w.label)} (${RW.wi.filter(x=>x.week_id==w.id&&((x.section=="meat")==rwMM())).length} items)</option>`).join("")}</select></label><button class="pri rwbig" onclick="rwCreateWeek()" ${RW.busy?"disabled":""}>${RW.busy?"Creating…":"Create week"}</button></div>`:""}
- ${RW.imp?rwImportCard():""}${rwCurCard(true)}</div>
+ ${rwCurCard(true)}</div>
  <div class="rwgrid">${cards||`<div class="card"><p class="note">No weeks yet. Create one, or import your Excel file.</p></div>`}</div>`}
 /* ---- Raw billing review: what the company charged per case vs the menu price ---- */
 const rbCan=()=>!!S.user&&(S.user.role=="owner"||upages(S.user).indexOf("rawbill")>=0),rbOnly=()=>!!S.user&&S.user.role!="owner"&&upages(S.user).indexOf("rawbill")>=0&&upages(S.user).indexOf("raw")<0;
@@ -4063,7 +4087,7 @@ function rwLibList(){
 function rwLibView(msg){
  const all=rwLibList(),l=all.slice(0,80),opt=(arr,cur)=>arr.map(v=>`<option value="${esc(v||"-")}" ${cur==(v||"-")?"selected":""}>${esc(v||"(none)")}</option>`).join("");
  const vs=[...new Set(RW.lib.map(x=>x.vendor||""))].sort(),ns=[...new Set(RW.lib.map(x=>x.nutrient||""))].sort();
- return `<div class="card rwtop"><button onclick="RW.page='weeks';RW.msg='';render()">← Back</button><h2 style="margin:0">Item library</h2></div>${msg}<div class="card"><input class="rwsearch" placeholder="Search ${RW.lib.length} items" value="${esc(RW.libq)}" oninput="RW.libq=this.value;clearTimeout(RW.t);RW.t=setTimeout(()=>{render();const e=document.querySelector('.rwsearch');e&&(e.focus(),e.setSelectionRange(e.value.length,e.value.length))},250)">
+ return `<div class="card rwtop"><button onclick="RW.page='weeks';RW.msg='';render()">← Back</button><h2 style="margin:0">Item library</h2><button style="margin-left:auto" onclick="RW.page='vend';RW.msg='';RW.err='';render()">Vendors</button></div>${msg}<div class="card"><input class="rwsearch" placeholder="Search ${RW.lib.length} items" value="${esc(RW.libq)}" oninput="RW.libq=this.value;clearTimeout(RW.t);RW.t=setTimeout(()=>{render();const e=document.querySelector('.rwsearch');e&&(e.focus(),e.setSelectionRange(e.value.length,e.value.length))},250)">
  <div class="rwfld"><label>Category<select onchange="RW.ln=this.value;render()"><option value="">All categories</option>${opt(ns,RW.ln)}</select></label><label style="${rwMM()?"display:none":""}">Vendor<select onchange="RW.lv=this.value;render()"><option value="">All vendors</option>${opt(vs,RW.lv)}</select></label><label>Sort by<select onchange="RW.ls=this.value;render()">${[["recent","Last used"],["name","Name"],["category","Category"],["vendor","Vendor"],["uses","Most used"],["price","Case price"]].map(o=>`<option value="${o[0]}" ${(RW.ls||"recent")==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label></div>
  ${rwMgPanel()}${rwVmPanel()}<button style="margin:8px 0" onclick="RW.mg=!RW.mg;RW.mgSel=[];RW.mgKeep=null;render()">${RW.mg?"Cancel combining":"Combine items that are the same"}</button><button style="margin:8px 0 8px 8px;${rwMM()?"display:none":""}" onclick="RW.vm=!RW.vm;RW.vmSel=[];RW.vmTo='';RW.vmAuto=false;render()">${RW.vm?"Cancel combining vendors":"Combine vendors"}</button><p class="note">${all.length} item${all.length==1?"":"s"}${(RW.ln||RW.lv||RW.libq)?" match":""}.${all.length>80?" Showing the first 80; filter to narrow down.":""} ${(RW.ln||RW.lv)?`<button onclick="RW.ln='';RW.lv='';render()">Clear filters</button>`:""}</p></div>
  ${l.map(x=>{const open=RW.ex=="L"+x.id;return `<div class="card rwit${open?" open":""}"><div class="rwith" onclick="RW.ex=${open?"null":"'L"+x.id+"'"};render()">${RW.mg?`<input type="checkbox" ${RW.mgSel.indexOf(x.id)>=0?"checked":""} onclick="event.stopPropagation();rwMgTog(${x.id})" style="width:26px;height:26px;margin-right:12px;flex:none">`:""}<div style="flex:1"><b>${x.code?`<span class="tag">${esc(x.code)}</span> `:""}${esc(x.name)}</b><div class="note">${x.nutrient?`<span class="tag">${esc(x.nutrient)}</span> `:""}${x.section=="meat"?(x.case_price!=null?rwMoney(x.case_price)+" each":"no price"):esc(x.vendor||"no vendor")+" · "+(x.case_price!=null?rwMoney(x.case_price)+" / "+(x.units_per_case||"?")+" per case":"no price")}</div></div><div class="rwneed"><small>last used</small>${x.last_used?usD(x.last_used).replace(/\/\d{4}$/,""):"never"}<small>${x.uses||0} week${x.uses==1?"":"s"}</small></div></div>
