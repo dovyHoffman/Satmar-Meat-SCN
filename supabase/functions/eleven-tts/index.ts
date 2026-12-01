@@ -23,9 +23,15 @@ function weekLabel(): string {
   return (d.getMonth() + 1) + "/" + d.getDate();
 }
 
+// Owner's file naming: week44 = the week of Monday 11/30/2026, +1 every week (week45 next week).
+function weekNo(): number {
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+  d.setHours(12, 0, 0, 0); const w = d.getDay(); d.setDate(d.getDate() + (w === 0 ? 1 : 1 - w));
+  return 44 + Math.round((d.getTime() - new Date(2026, 10, 30, 12).getTime()) / (7 * 86400e3));
+}
 async function links(menu: string) {
   const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
-  const name = "menu-" + menu + "-" + weekLabel().replace("/", "-") + ".mp3";
+  const name = "week" + weekNo() + (menu === "supper" ? "suppers" : menu) + ".mp3";
   const a = await sb.storage.from("menu-recordings").createSignedUrl(path, 3600);
   const d = await sb.storage.from("menu-recordings").createSignedUrl(path, 3600, { download: name });
   return { url: a.data?.signedUrl || "", dl: d.data?.signedUrl || "", name };
@@ -69,9 +75,13 @@ Deno.serve(async (req) => {
       const list = ((await vs.json()).voices || []) as any[];
       const voice = list.find((x) => String(x.name).toLowerCase().startsWith(VOICE_NAME.toLowerCase()));
       if (!voice) return j({ error: "The voice " + VOICE_NAME + " is not in this ElevenLabs account." }, 404);
+      const ms = await fetch("https://api.elevenlabs.io/v1/models", { headers: { "xi-api-key": key } });
+      const models = ms.ok ? ((await ms.json()) as any[]) : [];
+      const model = models.find((x) => /(^|\s)v4$/i.test(String(x.name).trim()) && x.can_do_text_to_speech !== false) || models.find((x) => /eleven[ _-]?v4/i.test(String(x.name) + " " + String(x.model_id)));
+      if (!model) return j({ error: "The model Eleven v4 was not found in this ElevenLabs account, so nothing was recorded." }, 404);
       const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + voice.voice_id + "?output_format=mp3_44100_128", {
         method: "POST", headers: { "xi-api-key": key, "content-type": "application/json", accept: "audio/mpeg" },
-        body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+        body: JSON.stringify({ text, model_id: model.model_id, voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
       });
       if (!r.ok) return j({ error: "ElevenLabs could not make the recording (" + r.status + "): " + (await r.text()).slice(0, 200) }, 502);
       const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
