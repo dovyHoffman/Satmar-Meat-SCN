@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b639">
+<meta name="build" content="b640">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4314,6 +4314,7 @@ function dvFood(c){
 const dvAllL=c=>String(cdOf(c)).trim().split(/\s+/).filter(Boolean);
 const dvTicked=c=>{const m=DV.foods[dvG(c).id]||{};return Object.keys(m).filter(k=>m[k])};
 const dvLetters=c=>{const a=dvAllL(c),t=dvTicked(c);return t.length?a.filter(l=>t.indexOf(l)>=0):a};
+const dvWkS=d=>{const p=String(d).split("-");return isoD(wkKey(new Date(+p[0],+p[1]-1,+p[2],12)))};
 function dvRows(){
  const q=DV.q.trim().toLowerCase(),out={rows:[],sent:0,expired:0};
  cust.forEach(c=>{
@@ -4323,7 +4324,7 @@ function dvRows(){
   if(q&&(c.name+" "+c.ref+" "+c.addr+" "+c.phone).toLowerCase().indexOf(q)<0)return;
   const d=dvDate(c);
   if(c.auth&&isoD(c.auth)<d)out.expired++;
-  const was=dvLetters(c).length>0&&dvLetters(c).every(l=>DV.sent[c.uuid+"|"+d+"|"+l]);
+  const wkd=dvWkS(d),was=dvLetters(c).length>0&&dvLetters(c).every(l=>DV.sent[c.uuid+"|"+d+"|"+l]||(DV.sentW||{})[c.uuid+"|"+wkd+"|"+l]);
   if(was){out.sent++;if(!DV.showSent)return}
   out.rows.push({c:c,d:d,was:was})});
  return out}
@@ -4338,7 +4339,7 @@ async function loadSends(){
  try{let rows;try{rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at,line",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}catch(e0){rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}
   try{const dd=await sb.from("app_settings").select("value").eq("key","delivery_deleted").limit(1);DV.del=(dd.data&&dd.data[0]&&dd.data[0].value&&typeof dd.data[0].value=="object")?dd.data[0].value:{}}catch(e){DV.del=DV.del||{}}
   rows=rows.filter(r=>!(DV.del||{})[r.batch||r.delivery_date]);
-  DV.sent={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1));DV.loaded=true;DV.err=""}
+  DV.sent={};DV.sentW={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;DV.sentW[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1}));DV.loaded=true;DV.err=""}
  catch(e){DV.err="Could not read what was already sent ("+dberr(e)+"). If this says the table is missing, the database update for this page has not been run yet."}
 try{const r=await sb.rpc("archive_tabs");if(!r.error)DV.arch=(r.data||[])}catch(e){}
  if(S.view=="delivery")render()}
@@ -4371,7 +4372,7 @@ function vDelivery(){
   <div class="mgl" style="margin-top:6px">1 · Admin notes, delivery date and box type <button onclick="dvAll(true)">All</button> <button onclick="dvAll(false)">None</button></div>
   <div class="dvg">${DGROUPS.map(grpBox).join("")}</div>
 </div>
- <div class="card"><div class="bar" style="flex-wrap:wrap;align-items:center"><b>${pick.length.toLocaleString()} deliveries</b><span class="note">of ${R.rows.length.toLocaleString()} listed${R.sent?` · ${R.sent.toLocaleString()} already sent for that date ${DV.showSent?"(shown)":"(hidden)"}`:""}${R.expired?` · ${R.expired.toLocaleString()} have an authorization end date that has passed (still included)`:""}</span>
+ <div class="card"><div class="bar" style="flex-wrap:wrap;align-items:center"><b>${pick.length.toLocaleString()} deliveries</b><span class="note">of ${R.rows.length.toLocaleString()} listed${R.sent?` · ${R.sent.toLocaleString()} already created this week (see Previous deliveries) ${DV.showSent?"(shown)":"(hidden)"}`:""}${R.expired?` · ${R.expired.toLocaleString()} have an authorization end date that has passed (still included)`:""}</span>
    <input placeholder="Search name, ID, address, phone" value="${esc(DV.q)}" oninput="DV.q=this.value;DV.pg=0;clearTimeout(DV.t);DV.t=setTimeout(render,250)" style="max-width:260px">
    <label class="ck"><input type="checkbox" ${DV.showSent?"checked":""} onchange="DV.showSent=this.checked;DV.pg=0;render()"> Show already sent</label>
    <button onclick="dvOffAll(true)">Tick all</button><button onclick="dvOffAll(false)">Untick all</button></div>
@@ -4566,7 +4567,7 @@ async function dvRun(mode){
  try{const batch=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const recs=rows.filter(r=>r.c.uuid).map(r=>({batch:batch,customer_id:r.c.uuid,delivery_date:r.d,admin_note:r.c.area,letters:dvLetters(r.c).join(","),line:dvLine(r.c,r.d)}));
   for(let i=0;i<recs.length;i+=500){const x=await sb.from("delivery_sends").insert(recs.slice(i,i+500));if(x.error)throw x.error}
-  recs.forEach(r=>r.letters.split(",").forEach(l=>DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1));(DV.hist=DV.hist||[]).push(...recs.map(r=>Object.assign({created_at:new Date().toISOString()},r)));
+  recs.forEach(r=>r.letters.split(",").forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;(DV.sentW=DV.sentW||{})[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1}));(DV.hist=DV.hist||[]).push(...recs.map(r=>Object.assign({created_at:new Date().toISOString()},r)));
   LG("Delivery","Confirmed",""," "+rows.length+" deliveries ("+Object.keys(byD).sort().map(usD).join(", ")+")");
   DV.names=DV.names||{};DV.names[batch]=fn;dvSaveNames();DV.busy=false;await dvFile(up?"csv":"xlsx",true,rows,fn);
   DV.done={n:rows.length,file:DV.lastFile||(up?"CSV":"Excel")};render();
