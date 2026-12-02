@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b678">
+<meta name="build" content="b679">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2040,9 +2040,7 @@ async function loadDB(){
   try{
   const pSet=sb.from("app_settings").select("key,value").then(r=>r,e=>({data:null})),pReq=fetchAllPar("change_requests","id,customer_id,payload,requested_at,effective_week",q=>q.eq("status","pending")).catch(e=>[]);
   const rows=await custRows();
- /* b675: start reading what was already sent as soon as the customers have arrived (it used to wait until the dashboard was drawn) */
- try{const up=upages(S.user)||[];if(S.user&&(S.user.role=="owner"||up.indexOf("delivery")>=0||up.indexOf("delivery_prev")>=0)&&!DV.loaded&&!DV.ld){DV.ld=1;Promise.resolve().then(()=>loadSends()).then(()=>{if(S.view=="delivery"||S.view=="delivery_prev"||S.view=="dashboard")render()},e=>{DV.ld=0;DV.err="Could not start reading what was already sent ("+((e&&e.message)||e)+")";window.__lsErr=String(e&&e.stack||e)})}}catch(e){window.__lsErr0=String(e&&e.stack||e)}
-
+ 
   cust.length=0;
   rows.forEach((c,i)=>{const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
    cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,noSmsC:!!c.no_sms_cell,cin:c.cin||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
@@ -2052,7 +2050,10 @@ async function loadDB(){
   try{const rq=await pReq;rq.forEach(r=>{const c=byU[r.customer_id];if(c)c.next=Object.assign({},r.payload,{rid:r.id,ew:r.effective_week,at:new Date(r.requested_at).toLocaleDateString()})})}catch(e){}
   zipIdxBuild();try{
   cust.forEach(c=>{const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}})}finally{ZI=null}
-  S.real=true;try{billRelist()}catch(e){}S.q="";S.pg=0;S.dq="";S.dpg=0;if(!S.firstLoad)S.sel=null;
+  S.real=true;
+ /* b675: start reading what was already sent as soon as the customers are in (S.real must be true first, or the read does nothing) (it used to wait until the dashboard was drawn) */
+ try{const up=upages(S.user)||[];if(S.user&&(S.user.role=="owner"||up.indexOf("delivery")>=0||up.indexOf("delivery_prev")>=0)&&!DV.loaded&&!DV.ld){DV.ld=1;Promise.resolve().then(()=>loadSends()).then(()=>{if(S.view=="delivery"||S.view=="delivery_prev"||S.view=="dashboard")render()},e=>{DV.ld=0;DV.err="Could not start reading what was already sent ("+((e&&e.message)||e)+")";window.__lsErr=String(e&&e.stack||e)})}}catch(e){window.__lsErr0=String(e&&e.stack||e)}
+ try{billRelist()}catch(e){}S.q="";S.pg=0;S.dq="";S.dpg=0;if(!S.firstLoad)S.sel=null;
  }catch(e){S.rerr="Could not load customers: "+dberr(e)}
  S.loading=false;render();
  if(S.real&&window.__afterCust&&S.firstLoad)try{window.__afterCust()}catch(e){}
