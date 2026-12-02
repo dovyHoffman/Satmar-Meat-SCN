@@ -210,11 +210,12 @@ const PAL=["#3b82f6","#22a559","#e07b00","#8b5cf6","#0f9d9a","#e0483e","#d946a8"
 function codeColor(code){const k=String(code||"").replace(/\b(S|M|L)c\b/g,"$1").trim();if(CODEC[k])return CODEC[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length]}
 function optList(base,agency){
  let o=base=="box"?[["raw","Box"],["rawnb","Box - No Beef"]]:[["meals","Meals"],["supper","Suppers"],["shabbos","Shabbos"]].concat([["raw","Raw"],["rawnb","Raw - No Beef"]]);
+ if(agency=="CCS"&&!S.ccsRaw&&base!="box")o=o.filter(x=>x[0]!="raw"&&x[0]!="rawnb");
  return o}
 const fcls=c=>c.food=="meals"?"t-meals":c.food=="supper"?"t-sup":c.food=="shabbos"?"t-sab":c.food=="rawnb"?"t-nb":c.base=="box"?"t-box":"t-raw";
 const optName=(base,food)=>(optList(base,"").find(x=>x[0]==food)||[0,F[food]])[1];
 const tag=c=>(c.base=="box"?"Box":"Meals")+" "+cdOf(c);
-let S={user:null,view:"customers",sel:null,q:"",allowMid:false,real:false,mcpOK:false,loading:false,rerr:"",pg:0,dq:"",dpg:0,dflt:"all",msg:"",err:""},log=[],reqs=[];
+let S={user:null,view:"customers",sel:null,q:"",allowMid:false,ccsRaw:true,ryAddr:false,real:false,mcpOK:false,loading:false,rerr:"",pg:0,dq:"",dpg:0,dflt:"all",msg:"",err:""},log=[],reqs=[];
 
 const NAV={owner:[["dashboard","Dashboard"],["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["menu","Menu"],["billing","Billing"],["history","History"]],secretary:[["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["menu","Menu"]],billing:[["billing","Billing"]]};
 const canEdit=()=>S.user&&S.user.role!=="billing";
@@ -427,6 +428,7 @@ const L=(c,f,o,n)=>log.unshift({at:new Date().toLocaleString(),user:S.user.name,
 const summ=(c,x)=>["phone","cell","addr","area","notes","note2","food","nosms","nosmsc"].filter(k=>x[k]!=null&&x[k]!=="").map(k=>LBL[k]+": "+(k=="nosms"||k=="nosmsc"?(x[k]?"on":"off"):k=="food"?F[c.food]+" → "+nlabel(x[k]):x[k])).join("; ");
 function opts(c){
  let o=c.food=="raw"||c.food=="rawnb"?["raw","rawnb"].filter(x=>x!=c.food):["raw","rawnb","supper","shabbos"].filter(x=>x!=c.food);
+ if(c.agency=="CCS"&&!S.ccsRaw&&c.base!="box")o=o.filter(x=>x!="raw"&&x!="rawnb");
  return o.map(x=>[x,F[x]]).concat(S.allowMid&&!c.mid?[["mid","Middleton"]]:[])}
 /* only for a family with two cases (same company, same ID, one Meals + one Box). Everyone else: nothing is shown. */
 function casesPnl(c){const k=c&&c.cases;if(!Array.isArray(k)||k.length<2)return "";
@@ -438,9 +440,9 @@ function vCard(){
  const ro=(l,v,w)=>`<label${w?` class="${w}"`:""}>${l}<div class="ro">${esc(v)||"–"}</div></label>`;
  const nsm=(id,on)=>`<span class="nsm"><input type="checkbox" id="${id}" ${on?"checked":""}> No SMS</span>`,nsr=(on,pend)=>`<span class="nsm"><input type="checkbox" disabled ${on?"checked":""}> No SMS</span>`+(pend!=null&&!!pend!==!!on?` <span class="note" style="font-size:11px">next week: ${pend?"No SMS":"SMS ok"}</span>`:""),fCell=own?`<label>Cell<div class="inl"><input id="f_cell" value="${esc(c.cell)}">${nsm("f_nosmsc",c.noSmsC)}</div></label>`:stf?`<label>Cell<div class="inl"><input id="t_cell" value="${esc(c.cell)}">${nsr(c.noSmsC,n.nosmsc)}</div></label>`:`<label>Cell<div class="inl"><div class="ro" style="flex:0 0 auto">${esc(c.cell)||"–"}</div>${nsr(c.noSmsC,n.nosmsc)}</div></label>`,fLegal=own?`<label class="lg">Legal address<input id="f_legal" value="${esc(c.legal)}"></label>`:ro("Legal address",c.legal,"lg"),fSms="";
  const fPhone=own?`<label>Phone<div class="inl"><input id="f_phone" value="${esc(c.phone)}">${nsm("f_nosms",c.noSms)}</div></label>`:stf?`<label>Phone<div class="inl"><input id="t_phone" value="${esc(c.phone)}">${nsr(c.noSms,n.nosms)}</div></label>`:`<label>Phone<div class="inl"><div class="ro" style="flex:0 0 auto">${esc(c.phone)||"–"}</div>${nsr(c.noSms,n.nosms)}</div></label>`;
- const fAddr=own?`<label class="ac">Delivery address<input id="f_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:stf&&c.agency!="RY"?`<label class="ac">Delivery address<input id="t_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:ro("Delivery address",c.addr);
+ const fAddr=own?`<label class="ac">Delivery address<input id="f_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:stf&&(c.agency!="RY"||S.ryAddr)?`<label class="ac">Delivery address<input id="t_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:ro("Delivery address",c.addr);
  const fArea=own?`<label>Area<select id="f_area">${areaOpts(c.area)}</select></label>`:stf?`<label>Area<select id="t_area">${AREAS.indexOf(c.area)<0?`<option selected>${esc(c.area)}</option>`:""}${areaOpts(c.area)}</select></label>`:ro("Area",c.area);
- const fApt=own?`<label>Apartment number<input id="f_apt" value="${esc(c.apt)}"></label>`:stf&&c.agency!="RY"?`<label>Apartment number<input id="t_apt" value="${esc(c.apt)}"></label>`:ro("Apartment number",c.apt);
+ const fApt=own?`<label>Apartment number<input id="f_apt" value="${esc(c.apt)}"></label>`:stf&&(c.agency!="RY"||S.ryAddr)?`<label>Apartment number<input id="t_apt" value="${esc(c.apt)}"></label>`:ro("Apartment number",c.apt);
  const fDN=own?`<label>Delivery notes<textarea id="f_notes" rows="1">${esc(c.notes)}</textarea></label>`:stf?`<label>Delivery notes<textarea id="t_notes" rows="1">${esc(c.notes)}</textarea></label>`:ro("Delivery notes",c.notes),fCN=own?`<label class="cn">Customer notes<textarea id="f_notes2" rows="1">${esc(c.note2)}</textarea></label>`:stf?`<label class="cn">Customer notes<textarea id="t_notes2" rows="1">${esc(c.note2)}</textarea></label>`:ro("Customer notes",c.note2,"cn");
  const nfs=(id,l,v,ph,cid,on0,pv)=>{const on=pv!=null?!!pv:on0;return `<label>${l}<div class="inl"><input id="${id}" value="${esc(v||"")}" placeholder="${esc(ph)}" ${dis}><span class="nsm"><input type="checkbox" id="${cid}" ${on?"checked":""} ${dis} onchange="saveNext(${c.id},1)"> No SMS</span></div></label>`};
  const nf=(id,l,v,ph,l2)=>`<label>${l}<input id="${id}" ${l2||""} value="${esc(v||"")}" placeholder="${esc(ph)}" ${dis}></label>`;
@@ -455,7 +457,7 @@ function vCard(){
  <div class="card"><h2>Changes for next week (${nwk()})</h2>
  ${lock?`<p class="err">The cut-off has passed. Only the admin can add changes now.</p>`:""}
  <div class="grid">${nfs("nf_phone","New phone",n.phone,"Current: "+c.phone,"nf_nosms",c.noSms,n.nosms)}${nfs("nf_cell","New cell",n.cell,"Current: "+(c.cell||"none"),"nf_nosmsc",c.noSmsC,n.nosmsc)}
- ${c.agency=="RY"?`<div style="grid-column:span 3"><b>New delivery address</b><input type="hidden" id="nf_addr" value="" disabled><input type="hidden" id="nf_apt" value=""><div class="card" style="margin:6px 0 0;background:var(--bg)"><b>RY customers cannot change the delivery address here.</b><div class="note" style="margin-top:4px">Ask the agency (RY) to change it. Customer phone number to give them: <b id="ry_ph">${esc(c.phone||"")}</b> <button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('ry_ph').textContent);this.textContent='Copied'">Copy</button></div></div></div>`:`<label class="ac" style="grid-column:span 2">New delivery address<input id="nf_addr" autocomplete="off" value="${esc(n.a?fmtA(n.a):"")}" placeholder="street, city, state, zip" ${dis}><span id="nf_hint" class="note" style="display:block;margin-top:3px"></span></label>
+ ${c.agency=="RY"&&!S.ryAddr?`<div style="grid-column:span 3"><b>New delivery address</b><input type="hidden" id="nf_addr" value="" disabled><input type="hidden" id="nf_apt" value=""><div class="card" style="margin:6px 0 0;background:var(--bg)"><b>RY customers cannot change the delivery address here.</b><div class="note" style="margin-top:4px">Ask the agency (RY) to change it. Customer phone number to give them: <b id="ry_ph">${esc(c.phone||"")}</b> <button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('ry_ph').textContent);this.textContent='Copied'">Copy</button></div></div></div>`:`<label class="ac" style="grid-column:span 2">New delivery address<input id="nf_addr" autocomplete="off" value="${esc(n.a?fmtA(n.a):"")}" placeholder="street, city, state, zip" ${dis}><span id="nf_hint" class="note" style="display:block;margin-top:3px"></span></label>
 ${nf("nf_apt","New apartment",n.apt,"Current: "+(c.apt||"none"))}`}
 
  ${nf("nf_notes","New delivery notes (incl. door lock)",n.notes,"Current: "+(c.notes||"none"))}${nf("nf_notes2","New customer notes",stripCS(n.note2,c.note2,n.food),"Current: "+(c.note2||"none"))}
@@ -2043,7 +2045,7 @@ async function loadDB(){
    cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,noSmsC:!!c.no_sms_cell,cin:c.cin||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
     auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})});
   const byU={};cust.forEach(c=>byU[c.uuid]=c);
-  try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="timings")tmLoad(r.value);if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="bill_split")S.bsplit=r.value||null;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
+  try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="timings")tmLoad(r.value);if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="ccs_raw")S.ccsRaw=r.value!==false;if(r.key=="ry_addr")S.ryAddr=r.value===true;if(r.key=="bill_split")S.bsplit=r.value||null;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
   try{const rq=await pReq;rq.forEach(r=>{const c=byU[r.customer_id];if(c)c.next=Object.assign({},r.payload,{rid:r.id,ew:r.effective_week,at:new Date(r.requested_at).toLocaleDateString()})})}catch(e){}
   zipIdxBuild();try{
   cust.forEach(c=>{const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}})}finally{ZI=null}
@@ -3278,9 +3280,9 @@ function urole(i,v){updProfile(USERS[i].id,{role:v,pages:RD(v).slice()})}
 function upage(i,p,v){const u=USERS[i],cur=(u.pages||[]).filter(x=>x!=p);if(v)cur.push(p);updProfile(u.id,{pages:cur})}
 function uactive(i,v){updProfile(USERS[i].id,{active:!!v})}
 async function setOpt(k,v){
- const key=k=="allowMid"?"allow_middleton":"cutoff_passed";
- const {error}=await sb.from("app_settings").update({value:!!v,updated_at:new Date().toISOString()}).eq("key",key);
- if(error){S.err="Not saved: "+dberr(error);S.msg=""}else{S[k]=!!v;S.msg="Saved.";S.err=""}render()}
+ const key={allowMid:"allow_middleton",ccsRaw:"ccs_raw",ryAddr:"ry_addr"}[k]||"cutoff_passed",lab={allowMid:"Allow new Middleton requests",ccsRaw:"CCS can choose Raw / Raw - No Beef",ryAddr:"RY customers can change the address"}[k]||"Cut-off has passed";
+ const {error}=await sb.from("app_settings").upsert({key:key,value:!!v,updated_at:new Date().toISOString()});
+ if(error){S.err="Not saved: "+dberr(error);S.msg=""}else{LG("Setting",lab,S[k]?"on":"off",v?"on":"off");S[k]=!!v;S.msg="Saved.";S.err=""}render()}
 async function optLook(){
  const o=document.getElementById("ol_out");if(!o)return;o.textContent="Looking…";
  try{const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token,res=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"optlook",days:7})}),j=await res.json().catch(()=>({}));
