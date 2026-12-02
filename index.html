@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b662">
+<meta name="build" content="b663">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3450,17 +3450,11 @@ function smsCard(){const x=S.sms,st=x.st,b=x.busy;
  const pv=x.prev,saved=st.template&&st.template==(x.tpl==null?st.template:x.tpl);
  return `<p class="note">Sends each customer their own household size from (929) 250-1110 through Dataphone. Only you see this. Nothing is sent until you press Send, and a second send on the same day is blocked.</p>
  ${x.msg?`<p class="note"><b>${esc(x.msg)}</b></p>`:""}
- <div class="bar" style="flex-wrap:wrap"><button onclick="smsApiPop()">⚙ API settings ${st.hasKey?"(key saved ✓)":"(no key yet)"}</button><button onclick="smsOpenList()" ${dis}>View who gets the text (list + HH)</button></div>
  <h3 class="gh">Message</h3>
  <div class="card" style="background:var(--bg2,#f6f7f9);white-space:pre-wrap;margin:6px 0">${esc(x.tpl==null?(st.template||st.defaultText):x.tpl)}</div>
- <div class="bar"><button onclick="S.sms.pmsg='';smsMsgPop()" ${dis}>✎ Edit message</button><span class="note">${st.template?(saved?"Saved ✓":"Changed, not saved yet"):"Standard message (not saved yet)"}</span></div>
- <h3 class="gh">Preview</h3>
- <div class="bar"><button onclick="smsPreview()" ${dis}>${b=="prev"?"Working…":"Preview who gets it"}</button></div>
+ <div class="bar" style="flex-wrap:wrap;align-items:center"><button onclick="S.sms.pmsg='';smsMsgPop()" ${dis}>✎ Edit message</button><span class="note">${st.template?(saved?"Saved ✓":"Changed, not saved yet"):"Standard message (not saved yet)"}</span><button onclick="smsOpenList()" ${dis}>View who gets the text (list + HH)</button><button onclick="smsPreview()" ${dis}>${b=="prev"?"Working…":"Preview who gets it"}</button><input id="sms_test" inputmode="tel" placeholder="your own phone number" style="max-width:200px"><button onclick="smsTest()" ${dis||(st.hasKey?"":"disabled")}>Send ONE test to me</button><button onclick="smsSend()" ${dis||(st.hasKey&&pv?"":"disabled")} style="background:#d92d20;color:#fff">${b=="send"?"Sending…":"Send to everyone"}</button></div>
  ${pv?`<p class="note"><b>${pv.stats.numbers}</b> phone numbers · <b>${pv.stats.customers}</b> customers. Skipped: ${pv.stats.noHH} without household size, ${pv.stats.noSms} marked No SMS, ${pv.stats.noNumber} without a phone number, ${pv.stats.inactive} inactive${pv.stats.dupNumbers?", "+pv.stats.dupNumbers+" repeated numbers":""}. <a href="#" onclick="smsOpenList();return false">See the full list</a></p>
  <div class="wrap"><table><tr><th>Customer</th><th>Phone</th><th>Text</th></tr>${pv.samples.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.to)}</td><td style="max-width:420px">${esc(m.text)}</td></tr>`).join("")}</table></div>`:""}
- <h3 class="gh">Test, then send</h3>
- <div class="bar" style="flex-wrap:wrap"><input id="sms_test" inputmode="tel" placeholder="your own phone number" style="max-width:220px"><button onclick="smsTest()" ${dis||(st.hasKey?"":"disabled")}>Send ONE test to me</button></div>
- <div class="bar"><button onclick="smsSend()" ${dis||(st.hasKey&&pv?"":"disabled")} style="background:#d92d20;color:#fff">${b=="send"?"Sending…":"Send to everyone"}</button></div>
  ${log?`<h3 class="gh">History</h3><div class="wrap"><table><tr><th>When</th><th>Type</th><th>Sent</th><th>Invalid</th><th>By</th><th>Problem</th></tr>${log}</table></div>`:""}`}
 async function inviteUser(){
  const em=document.getElementById("iv_em").value.trim(),nm=document.getElementById("iv_nm").value.trim(),ro=document.getElementById("iv_ro").value;
