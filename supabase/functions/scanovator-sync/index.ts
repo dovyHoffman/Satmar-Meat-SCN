@@ -348,6 +348,7 @@ Deno.serve(async (req) => {
         if (cands.length && !(cands.length > 1 && cands[0].n === cands[1].n)) c0 = cands[0].c;
         else if (!cands.length) { const hits = [...new Set(idsIn(od.orderNo).map((k) => byRefO.get(k)).filter(Boolean))]; if (hits.length === 1) c0 = hits[0]; }
         if (!c0) { unmatched++; if (ex.length < 5) ex.push(String(od.orderNo || "").slice(0, 40)); continue; }
+        if (Array.isArray(body.areas) && !body.areas.includes(String(c0.area))) continue; // the BP and the upstate checks run on their own times
         const c = c0, end = d.endTime && d.endTime.utcTime ? new Date(String(d.endTime.utcTime) + "Z").toISOString() : null;
         if (!end) { notdone++; continue; }
         const urls = ((d.form && d.form.images) || []).map((x: any) => String(x.url || "")).filter(Boolean);
