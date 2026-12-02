@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b660">
+<meta name="build" content="b661">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3330,7 +3330,8 @@ function vSettings(){
 const TM_ORD=[1,2,3,4,5,6,0],tmDS=d=>TM_DAYS[d].slice(0,3);
 const tmHourSel=(id,v)=>`<select id="${id}" style="width:auto;margin:0">${[...Array(24).keys()].map(h=>`<option value="${h}" ${h==v?"selected":""}>${tmH(h)}</option>`).join("")}</select>`;
 const tmDaySel=(id,v,from,to)=>`<select id="${id}" style="width:auto;margin:0">${TM_DAYS.map((n,i)=>(i>=from&&i<=to)?`<option value="${i}" ${i==v?"selected":""}>${n}</option>`:"").join("")}</select>`;
-const tmEv=n=>n==1?"every hour":"every "+n+" hours";
+const tmEv=n=>n==1?"every hour":n<1?"every "+Math.round(n*60)+" minutes":"every "+n+" hours";
+const tmEvOpts=cur=>{const a=[0.25,0.5,0.75,1,2,3,4];if(a.indexOf(cur)<0)a.push(cur);a.sort((x,y)=>x-y);return a.map(n=>`<option value="${n}" ${n==cur?"selected":""}>${n<1?Math.round(n*60)+" minutes":n+" hour"+(n>1?"s":"")}</option>`).join("")};
 function tmSum(k,t){t=t||TM;
  if(k=="sync"||k=="bp"||k=="up"){const x=t[k];if(!x.on)return "Off";const days=TM_ORD.filter(d=>x.d[d]);if(!days.length)return "No days chosen";
   const g=[];days.forEach(d=>{const z=x.d[d],key=z.from+"|"+z.to+"|"+z.every,l=g[g.length-1];if(l&&l.key==key&&TM_ORD.indexOf(l.last)+1==TM_ORD.indexOf(d)){l.last=d}else g.push({key:key,first:d,last:d,z:z})});
@@ -3376,7 +3377,7 @@ async function tmKeyOpt(){const el=document.getElementById("kd_opt"),k=(el.value
 function tmPopClose(){const o=document.getElementById("tmpop");if(o)o.remove()}
 function tmPop(k){tmPopClose();const r=TM_ROWS.find(x=>x[0]==k);if(!r)return;let b="";
  if(k=="sync"||k=="bp"||k=="up"){const x=TM[k];b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${x.on?"checked":""}> <b>On</b></label>
-  <table style="width:auto"><tr><th></th><th>Day</th><th>From</th><th>To</th><th>Every</th></tr>${TM_ORD.map(d=>{const z=x.d[d]||{from:x.d[1]?x.d[1].from:9,to:x.d[1]?x.d[1].to:21,every:1};return `<tr><td><input type="checkbox" class="tp_d" data-d="${d}" style="width:auto" ${x.d[d]?"checked":""}></td><td>${TM_DAYS[d]}</td><td>${tmHourSel("tp_f"+d,z.from)}</td><td>${tmHourSel("tp_t"+d,z.to)}</td><td><select id="tp_e${d}" style="width:auto;margin:0">${[1,2,3,4,6,12].map(n=>`<option value="${n}" ${n==z.every?"selected":""}>${n} hour${n>1?"s":""}</option>`).join("")}</select></td></tr>`}).join("")}</table>
+  <table style="width:auto"><tr><th></th><th>Day</th><th>From</th><th>To</th><th>Every</th></tr>${TM_ORD.map(d=>{const z=x.d[d]||{from:x.d[1]?x.d[1].from:9,to:x.d[1]?x.d[1].to:21,every:1};return `<tr><td><input type="checkbox" class="tp_d" data-d="${d}" style="width:auto" ${x.d[d]?"checked":""}></td><td>${TM_DAYS[d]}</td><td>${tmHourSel("tp_f"+d,z.from)}</td><td>${tmHourSel("tp_t"+d,z.to)}</td><td><select id="tp_e${d}" style="width:auto;margin:0">${tmEvOpts(z.every)}</select></td></tr>`}).join("")}</table>
   <p class="note" style="margin:8px 0 0">Tick the days it should run. Each day has its own from, to and every. <a href="#" onclick="event.preventDefault();tmCopyFirst()">Use the first ticked day's times for all ticked days</a></p>`}
  else if(k=="fx")b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${TM.fx.on?"checked":""}> <b>On</b></label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">From ${tmDaySel("tp_d",TM.fx.sd,1,6)} ${tmHourSel("tp_h",TM.fx.sh)} until the change cut-off (Sunday ${tmH(TM.cut.h)})</div>`;
  else if(k=="cut")b=`<div style="display:flex;gap:6px;align-items:center">Sunday ${tmHourSel("tp_h",TM.cut.h)}</div><p class="note">It decides which week a customer's change starts on. You will be asked to confirm.</p>`;
@@ -4785,7 +4786,7 @@ const doSc=!auto||tmDue("sync");
 const TM_DEF={sync:{on:true,d:{1:{from:9,to:21,every:1},2:{from:9,to:21,every:1},3:{from:9,to:21,every:1},4:{from:9,to:21,every:1},5:{from:9,to:21,every:1}}},bp:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},up:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},fx:{on:true,sd:5,sh:12},cut:{h:19},dvsw:{d:5,h:17},live:{on:false,d:5,h:9},sms:{on:false,d:0,h:10}};
 let TM=JSON.parse(JSON.stringify(TM_DEF));
 function tmLoad(v){try{if(!v||typeof v!="object")return;const n=JSON.parse(JSON.stringify(TM_DEF)),I=(x,a,b,d)=>{x=Number(x);return Number.isInteger(x)&&x>=a&&x<=b?x:d};
- for(const k of ["sync","bp","up"]){const x=v[k];if(x&&typeof x=="object"&&x.d&&typeof x.d=="object"){n[k].on=x.on!==false;n[k].d={};for(const d in x.d){const di=Number(d),z=x.d[d];if(Number.isInteger(di)&&di>=0&&di<=6&&z)n[k].d[di]={from:I(z.from,0,23,9),to:I(z.to,0,23,21),every:I(z.every,1,12,1)}}}}
+ for(const k of ["sync","bp","up"]){const x=v[k];if(x&&typeof x=="object"&&x.d&&typeof x.d=="object"){n[k].on=x.on!==false;n[k].d={};for(const d in x.d){const di=Number(d),z=x.d[d];if(Number.isInteger(di)&&di>=0&&di<=6&&z)n[k].d[di]={from:I(z.from,0,23,9),to:I(z.to,0,23,21),every:([0.25,0.5,0.75].indexOf(Number(z.every))>=0?Number(z.every):I(z.every,1,12,1))}}}}
  if(v.fx){n.fx.on=v.fx.on!==false;n.fx.sd=I(v.fx.sd,1,6,5);n.fx.sh=I(v.fx.sh,0,23,12)}
  if(v.cut)n.cut.h=I(v.cut.h,0,23,19);if(v.dvsw){n.dvsw.d=I(v.dvsw.d,0,6,5);n.dvsw.h=I(v.dvsw.h,0,23,17)}
  for(const k of ["live","sms"])if(v[k]){n[k].on=v[k].on===true;n[k].d=I(v[k].d,0,6,n[k].d);n[k].h=I(v[k].h,0,23,n[k].h)}
@@ -4793,13 +4794,16 @@ function tmLoad(v){try{if(!v||typeof v!="object")return;const n=JSON.parse(JSON.
 const TM_DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],tmH=h=>(h%12||12)+(h<12?" am":" pm");
 function autoOn(){try{return (TM.sync.on||TM.bp.on||TM.up.on)&&localStorage.getItem("sm_autosync")!=="0"}catch(e){return !!(TM.sync.on||TM.bp.on||TM.up.on)}}
 function autoSet(v){try{localStorage.setItem("sm_autosync",v?"1":"0")}catch(e){}render()}
-function nyNow(){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",hour12:false}).formatToParts(new Date()),g=t=>(p.find(x=>x.type==t)||{}).value;return {d:g("weekday"),h:Number(g("hour"))%24}}
+function nyNow(){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),g=t=>(p.find(x=>x.type==t)||{}).value;return {d:g("weekday"),h:Number(g("hour"))%24,m:Number(g("minute"))}}
 function autoDays(){const m={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6}[nyNow().d]||0;return m+4}   // back to Monday of this week, plus 3 days because an order is created before it is delivered
-function tmDue(k){const n=nyNow(),di={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],x=TM[k],z=x.on&&x.d[di];return !!z&&n.h>=z.from&&n.h<=z.to&&(n.h-z.from)%Math.max(1,z.every)==0}
+/* b661: the check can run every 15/30/45 minutes or every 1-4 hours. A run is due in the first 5 minutes of each slot; the last run of a day is at the "to" hour exactly. */
+function tmStart(k){const n=nyNow(),di={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],x=TM[k],z=x.on&&x.d[di];if(!z)return -1;const t=n.h*60+n.m,f=z.from*60,e=Math.max(15,Math.round(z.every*60));if(t<f||t>z.to*60)return -1;const o=(t-f)%e;return o<Math.min(e,5)?t-o:-1}
+function tmDue(k){return tmStart(k)>=0}
+function tmEvery(){let m=999;["sync","bp","up"].forEach(k=>{if(tmStart(k)<0)return;const n=nyNow(),di={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d];m=Math.min(m,Math.max(15,Math.round(TM[k].d[di].every*60)))});return m}
 function autoWin(){return tmDue("sync")||tmDue("bp")||tmDue("up")}
-setInterval(()=>{try{if(!S.user||S.user.role!="owner"||S.syncing||!autoOn()||!autoWin())return;const sl=new Date().toDateString()+"|"+nyNow().h;if(S.autoSlot===sl)return;S.autoSlot=sl;
+setInterval(()=>{try{if(!S.user||S.user.role!="owner"||S.syncing||!autoOn()||!autoWin())return;const sl=new Date().toDateString()+"|"+["sync","bp","up"].map(tmStart).join(",");if(S.autoSlot===sl)return;S.autoSlot=sl;
  /* b570: only ONE open tab/device runs the automatic sync each hour (a lock in the database). Before this, every open owner tab synced at once, which overloaded the database. If the lock cannot be read, nothing runs. */
- (async()=>{try{await new Promise(r=>setTimeout(r,Math.random()*20000));const k="autosync_lock",now=Date.now(),r=await sb.from("app_settings").select("value").eq("key",k).limit(1);if(r.error)return;const v=r.data&&r.data[0]&&r.data[0].value;if(v&&v.at&&now-v.at<50*60*1000)return;const me=Math.random().toString(36).slice(2);const w=await sb.from("app_settings").upsert({key:k,value:{at:Date.now(),by:me},updated_at:new Date().toISOString()});if(w.error)return;await new Promise(r=>setTimeout(r,3000));const c=await sb.from("app_settings").select("value").eq("key",k).limit(1);const cv=c.data&&c.data[0]&&c.data[0].value;if(!cv||cv.by!==me)return;S.autoAt=Date.now();syncNow(true)}catch(e){}})()}catch(e){}},60e3);
+ (async()=>{try{await new Promise(r=>setTimeout(r,Math.random()*20000));const k="autosync_lock",now=Date.now(),r=await sb.from("app_settings").select("value").eq("key",k).limit(1);if(r.error)return;const v=r.data&&r.data[0]&&r.data[0].value;if(v&&v.at&&now-v.at<Math.min(50,Math.round(tmEvery()*0.8))*60*1000)return;const me=Math.random().toString(36).slice(2);const w=await sb.from("app_settings").upsert({key:k,value:{at:Date.now(),by:me},updated_at:new Date().toISOString()});if(w.error)return;await new Promise(r=>setTimeout(r,3000));const c=await sb.from("app_settings").select("value").eq("key",k).limit(1);const cv=c.data&&c.data[0]&&c.data[0].value;if(!cv||cv.by!==me)return;S.autoAt=Date.now();syncNow(true)}catch(e){}})()}catch(e){}},60e3);
 
 
 /* ---- deliveries shown from the database ---- */
