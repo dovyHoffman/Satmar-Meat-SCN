@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b672">
+<meta name="build" content="b673">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4522,6 +4522,7 @@ try{const r=await sb.rpc("archive_tabs");if(!r.error)DV.arch=(r.data||[])}catch(
  if(S.view=="delivery")render()}
 function dvTog(map,k,v){DV[map][k]=v;DV.pg=0;render()}
 function dvAreaDt(a,v){DV.dt[a]=v||dvTomorrow();DV.pg=0;render()}
+function dvLetAll(g,v,ls){const m=DV.foods[g]=DV.foods[g]||{};(ls||[]).forEach(l=>{m[l]=v});DV.pg=0;render()}
 function dvLet(g,l,v){(DV.foods[g]=DV.foods[g]||{})[l]=v;DV.pg=0;render()}
 function dvAll(v){DGROUPS.forEach(g=>DV.areas[g.id]=v);DV.pg=0;render()}
 function dvOff(id,v){if(v)delete DV.off[id];else DV.off[id]=true;render()}
@@ -4540,7 +4541,7 @@ function vDelivery(){
  const grpBox=g=>{const on=!!DV.areas[g.id],n=cust.filter(c=>c.active&&g.areas.indexOf(c.area)>=0).length,ls=Object.keys(gl[g.id]).sort(),d=DV.dt[g.id]||dtm,sel=DV.foods[g.id]||{},any=ls.some(l=>sel[l]);
   return `<div class="dva${on?" on":""}"><div class="dvh"><label class="sw"><input type="checkbox" ${on?"checked":""} onchange="dvTog('areas','${g.id}',this.checked)"><i></i></label><div><b>${esc(g.name)}</b><div class="note">${n.toLocaleString()} customers</div></div></div>
    <div class="dvd"><span class="note">Delivery date</span><input type="date" value="${d}" onchange="dvAreaDt('${g.id}',this.value)"><span class="dvday">${dvDay(d)}${d==dtm?" · tomorrow":""}</span></div>
-   <div class="note" style="margin:10px 0 6px">Box type · <b>${any?"only the ticked":"all boxes"}</b></div><div class="chps">${ls.map(l=>`<label class="chp"><input type="checkbox" ${sel[l]?"checked":""} onchange="dvLet('${g.id}',${JSON.stringify(l).replace(/"/g,"&quot;")},this.checked)"><span>${esc(l)}</span><small>${gl[g.id][l]}</small></label>`).join("")||'<span class="note">no customers</span>'}</div></div>`};
+   <div class="note" style="margin:10px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Box type · <b>${any?"only the ticked":"all boxes"}</b>${ls.length?`<span style="margin-left:auto;display:inline-flex;gap:6px"><button type="button" style="padding:2px 10px;min-height:26px;font-size:12px" onclick="dvLetAll('${g.id}',true,${JSON.stringify(ls).replace(/"/g,"&quot;")})">Select all</button><button type="button" style="padding:2px 10px;min-height:26px;font-size:12px" onclick="dvLetAll('${g.id}',false,${JSON.stringify(ls).replace(/"/g,"&quot;")})">Clear</button></span>`:""}</div><div class="chps">${ls.map(l=>`<label class="chp"><input type="checkbox" ${sel[l]?"checked":""} onchange="dvLet('${g.id}',${JSON.stringify(l).replace(/"/g,"&quot;")},this.checked)"><span>${esc(l)}</span><small>${gl[g.id][l]}</small></label>`).join("")||'<span class="note">no customers</span>'}</div></div>`};
  const chk=(map,k)=>`<label class="ck"><input type="checkbox" ${DV[map][k]?"checked":""} onchange="dvTog('${map}',${JSON.stringify(k).replace(/"/g,"&quot;")},this.checked)"> ${esc(k)}</label>`;
  const head=["Last name","First name","Street","Apt","City","State","Zip","Phone","Cell","Cases","Case description","HH","Notes","Delivery at","Notes 2","Application ID","Admin notes","Food type","Type","Company"];
  const body=vis.map(r=>{const o=dvLine(r.c,r.d),k=r.c.uuid||r.c.id;
