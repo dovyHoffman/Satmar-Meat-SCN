@@ -27,6 +27,8 @@ const PHOTOS_PER_CALL = 3;
 const STORE_ID = Number(String(Deno.env.get("SCANOVATOR_STORE_ID") ?? "").trim());
 const STORE_CODE = String(Deno.env.get("SCANOVATOR_STORE_CODE") ?? "").trim();
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+// The OptimoRoute key: the one saved on the Settings > Timings page (server_secrets) wins; the old Supabase secret OPTIMOROUTE_KEY still works.
+async function optKey(): Promise<string> { const { data } = await sb.from("server_secrets").select("value").eq("name", "optimoroute_key").maybeSingle(); return String(data?.value || "").trim() || String(Deno.env.get("OPTIMOROUTE_KEY") ?? "").trim(); }
 const cors = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, content-type, x-sync-secret, apikey, x-client-info",
@@ -284,9 +286,18 @@ Deno.serve(async (req) => {
       const orders = (j.data || []).slice(0, 12).map((o: any) => { const r: Record<string, string> = {}; for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) continue; const t = typeof v === "object" ? JSON.stringify(v) : String(v); if (t !== "" && t !== "{}" && t !== "[]") r[k] = t.slice(0, typeof v === "object" ? 600 : 60); } return r; });
       return json({ ok: true, count: (j.data || []).length, orders });
     }
+    // ---- modes "optstatus" / "optsetkey": owner only. Is the OptimoRoute key saved, and save a new one (never sent back to the page). ----
+    if (body.mode === "optstatus") return json({ ok: true, hasKey: !!(await optKey()) });
+    if (body.mode === "optsetkey") {
+      const k = String(body.key || "").trim();
+      if (!k) return json({ ok: false, error: "Paste the key first." });
+      const { error } = await sb.from("server_secrets").upsert({ name: "optimoroute_key", value: k, updated_at: new Date().toISOString() });
+      if (error) return json({ ok: false, error: error.message });
+      return json({ ok: true });
+    }
     // ---- mode "optfind": owner only. Read only. For a few phones / words, shows the OptimoRoute orders (this week) and whether each one is finished. ----
     if (body.mode === "optfind") {
-      const key = String(Deno.env.get("OPTIMOROUTE_KEY") ?? "").trim();
+      const key = await optKey();
       if (!key) return json({ ok: false, error: "Secret OPTIMOROUTE_KEY is not set." });
       const K = encodeURIComponent(key), days = Math.min(Math.max(Number(body.days) || 10, 1), 30), iso = (d: Date) => d.toISOString().slice(0, 10);
       const phs = (Array.isArray(body.phones) ? body.phones : []).map((x: unknown) => digits(x)).filter((x: string) => x.length === 10).slice(0, 6);
@@ -308,7 +319,7 @@ Deno.serve(async (req) => {
     }
     // ---- mode "optsync": owner only. Reads OptimoRoute (Motty's delivery system: BP / Monsey / Monroe), matches each order to a customer by phone + name, and saves finished deliveries (time, driver, pictures) in the same table as the Scanovator ones. ----
     if (body.mode === "optsync") {
-      const key = String(Deno.env.get("OPTIMOROUTE_KEY") ?? "").trim();
+      const key = await optKey();
       if (!key) return json({ ok: false, error: "Secret OPTIMOROUTE_KEY is not set in Supabase (Edge Functions > Secrets)." });
       const K = encodeURIComponent(key), days = Math.min(Math.max(Number(body.days) || 7, 1), 30);
       const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -382,7 +393,7 @@ Deno.serve(async (req) => {
     }
     // ---- mode "optlook": owner only. Shows what OptimoRoute (Motty's delivery system for BP / Monsey / Monroe) sends: a few orders and their completion details. ----
     if (body.mode === "optlook") {
-      const key = String(Deno.env.get("OPTIMOROUTE_KEY") ?? "").trim();
+      const key = await optKey();
       if (!key) return json({ ok: false, error: "Secret OPTIMOROUTE_KEY is not set in Supabase (Edge Functions > Secrets)." });
       const iso = (d: Date) => d.toISOString().slice(0, 10);
       const days = Math.min(Math.max(Number(body.days) || 7, 1), 30), to = new Date(), from = new Date(Date.now() - days * 864e5);

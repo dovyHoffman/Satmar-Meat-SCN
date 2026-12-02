@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b659">
+<meta name="build" content="b660">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3360,11 +3360,19 @@ function vTimings(){
  </table></div><div class="bar" style="margin-top:12px"><button onclick="tmReset()">Back to the usual times</button></div></div>
  <div class="card"><h2>Changes for next week</h2><p class="note">Anyone with access can add changes any time. Cut-off: every Sunday ${tmH(TM.cut.h)} (New York time). Changes made before it start ${esc(nwk())}; changes made after it start one week later. This switches by itself.</p>
  <label><input type="checkbox" style="width:auto" ${S.allowMid?"checked":""} onchange="setOpt('allowMid',this.checked)"> Allow new Middleton requests</label></div>
- <div class="card"><h2>API keys</h2><p class="note">Keys are kept on the server, never in this page. You type them yourself.</p><div class="bar"><button onclick="smsApiPop()">⚙ Dataphone API settings ${hk?"(key saved ✓)":S.sms.st?"(no key yet)":"…"}</button></div>
- <h3 class="gh" style="margin:14px 0 4px">ElevenLabs (phone menu recordings) ${!PH.el?"· checking…":PH.el.hasKey?"· saved ✓":"· not saved"}</h3>${(!PH.el&&!PH.elL&&setTimeout(phElLoad,0),"")}${PH.elErr?`<p class="err">${esc(PH.elErr)}</p>`:""}
- <p class="note" style="margin:0 0 6px">${PH.el&&PH.el.hasKey?"Connected. Create recording on the Recording page makes the voice file (voice "+esc(PH.el.voice||"Liam")+") from the approved text only. Nothing is sent to the phone system.":"Not connected yet. Until then Create recording copies the text and opens ElevenLabs."}</p>
- <div class="bar" style="flex-wrap:wrap"><input id="ph_key" type="password" autocomplete="off" placeholder="${PH.el&&PH.el.hasKey?"Paste a new ElevenLabs key to replace it":"Paste the ElevenLabs key"}" style="max-width:340px"><button class="pri" onclick="phSetKey()" ${PH.busy?"disabled":""}>Save key</button></div>${PH.msg&&/ElevenLabs key/.test(PH.msg)?`<p class="msg">${esc(PH.msg)}</p>`:""}${PH.err&&/Key not saved/.test(PH.err)?`<p class="err">${esc(PH.err)}</p>`:""}
- <p class="note" style="margin:4px 0 0">Only the owner sees this. The key is kept on the server and is never shown again.</p></div>`}
+ <div class="card"><h2>API keys</h2><p class="note">Keys are kept on the server, never in this page and never shown again. You type them yourself. Only you see this.</p>
+ ${tmKeyRow("Dataphone (Sunday household text)",hk,S.sms.st?null:"checking…","kd_key","tmKeyDp()","dp",`<button onclick="smsApiPop()">More Dataphone settings</button>`)}
+ ${tmKeyRow("ElevenLabs (phone menu recordings)",!!(PH.el&&PH.el.hasKey),PH.el?null:"checking…","ph_key","phSetKey()","el","",PH.busy)}
+ ${tmKeyRow("OptimoRoute (BP, Monsey, Monroe deliveries)",!!(S.opt&&S.opt.hasKey),S.opt?null:"checking…","kd_opt","tmKeyOpt()","op")}
+ ${(S.opt===undefined&&(S.opt=null,smsCall("optstatus").then(j=>{S.opt={hasKey:!!(j&&j.hasKey)};if(S.view=="timings")render()}).catch(()=>{S.opt={hasKey:false};if(S.view=="timings")render()})),"")}${(!PH.el&&!PH.elL&&setTimeout(phElLoad,0),"")}</div>`}
+function tmKeyRow(name,saved,pending,id,fnc,mk,extra,busy){const m=(S.keyMsg||{})[mk];
+ return `<div style="border-top:1px solid var(--ln);padding:12px 0 4px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>${name}</b><span class="note">${pending||(saved?"· saved ✓":"· not saved")}</span></div>
+ <div class="bar" style="flex-wrap:wrap;align-items:center"><input id="${id}" type="password" autocomplete="off" placeholder="${saved?"Paste a new key to replace it":"Paste the key"}" style="max-width:340px"><button class="pri" onclick="${fnc}" ${busy?"disabled":""}>Save key</button>${extra||""}</div>
+ ${m?`<p class="${m.err?"err":"msg"}" style="margin:6px 0 0">${esc(m.t)}</p>`:""}${mk=="el"&&PH.msg&&/ElevenLabs key/.test(PH.msg)?`<p class="msg" style="margin:6px 0 0">${esc(PH.msg)}</p>`:""}${mk=="el"&&PH.err&&/Key not saved/.test(PH.err)?`<p class="err" style="margin:6px 0 0">${esc(PH.err)}</p>`:""}</div>`}
+async function tmKeyDp(){const el=document.getElementById("kd_key"),k=(el.value||"").trim();S.keyMsg=S.keyMsg||{};if(!k){S.keyMsg.dp={t:"Paste the key first.",err:1};render();return}
+ const j=await smsCall("smssave",{key:k});S.keyMsg.dp=j.ok?{t:"Dataphone key saved. It is hidden from now on."}:{t:j.error||"Not saved.",err:1};const st=await smsCall("smsstatus");if(st.ok)S.sms.st=st;render()}
+async function tmKeyOpt(){const el=document.getElementById("kd_opt"),k=(el.value||"").trim();S.keyMsg=S.keyMsg||{};if(!k){S.keyMsg.op={t:"Paste the key first.",err:1};render();return}
+ const j=await smsCall("optsetkey",{key:k});if(j.ok){S.keyMsg.op={t:"OptimoRoute key saved. It is hidden from now on."};S.opt={hasKey:true}}else S.keyMsg.op={t:j.error||"Not saved (is the function updated?).",err:1};render()}
 function tmPopClose(){const o=document.getElementById("tmpop");if(o)o.remove()}
 function tmPop(k){tmPopClose();const r=TM_ROWS.find(x=>x[0]==k);if(!r)return;let b="";
  if(k=="sync"||k=="bp"||k=="up"){const x=TM[k];b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${x.on?"checked":""}> <b>On</b></label>
