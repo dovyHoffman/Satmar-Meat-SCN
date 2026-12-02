@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b671">
+<meta name="build" content="b672">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4510,7 +4510,10 @@ function dvLine(c,d){
 function dvPick(){return dvRows().rows.filter(r=>!DV.off[r.c.uuid||r.c.id])}
 async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
- try{let rows;try{rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at,line",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}catch(e0){rows=await fetchAll("delivery_sends","customer_id,delivery_date,letters,batch,created_at",q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))))}
+ /* b672: a busy database sometimes cancels the read ("statement timeout"). Try again a few times before giving up, and read in a fixed order so no row is skipped between pages. */
+ for(let tr=0;tr<4;tr++){await loadSends1();if(!DV.err)return;if(!/timeout|canceling|fetch|network|502|503|504/i.test(DV.err))return;await new Promise(r=>setTimeout(r,1500*(tr+1)))}}
+async function loadSends1(){
+ try{const q90=q=>q.gte("delivery_date",isoD(new Date(Date.now()-90*864e5))).order("id");let rows;try{rows=await fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line",q90)}catch(e0){rows=await fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at",q90)}
   try{const dd=await sb.from("app_settings").select("value").eq("key","delivery_deleted").limit(1);DV.del=(dd.data&&dd.data[0]&&dd.data[0].value&&typeof dd.data[0].value=="object")?dd.data[0].value:{}}catch(e){DV.del=DV.del||{}}
   rows=rows.filter(r=>!(DV.del||{})[r.batch||r.delivery_date]);
   DV.sent={};DV.sentW={};DV.sentWn={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;DV.sentW[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn[k]=(DV.sentWn[k]||0)+1}}));DV.loaded=true;DV.err=""}
@@ -4552,7 +4555,7 @@ function vDelivery(){
    <button onclick="dvOffAll(true)">Tick all</button><button onclick="dvOffAll(false)">Untick all</button></div>
   ${none?`<p class="no">Tick at least one admin note (area) above and the list will appear here.</p>`:R.rows.length?`<div style="overflow:auto"><table class="tl"><tr><th></th>${head.map(h=>`<th>${h}</th>`).join("")}<th></th></tr>${body}</table></div>
   <div class="bar"><button onclick="DV.pg=${pg-1};render()" ${pg?"":"disabled"}>Previous</button><span class="note" style="align-self:center">Page ${pg+1} of ${pages}</span><button onclick="DV.pg=${pg+1};render()" ${pg<pages-1?"":"disabled"}>Next</button></div>`:`<p class="no">Nobody matches these choices.</p>`}
-  ${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
+  ${DV.err?`<p class="err">${esc(DV.err)} <button onclick="DV.err='';loadSends().then(()=>render())">Try again</button></p>`:""}
   <div class="bar" style="margin-top:10px;flex-wrap:wrap"><button class="pri" onclick="dvConfirm()" ${pick.length&&!DV.busy?"":"disabled"}>${DV.busy?"Working…":"Confirm "+pick.length.toLocaleString()+" deliveries and download the Excel file"}</button>
    <button onclick="dvConfirm('up')" ${pick.length&&!DV.busy?"":"disabled"}>Upload to Scanovator</button><button onclick="dvFile('csv',false)" ${pick.length?"":"disabled"}>Preview file (CSV)</button></div>
   ${DV.ask?`<div id="dv_ask" class="card" style="border-color:#e07b00;margin-top:10px"><b>Confirm ${DV.ask.n.toLocaleString()} deliveries?</b><div class="note" style="margin:6px 0">${DV.ask.days.map(esc).join("<br>")}</div><div class="bar" style="margin:6px 0;align-items:center;flex-wrap:wrap"><span class="note">File name</span><input id="dv_fn" value="${esc(DV.ask.name||"")}" oninput="DV.ask.name=this.value" style="width:200px">${DVP.map(x=>`<button title="${esc(x[1])}" onclick="dvPfxSet('${x[0]}')">${x[0]}</button>`).join("")}</div><p class="note" style="margin:6px 0">You can type any name. It is the file name and the name under Previous deliveries (you can rename it there later). They will be recorded as sent and ${DV.ask.mode=="up"?"the CSV file will download and the Scanovator upload page will open":"the Excel file will download"}.</p><button class="pri" onclick="dvRun('${DV.ask.mode}')">Yes, ${DV.ask.mode=="up"?"upload to Scanovator":"confirm and download"}</button> <button onclick="DV.ask=null;render()">Cancel</button></div>`:""}
