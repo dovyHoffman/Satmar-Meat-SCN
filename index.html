@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b685">
+<meta name="build" content="b686">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4516,10 +4516,8 @@ async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
  /* b675: two steps. 1) this week only (since last Saturday): enough for New delivery and Delivery status. 2) the last 90 days in the background: only the Previous deliveries page needs it. A busy database sometimes cancels a read ("statement timeout"): each step tries again a few times. */
  for(let tr=0;tr<4;tr++){await loadSends1(((new Date().getDay()+1)%7)+2);if(!DV.err)break;if(!/timeout|canceling|fetch|network|took too long|502|503|504/i.test(DV.err))return;await new Promise(r=>setTimeout(r,1500*(tr+1)))}
- if(DV.err||DV.fullBusy||DV.full)return;
- DV.fullBusy=1;(async()=>{for(let tr=0;tr<4&&!DV.full;tr++){await loadSends1(90);if(DV.full)break;await new Promise(r=>setTimeout(r,1500*(tr+1)))}DV.fullBusy=0;if(S.view=="delivery"||S.view=="delivery_prev"||S.view=="dashboard")render()})()}
-/* b684: a read that never answers (slow phone network) now stops after 40 s and shows Try again, instead of "Loading…" for ever. */
-const dvTO=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error("took too long (network or database busy)")),ms))]);
+ if(DV.err)return;
+ if(S.view=="delivery"||S.view=="delivery_prev")render()}
 async function loadSends1(days){
  const full=days>=90;
  try{const qd=q=>q.gte("delivery_date",isoD(new Date(Date.now()-days*864e5))).order("id");let rows;try{rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line,pic_url",qd),40000)}catch(e0){rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at",qd),40000)}
@@ -4664,6 +4662,16 @@ const PHEAD=["Last name","First name","Street","Apt","City","State","Zip","Phone
 const PICREC=new WeakMap(),dvPicRecent=d=>(Date.now()-new Date(String(d).slice(0,10)+"T12:00:00").getTime())<14*864e5;
 function picFor(r,d){const rc=PICREC.get(r);if(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))return rc.pic_url;return podFor(r,d)}
 function picNeed(L,d){return L.some(r=>{const rc=PICREC.get(r);return !(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))})}
+/* b686: the week list comes from one small read (delivery_tabs); the rows of a file are read only when you open it. */
+async function dvLoadSum(){
+ if(!sb||!S.real||DV.sumBusy)return;DV.sumBusy=1;DV.sumErr="";
+ for(let tr=0;tr<3&&!DV.sum;tr++){try{const r=await dvTO(sb.rpc("delivery_tabs",{p_days:90}),40000);if(r.error)throw r.error;DV.sum=r.data||[]}catch(e){DV.sumErr=(/took too long/.test(String(e&&e.message))?e.message:dberr(e))+(/delivery_tabs|function/i.test(String(e&&e.message))?" (the database update 148 has not been run yet)":"");if(tr<2)await new Promise(r=>setTimeout(r,1500*(tr+1)))}}
+ DV.sumBusy=0;if(DV.sum)DV.sumErr="";if(S.view=="delivery"||S.view=="delivery_prev")render()}
+async function dvLoadTabRows(bk){
+ DV.tabRows=DV.tabRows||{};DV.trBusy=DV.trBusy||{};if(DV.tabRows[bk]||DV.trBusy[bk])return;DV.trBusy[bk]=1;
+ try{const rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line,pic_url",q=>q.eq("batch",bk).order("id")),40000);DV.tabRows[bk]=rows.filter(r=>r.line);DV.err=""}
+ catch(e){DV.err="Could not open this list: "+(/took too long/.test(String(e&&e.message))?e.message:dberr(e))}
+ DV.trBusy[bk]=0;if(S.view=="delivery"||S.view=="delivery_prev")render()}
 async function dvPicSave(cur,force){
  if(!sb||!S.real||DV.picBusy||!cur||cur.src!="new")return;if(!force&&!dvPicRecent(cur.d))return;if(!force&&(DV.picDone||{})[cur.k])return;
  const L=dvTabLines(cur);if(!L||!impMap()||!S.podsLoaded)return;
@@ -4673,7 +4681,10 @@ async function dvPicSave(cur,force){
  catch(e){DV.picErr="POD links not saved yet: "+dberr(e)+(/set_send_pics|function|pic_url/i.test(String(e&&e.message))?" (the database update 147 has not been run yet)":"");if(force){S.err=DV.picErr;S.msg=""}}
  DV.picBusy=0;render()}
 function dvAllTabs(){
- const a=dvTabsList().map(t=>({k:t.k,name:t.name,bk:t.bk,d:t.d,n:t.rows.length,src:"new",rows:t.rows.map(r=>{if(r.line&&typeof r.line=="object")PICREC.set(r.line,r);return r.line}),at:t.at}));
+ const mk=r=>{if(r.line&&typeof r.line=="object")PICREC.set(r.line,r);return r.line},hm={};dvTabsList().forEach(t=>hm[t.bk]=t);
+ let a;
+ if(DV.sum){a=DV.sum.filter(x=>!(DV.del||{})[x.batch]).map(x=>{const ds=(x.ds||[]).slice().sort(),h=hm[x.batch],tr=(DV.tabRows||{})[x.batch],rr=tr||(h&&h.rows.length>=x.n?h.rows:null);return {k:"b:"+x.batch,name:(DV.names&&DV.names[x.batch])||dvDefName(ds),bk:x.batch,d:ds[0],n:Number(x.n)||0,src:"new",rows:rr?rr.map(mk):null,at:x.at}})}
+ else a=dvTabsList().map(t=>({k:t.k,name:t.name,bk:t.bk,d:t.d,n:t.rows.length,src:"new",rows:t.rows.map(mk),at:t.at}));
  return a.sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:x.k<y.k?-1:1)}
 async function dvOpenArch(k){
  DV.ptab=k;const t=k.slice(4);render();
@@ -4686,20 +4697,22 @@ const dvWk=d=>{const p=String(d).split("-"),t=new Date(+p[0],+p[1]-1,+p[2]);t.se
 const dvWkLbl=t=>{const e=new Date(t);e.setDate(e.getDate()+6);return "Week of "+(t.getMonth()+1)+"/"+t.getDate()+" – "+(e.getMonth()+1)+"/"+e.getDate()};
 function dvOpenTab(k,w){DV.pwk=w;DV.ptab=k;render();window.scrollTo(0,0)}
 function vPrev(){
+ if(S.real&&!DV.sum&&!DV.sumBusy)setTimeout(dvLoadSum,0);
  const T=dvAllTabs(),cur=DV.ptab?T.find(t=>t.k==DV.ptab):null;
  if(cur){
   const L=dvTabLines(cur);
   if(cur.src=="arch"&&!L&&!DV.archLoading)setTimeout(()=>dvOpenArch(cur.k),0);
+  if(cur.src=="new"&&!L)setTimeout(()=>dvLoadTabRows(cur.bk),0);
   if(L&&picNeed(L,cur.d)&&!BILL.impAll&&!BILL.impLoading)setTimeout(loadImpAll,0);
   if(L&&BILL.impAll&&S.podsLoaded)setTimeout(()=>dvPicSave(cur),0);
   return dvTabs()+`<div class="card"><div class="bar" style="align-items:center;flex-wrap:wrap"><button onclick="DV.ptab=null;render()">← Back to the weeks</button>${DV.ren==cur.k?`<input id="dv_rn" value="${esc(cur.name||"")}" style="width:240px"><button class="pri" onclick="dvRenameSave()">Save name</button><button onclick="DV.ren=null;render()">Cancel</button>`:`<h2 style="margin:0">${esc(cur.name||cur.k)}</h2><button onclick="DV.ren='${esc(cur.k)}';render()">Rename</button>${S.user&&S.user.role=="owner"?`<button onclick="dvDelBatch('${esc(cur.k).replace(/'/g,"\\'")}')" style="color:#b42318;border-color:#f1b5ae">Delete</button>`:""}`}<span class="note">${cur.n.toLocaleString()} deliveries${cur.at?" · sent "+esc(fdate(cur.at)):""}${picNeed(L||[],cur.d)||!L?podNote(cur,L):" · POD links saved"}${DV.picErr?` · <span class="err">${esc(DV.picErr)}</span>`:""}</span>${S.user&&S.user.role=="owner"&&L&&cur.src=="new"&&BILL.impAll&&!dvPicRecent(cur.d)?`<button onclick="dvPicSave(dvAllTabs().find(x=>x.k=='${esc(cur.k).replace(/'/g,"\\'")}'),true)">Save POD links</button>`:""}<button class="pri" onclick="dvPrevCsv('${esc(cur.k).replace(/'/g,"\\'")}')" ${L?"":"disabled"}>Download CSV</button></div>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
   ${L?`<div style="overflow:auto;margin-top:10px"><table class="tl"><tr><th>POD links</th>${PHEAD.map(h=>`<th>${h}</th>`).join("")}</tr>${L.map(r=>{const pl=picFor(r,cur.d);return `<tr><td style="white-space:nowrap">${pl==null?`<span class="note">${BILL.impErr?"?":"…"}</span>`:pl.length?pl.map((u,i)=>LNK(u,"POD"+(pl.length>1?" "+(i+1):""))).join(" · "):`<span class="note">–</span>`}</td>${PKEYS.map(k=>{const v=r[k];return `<td title="${esc(v)}">${esc(v)}</td>`}).join("")}</tr>`}).join("")}</table></div>`:`<p class="note">Opening…</p>`}</div>`}
  const W={};T.forEach(t=>{if(!t.d)return;const w=dvWk(t.d),k=isoD(w);(W[k]=W[k]||{k:k,w:w,tabs:[]}).tabs.push(t)});
  const ws=Object.values(W).sort((a,b)=>a.k<b.k?1:-1);
- return dvTabs()+(DV.full?"":`<div class="card"><p class="note"><b>${DV.errFull?"":"Loading the older weeks…"}</b> ${DV.errFull?`<span class="err">${esc(DV.errFull)}</span> <button onclick="DV.errFull='';DV.fullBusy=0;loadSends().then(()=>render())">Try again</button>`:"This week is already on screen below; the older weeks fill in when they have loaded."}</p></div>`)+`<div class="card"><h2>Previous deliveries</h2><p class="note">One row for every week (Saturday to Friday). Click a week to see its tabs, then click a tab to open the full list. Only the delivery files you confirm on New delivery are listed here, one entry per file, exactly as downloaded.</p>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
+ return dvTabs()+(DV.sum?"":`<div class="card"><p class="note"><b>${DV.sumErr?"":"Loading the list of weeks…"}</b> ${DV.sumErr?`<span class="err">${esc(DV.sumErr)}</span> <button onclick="DV.sumErr='';DV.sumBusy=0;dvLoadSum()">Try again</button>`:"Only the list is loading. A file opens when you click it."}</p></div>`)+`<div class="card"><h2>Previous deliveries</h2><p class="note">One row for every week (Saturday to Friday). Click a week to see its tabs, then click a tab to open the full list. Only the delivery files you confirm on New delivery are listed here, one entry per file, exactly as downloaded.</p>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
   ${ws.length?ws.map(x=>{const open=DV.pwk==x.k,n=x.tabs.reduce((a,t)=>a+t.n,0),tabs=x.tabs.slice().sort((a,b)=>(a.name||a.k)<(b.name||b.k)?-1:1);
    return `<div class="wkrow${open?" open":""}"><button class="wkh" onclick="DV.pwk=${open?"null":`'${x.k}'`};render()"><span class="wkc">${open?"▾":"▸"}</span><b>${esc(dvWkLbl(x.w))}</b><span class="note">${x.tabs.length} tab${x.tabs.length==1?"":"s"} · ${n.toLocaleString()} deliveries</span></button>
-   ${open?`<div class="chps" style="padding:4px 4px 12px 30px">${tabs.map(t=>`<button class="chp" style="background:#fff" onclick="${t.src=="arch"?`DV.pwk='${x.k}';dvOpenArch('${esc(t.k).replace(/'/g,"\\'")}')`:`dvOpenTab('${esc(t.k)}','${x.k}')`}"><span>${esc(t.name||t.k)}</span><small>${t.n}</small></button>`).join("")}</div>`:""}</div>`}).join(""):(!DV.loaded?`<p class="no">${DV.err?esc(DV.err)+' <button onclick="DV.err=\'\';loadSends()">Try again</button>':"Loading previous deliveries…"}</p>`:`<p class="no">Nothing here yet. Confirm a list on "New delivery", or import the old tabs on the Import page.</p>`)}</div>`}
+   ${open?`<div class="chps" style="padding:4px 4px 12px 30px">${tabs.map(t=>`<button class="chp" style="background:#fff" onclick="${t.src=="arch"?`DV.pwk='${x.k}';dvOpenArch('${esc(t.k).replace(/'/g,"\\'")}')`:`dvOpenTab('${esc(t.k)}','${x.k}')`}"><span>${esc(t.name||t.k)}</span><small>${t.n}</small></button>`).join("")}</div>`:""}</div>`}).join(""):(!DV.loaded&&!DV.sum?`<p class="no">${DV.err?esc(DV.err)+' <button onclick="DV.err=\'\';loadSends()">Try again</button>':"Loading previous deliveries…"}</p>`:`<p class="no">Nothing here yet. Confirm a list on "New delivery", or import the old tabs on the Import page.</p>`)}</div>`}
 async function dvDelBatch(k){
  const t=dvAllTabs().find(x=>x.k==k);if(!t||!S.user||S.user.role!="owner")return;
  const ok=await uiConfirm("Delete the list "+(t.name||t.k)+"?\n\n"+t.n.toLocaleString()+" deliveries"+(t.at?" sent "+fdate(t.at):"")+".\n\nThe list disappears from Previous deliveries, and these customers show as NOT sent again on New delivery. The file you already downloaded is not changed. It is only hidden (kept in the database and in History), so it can be brought back.",{ok:"Yes, delete this list",danger:true});
@@ -4771,7 +4784,7 @@ async function dvRun(mode){
   for(let i=0;i<recs.length;i+=500){const x=await sb.from("delivery_sends").insert(recs.slice(i,i+500));if(x.error)throw x.error}
   recs.forEach(r=>r.letters.split(",").forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;(DV.sentW=DV.sentW||{})[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn=DV.sentWn||{};DV.sentWn[k]=(DV.sentWn[k]||0)+1}}));(DV.hist=DV.hist||[]).push(...recs.map(r=>Object.assign({created_at:new Date().toISOString()},r)));
   LG("Delivery","Confirmed",""," "+rows.length+" deliveries ("+Object.keys(byD).sort().map(usD).join(", ")+")");
-  DV.names=DV.names||{};DV.names[batch]=fn;dvSaveNames();DV.busy=false;await dvFile(up?"csv":"xlsx",true,rows,fn);
+  DV.names=DV.names||{};DV.names[batch]=fn;dvSaveNames();DV.sum=null;DV.busy=false;await dvFile(up?"csv":"xlsx",true,rows,fn);
   DV.done={n:rows.length,file:DV.lastFile||(up?"CSV":"Excel")};render();
   if(up){S.msg="CSV downloaded. On the Scanovator page: choose the file, click Auto fill fields, then Upload & Create Orders.";if(w)w.location="https://dashboard.scanovator.com/orders_csv"+(await dvHash(dvCsvText(rows)));else{S.err="Your browser blocked the Scanovator page. Use the Open Scanovator upload page button below."}render()}
   setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),50);return}
