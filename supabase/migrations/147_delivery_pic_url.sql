@@ -4,8 +4,10 @@ alter table delivery_sends add column if not exists pic_url text[];
 
 -- Writing links must not fill History with one line per delivery: the audit trigger now fires only when a real field changes.
 drop trigger if exists audit_delivery_sends on delivery_sends;
-create trigger audit_delivery_sends after insert or update on delivery_sends for each row
-  when (tg_op = 'INSERT' or old.letters is distinct from new.letters or old.batch is distinct from new.batch or old.delivery_date is distinct from new.delivery_date or old.customer_id is distinct from new.customer_id)
+create trigger audit_delivery_sends after insert on delivery_sends for each row execute function audit_row();
+drop trigger if exists audit_delivery_sends_upd on delivery_sends;
+create trigger audit_delivery_sends_upd after update on delivery_sends for each row
+  when (old.letters is distinct from new.letters or old.batch is distinct from new.batch or old.delivery_date is distinct from new.delivery_date or old.customer_id is distinct from new.customer_id)
   execute function audit_row();
 
 -- p = [{"id":123,"u":["https://..."]}, ...]; only the pic_url column is written, only for people who can open the Delivery pages.
