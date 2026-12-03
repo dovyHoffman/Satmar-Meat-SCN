@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b684">
+<meta name="build" content="b685">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4522,7 +4522,7 @@ async function loadSends(){
 const dvTO=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error("took too long (network or database busy)")),ms))]);
 async function loadSends1(days){
  const full=days>=90;
- try{const qd=q=>q.gte("delivery_date",isoD(new Date(Date.now()-days*864e5))).order("id");let rows;try{rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line",qd),40000)}catch(e0){rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at",qd),40000)}
+ try{const qd=q=>q.gte("delivery_date",isoD(new Date(Date.now()-days*864e5))).order("id");let rows;try{rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line,pic_url",qd),40000)}catch(e0){rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at",qd),40000)}
   try{const dd=await sb.from("app_settings").select("value").eq("key","delivery_deleted").limit(1);DV.del=(dd.data&&dd.data[0]&&dd.data[0].value&&typeof dd.data[0].value=="object")?dd.data[0].value:{}}catch(e){DV.del=DV.del||{}}
   rows=rows.filter(r=>!(DV.del||{})[r.batch||r.delivery_date]);
   DV.sent={};DV.sentW={};DV.sentWn={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;DV.sentW[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn[k]=(DV.sentWn[k]||0)+1}}));DV.loaded=true;DV.err="";if(full){DV.full=true;DV.errFull=""}}
@@ -4660,8 +4660,20 @@ async function loadImpAll(){
  try{const a=[];for(let i=0;;i+=1000){const r=await sb.rpc("billing_import_rows").range(i,i+999);if(r.error)throw r.error;(r.data||[]).forEach(x=>a.push(x));if(!r.data||r.data.length<1000)break}BILL.impAll=a;BILL.impMap=null}catch(e){BILL.impErr=dberr(e)}
  BILL.impLoading=false;render()}
 const PHEAD=["Last name","First name","Street","Apt","City","State","Zip","Phone","Cell","Cases","Case description","HH","Notes","Delivery at","Notes 2","Application ID","Admin notes","Food type","Type","Company"],PKEYS=["last name","First Name","Street Address","AptNum","City","State","Zip","PHONE","Cell1","Cases","case description","Total Family","Notes ","Delivery_at","Notes 2","Application ID","admin_notes","Food Type","Type food","Company"];
+/* b685: POD picture links are saved once on each delivery row (delivery_sends.pic_url). null = not looked up yet; [] = looked up, none yet (looked up again while the delivery is under 14 days old). */
+const PICREC=new WeakMap(),dvPicRecent=d=>(Date.now()-new Date(String(d).slice(0,10)+"T12:00:00").getTime())<14*864e5;
+function picFor(r,d){const rc=PICREC.get(r);if(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))return rc.pic_url;return podFor(r,d)}
+function picNeed(L,d){return L.some(r=>{const rc=PICREC.get(r);return !(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))})}
+async function dvPicSave(cur,force){
+ if(!sb||!S.real||DV.picBusy||!cur||cur.src!="new")return;if(!force&&!dvPicRecent(cur.d))return;if(!force&&(DV.picDone||{})[cur.k])return;
+ const L=dvTabLines(cur);if(!L||!impMap()||!S.podsLoaded)return;
+ const up=[];L.forEach(r=>{const rc=PICREC.get(r);if(!rc||!rc.id)return;const pl=podFor(r,cur.d);if(pl==null)return;const old=Array.isArray(rc.pic_url)?rc.pic_url:null;if(old&&old.length==pl.length&&old.every((u,i)=>u==pl[i]))return;up.push({rc:rc,u:pl})});
+ (DV.picDone=DV.picDone||{})[cur.k]=1;if(!up.length){if(force){S.msg="Nothing new to save for this list.";render()}return}
+ DV.picBusy=1;try{for(let i=0;i<up.length;i+=300){const ch=up.slice(i,i+300),x=await sb.rpc("set_send_pics",{p:ch.map(o=>({id:o.rc.id,u:o.u}))});if(x.error)throw x.error;ch.forEach(o=>{o.rc.pic_url=o.u})}DV.picErr="";if(force){S.msg="Saved the POD links on "+up.length.toLocaleString()+" deliveries.";S.err=""}}
+ catch(e){DV.picErr="POD links not saved yet: "+dberr(e)+(/set_send_pics|function|pic_url/i.test(String(e&&e.message))?" (the database update 147 has not been run yet)":"");if(force){S.err=DV.picErr;S.msg=""}}
+ DV.picBusy=0;render()}
 function dvAllTabs(){
- const a=dvTabsList().map(t=>({k:t.k,name:t.name,bk:t.bk,d:t.d,n:t.rows.length,src:"new",rows:t.rows.map(r=>r.line),at:t.at}));
+ const a=dvTabsList().map(t=>({k:t.k,name:t.name,bk:t.bk,d:t.d,n:t.rows.length,src:"new",rows:t.rows.map(r=>{if(r.line&&typeof r.line=="object")PICREC.set(r.line,r);return r.line}),at:t.at}));
  return a.sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:x.k<y.k?-1:1)}
 async function dvOpenArch(k){
  DV.ptab=k;const t=k.slice(4);render();
@@ -4678,9 +4690,10 @@ function vPrev(){
  if(cur){
   const L=dvTabLines(cur);
   if(cur.src=="arch"&&!L&&!DV.archLoading)setTimeout(()=>dvOpenArch(cur.k),0);
-  if(!BILL.impAll&&!BILL.impLoading)setTimeout(loadImpAll,0);
-  return dvTabs()+`<div class="card"><div class="bar" style="align-items:center;flex-wrap:wrap"><button onclick="DV.ptab=null;render()">← Back to the weeks</button>${DV.ren==cur.k?`<input id="dv_rn" value="${esc(cur.name||"")}" style="width:240px"><button class="pri" onclick="dvRenameSave()">Save name</button><button onclick="DV.ren=null;render()">Cancel</button>`:`<h2 style="margin:0">${esc(cur.name||cur.k)}</h2><button onclick="DV.ren='${esc(cur.k)}';render()">Rename</button>${S.user&&S.user.role=="owner"?`<button onclick="dvDelBatch('${esc(cur.k).replace(/'/g,"\\'")}')" style="color:#b42318;border-color:#f1b5ae">Delete</button>`:""}`}<span class="note">${cur.n.toLocaleString()} deliveries${cur.at?" · sent "+esc(fdate(cur.at)):""}${podNote(cur,L)}</span><button class="pri" onclick="dvPrevCsv('${esc(cur.k).replace(/'/g,"\\'")}')" ${L?"":"disabled"}>Download CSV</button></div>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
-  ${L?`<div style="overflow:auto;margin-top:10px"><table class="tl"><tr><th>POD links</th>${PHEAD.map(h=>`<th>${h}</th>`).join("")}</tr>${L.map(r=>{const pl=podFor(r,cur.d);return `<tr><td style="white-space:nowrap">${pl==null?`<span class="note">${BILL.impErr?"?":"…"}</span>`:pl.length?pl.map((u,i)=>LNK(u,"POD"+(pl.length>1?" "+(i+1):""))).join(" · "):`<span class="note">–</span>`}</td>${PKEYS.map(k=>{const v=r[k];return `<td title="${esc(v)}">${esc(v)}</td>`}).join("")}</tr>`}).join("")}</table></div>`:`<p class="note">Opening…</p>`}</div>`}
+  if(L&&picNeed(L,cur.d)&&!BILL.impAll&&!BILL.impLoading)setTimeout(loadImpAll,0);
+  if(L&&BILL.impAll&&S.podsLoaded)setTimeout(()=>dvPicSave(cur),0);
+  return dvTabs()+`<div class="card"><div class="bar" style="align-items:center;flex-wrap:wrap"><button onclick="DV.ptab=null;render()">← Back to the weeks</button>${DV.ren==cur.k?`<input id="dv_rn" value="${esc(cur.name||"")}" style="width:240px"><button class="pri" onclick="dvRenameSave()">Save name</button><button onclick="DV.ren=null;render()">Cancel</button>`:`<h2 style="margin:0">${esc(cur.name||cur.k)}</h2><button onclick="DV.ren='${esc(cur.k)}';render()">Rename</button>${S.user&&S.user.role=="owner"?`<button onclick="dvDelBatch('${esc(cur.k).replace(/'/g,"\\'")}')" style="color:#b42318;border-color:#f1b5ae">Delete</button>`:""}`}<span class="note">${cur.n.toLocaleString()} deliveries${cur.at?" · sent "+esc(fdate(cur.at)):""}${picNeed(L||[],cur.d)||!L?podNote(cur,L):" · POD links saved"}${DV.picErr?` · <span class="err">${esc(DV.picErr)}</span>`:""}</span>${S.user&&S.user.role=="owner"&&L&&cur.src=="new"&&BILL.impAll&&!dvPicRecent(cur.d)?`<button onclick="dvPicSave(dvAllTabs().find(x=>x.k=='${esc(cur.k).replace(/'/g,"\\'")}'),true)">Save POD links</button>`:""}<button class="pri" onclick="dvPrevCsv('${esc(cur.k).replace(/'/g,"\\'")}')" ${L?"":"disabled"}>Download CSV</button></div>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
+  ${L?`<div style="overflow:auto;margin-top:10px"><table class="tl"><tr><th>POD links</th>${PHEAD.map(h=>`<th>${h}</th>`).join("")}</tr>${L.map(r=>{const pl=picFor(r,cur.d);return `<tr><td style="white-space:nowrap">${pl==null?`<span class="note">${BILL.impErr?"?":"…"}</span>`:pl.length?pl.map((u,i)=>LNK(u,"POD"+(pl.length>1?" "+(i+1):""))).join(" · "):`<span class="note">–</span>`}</td>${PKEYS.map(k=>{const v=r[k];return `<td title="${esc(v)}">${esc(v)}</td>`}).join("")}</tr>`}).join("")}</table></div>`:`<p class="note">Opening…</p>`}</div>`}
  const W={};T.forEach(t=>{if(!t.d)return;const w=dvWk(t.d),k=isoD(w);(W[k]=W[k]||{k:k,w:w,tabs:[]}).tabs.push(t)});
  const ws=Object.values(W).sort((a,b)=>a.k<b.k?1:-1);
  return dvTabs()+(DV.full?"":`<div class="card"><p class="note"><b>${DV.errFull?"":"Loading the older weeks…"}</b> ${DV.errFull?`<span class="err">${esc(DV.errFull)}</span> <button onclick="DV.errFull='';DV.fullBusy=0;loadSends().then(()=>render())">Try again</button>`:"This week is already on screen below; the older weeks fill in when they have loaded."}</p></div>`)+`<div class="card"><h2>Previous deliveries</h2><p class="note">One row for every week (Saturday to Friday). Click a week to see its tabs, then click a tab to open the full list. Only the delivery files you confirm on New delivery are listed here, one entry per file, exactly as downloaded.</p>${DV.err?`<p class="err">${esc(DV.err)}</p>`:""}
@@ -4699,7 +4712,7 @@ async function dvDelBatch(k){
 function dvRenameSave(){const k=DV.ren,t=dvAllTabs().find(x=>x.k==k),e=document.getElementById("dv_rn");if(!t||!e)return;const nm=e.value.trim().replace(/[\\\/:*?"<>|]+/g,"-").slice(0,80);if(!nm)return;DV.names=DV.names||{};DV.names[t.bk]=nm;DV.ren=null;dvSaveNames();render()}
 function dvPrevCsv(k){
  const t=dvAllTabs().find(x=>x.k==k),L=t&&dvTabLines(t);if(!L)return;
- const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},pod=r=>{const l=podFor(r,t.d);return l?l.join(" "):""},txt=[["POD links"].concat(DCOLS).map(q).join(",")].concat(L.map(r=>[q(pod(r))].concat(DCOLS.map(c=>q(r[c]))).join(","))).join("\r\n"),
+ const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},pod=r=>{const l=picFor(r,t.d);return l?l.join(" "):""},txt=[["POD links"].concat(DCOLS).map(q).join(",")].concat(L.map(r=>[q(pod(r))].concat(DCOLS.map(c=>q(r[c]))).join(","))).join("\r\n"),
  a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+txt],{type:"text/csv"}));a.download=(t.name||t.k)+".csv";document.body.appendChild(a);a.click();a.remove()}
 async function cinFile(f){
  if(!f)return;S.cn={};render();
