@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b687">
+<meta name="build" content="b688">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4651,7 +4651,9 @@ function liveLinks(r,d){
  if(!LIVEIDX||LIVEN!=cust.length){LIVEIDX={};LIVEN=cust.length;cust.forEach(c=>{const k=st(c.ref);if(k)(LIVEIDX[k]=LIVEIDX[k]||[]).push(c)})}
  const cs=LIVEIDX[st(r["Application ID"])]||[],co=String(r["Company"]||"").toUpperCase().trim(),k0=+dvWk(d),out=[];
  const c=cs.find(x=>String(x.agency||"").toUpperCase()==co)||cs[0];if(!c)return [];
- (c.pods||[]).forEach(p=>{const t=p.ts;if(!t||isoD(new Date(t))!=String(d).slice(0,10))return;(p.links||[]).forEach(u=>{if(/^https?:\/\//i.test(u)&&out.indexOf(u)<0){out.push(u);LIVEMAP[u]={c:c,p:p}}});if(/^https?:\/\//i.test(p.rec||"")&&out.indexOf(p.rec)<0){out.push(p.rec);LIVEMAP[p.rec]={c:c,p:p}}});
+ /* b688: a picture belongs to the row only when the box letters of the Scanovator order (snap.letters) match the case description of the row (e.g. D vs A,L). If either side has no letters, the old rule (customer + day) applies. */
+ const tk=x=>String(x||"").toUpperCase().split(/[^A-Z0-9]+/).filter(y=>y&&y.length<=3),rl=tk(r["case description"]);
+ (c.pods||[]).forEach(p=>{const t=p.ts;if(!t||isoD(new Date(t))!=String(d).slice(0,10))return;{const pl=tk(p.snap&&p.snap.letters);if(rl.length&&pl.length&&!rl.some(x=>pl.indexOf(x)>=0))return}(p.links||[]).forEach(u=>{if(/^https?:\/\//i.test(u)&&out.indexOf(u)<0){out.push(u);LIVEMAP[u]={c:c,p:p}}});if(/^https?:\/\//i.test(p.rec||"")&&out.indexOf(p.rec)<0){out.push(p.rec);LIVEMAP[p.rec]={c:c,p:p}}});
  return out}
 function podFor(r,d){const live=liveLinks(r,d),M=impMap();if(!M)return live.length?live:null;const w=isoD(dvWk(d)),strip=x=>nk(String(x==null?"":x).replace(/\.0+$/,"")).replace(/^(ujo|pt|ccs|lh|lt|ry|or)/,""),ref=strip(r["Application ID"]),co=String(r["Company"]||"").toUpperCase().trim();
  const a=(co&&M[w+"|"+co+"|"+ref])||M[w+"||"+ref]||[];return a.concat(live.filter(u=>a.indexOf(u)<0))}
@@ -4662,8 +4664,8 @@ async function loadImpAll(){
 const PHEAD=["Last name","First name","Street","Apt","City","State","Zip","Phone","Cell","Cases","Case description","HH","Notes","Delivery at","Notes 2","Application ID","Admin notes","Food type","Type","Company"],PKEYS=["last name","First Name","Street Address","AptNum","City","State","Zip","PHONE","Cell1","Cases","case description","Total Family","Notes ","Delivery_at","Notes 2","Application ID","admin_notes","Food Type","Type food","Company"];
 /* b685: POD picture links are saved once on each delivery row (delivery_sends.pic_url). null = not looked up yet; [] = looked up, none yet (looked up again while the delivery is under 14 days old). */
 const PICREC=new WeakMap(),dvPicRecent=d=>(Date.now()-new Date(String(d).slice(0,10)+"T12:00:00").getTime())<14*864e5;
-function picFor(r,d){const rc=PICREC.get(r);if(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))return rc.pic_url;return podFor(r,d)}
-function picNeed(L,d){return L.some(r=>{const rc=PICREC.get(r);return !(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))})}
+function picFor(r,d){const rc=PICREC.get(r),rec=dvPicRecent(d);if(rec&&impMap()&&S.podsLoaded){const f=podFor(r,d);if(f!=null)return f}if(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!rec))return rc.pic_url;return podFor(r,d)}
+function picNeed(L,d){if(dvPicRecent(d))return true;return L.some(r=>{const rc=PICREC.get(r);return !(rc&&Array.isArray(rc.pic_url)&&(rc.pic_url.length||!dvPicRecent(d)))})}
 /* b686: the week list comes from one small read (delivery_tabs); the rows of a file are read only when you open it. */
 async function dvLoadSum(){
  if(!sb||!S.real||DV.sumBusy)return;DV.sumBusy=1;DV.sumErr="";
