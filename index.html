@@ -34,8 +34,8 @@ tr.row{cursor:pointer}tr.row:hover{background:var(--bg)}
 label{display:block;font-size:13px;color:var(--mut)}label input,label textarea,label select{width:100%;margin-top:3px}
 .g4{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px 16px;align-items:start}
 .g4 .s2{grid-column:span 2}
-.g4 .em{grid-column:1;grid-row:3}.g4 .lg{grid-column:1;grid-row:4}.g4 .cn{grid-column:2;grid-row:4}.g4 .cn textarea{height:34px}
-@media(max-width:700px){.g4 .em,.g4 .lg,.g4 .cn{grid-column:1/-1;grid-row:auto}.g4 .cn textarea{height:60px}}
+.g4 .em{grid-column:1;grid-row:3}.g4 .dc{grid-column:2;grid-row:3}.g4 .lg{grid-column:1;grid-row:4}.g4 .cn{grid-column:2;grid-row:4}.g4 .cn textarea{height:34px}
+@media(max-width:700px){.g4 .em,.g4 .dc,.g4 .lg,.g4 .cn{grid-column:1/-1;grid-row:auto}.g4 .cn textarea{height:60px}}
 .g4 .sec{grid-column:1/-1;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--bd,#e3e6ea);padding-bottom:3px;margin-top:8px}
 .g4 .sec:first-child{margin-top:0}
 .g4 .ro{min-height:30px;box-sizing:border-box;display:flex;align-items:center;padding:0;margin-top:3px}
@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b715">
+<meta name="build" content="b716">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -448,7 +448,7 @@ function vCard(){
  const nf=(id,l,v,ph,l2)=>`<label>${l}<input id="${id}" ${l2||""} value="${esc(v||"")}" placeholder="${esc(ph)}" ${dis}></label>`;
  return `<div class="card cstick"><div class="chd"><button onclick="go('customers')">← Customer list</button><h2>${esc(c.name)}</h2><span class="sub">${esc(c.ref)} · ${esc(c.agency)}</span><span class="ctag ${c.active===false?"t-no":"t-ok"}" style="margin-left:auto${own&&S.real?";cursor:pointer":""}" ${own&&S.real?`onclick="toggleActive(${c.id})" title="Click to switch this customer on or off"`:""}>${c.active===false?"Not active":"Active"}${own&&S.real?" ▾":""}</span></div>${dlv(c)}</div>
  <div class="card"><div class="cg">
-  <div class="pnl"><h4>Contact</h4><div class="grid g4" style="--n:2">${fPhone}${fCell}${ro("Email",c.email,"em")}${fLegal}${fCN}</div></div>
+  <div class="pnl"><h4>Contact</h4><div class="grid g4" style="--n:2">${fPhone}${fCell}${ro("Email",c.email,"em")}<div class="dc" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${own?`<label>Date of birth<input id="f_dob" type="date" value="${esc(c.dob||"")}"></label><label>CIN number<input id="f_cin" value="${esc(c.cin||"")}" autocomplete="off"></label>`:`${ro("Date of birth",c.dob?new Date(c.dob+"T12:00").toLocaleDateString("en-US"):"")}${ro("CIN number",c.cin)}`}</div>${fLegal}${fCN}</div></div>
   <div class="pnl"><h4>Food</h4><div class="grid g4" style="--n:2">${own?`<label>Total household (HH)<input id="f_hh" type="number" min="1" max="30" value="${esc(c.hh)}"></label><label>Type<select id="f_base" onchange="fillFood()"><option value="meals" ${c.base!="box"?"selected":""}>Meals</option><option value="box" ${c.base=="box"?"selected":""}>Box</option></select></label><label>Food type<select id="f_food">${optList(c.base,c.agency).concat([["mid","Middleton"]]).map(o=>`<option value="${o[0]}" ${(c.mid?o[0]=="mid":o[0]==c.food)?"selected":""}>${o[1]}</option>`).join("")}</select></label>`:ro("Total household (HH)",c.hh)+ro("Type",c.base=="box"?"Box":"Meals")+ro("Food type",c.mid?"Middleton":optName(c.base,c.food))}<label>Box code (click to see the menu)${c.agency=="SM"&&own?`<div style="display:flex;gap:6px;margin-bottom:4px"><input id="f_bc" value="${esc(c.bc||"")}" placeholder="e.g. A S" style="flex:1"><button type="button" onclick="smSaveCode(${c.id})">Save code</button></div>`:""}<div class="ro"><span class="ctag" style="--c:${codeColor(cdOf(c))};cursor:pointer" title="Click to see the menu" onclick="showMenu(${c.id})">${esc(optName(c.base,c.food))} · ${esc(cdOf(c))}</span>${c.mid?` <span class="tag" style="background:#fff3cd;border:1px solid #e5a100;color:#7a5200">Middleton</span>`:""}</div></label></div>${casesPnl(c)}</div>
  </div>
  <div class="pnl sm"><h4>Delivery</h4><div class="grid g4" style="--n:4">${fAddr}${fApt}${fDN}${fArea}</div></div>
@@ -2026,7 +2026,7 @@ async function fetchAllPar(table,cols,build){
   const n=Math.ceil(r0.count/1000)||1,jobs=[Promise.resolve(r0.data)];for(let i=1;i<n;i++){let q=sb.from(table).select(cols).range(i*1000,i*1000+999);if(build)q=build(q);jobs.push(q.then(r=>{if(r.error)throw r.error;return r.data}))}
   return (await Promise.all(jobs)).flat()}catch(e){return fetchAll(table,cols,build)}}
 const fdate=v=>{if(!v)return "";const t=new Date(v);return isNaN(t)?"":t.toLocaleString("en-US",{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
-const CC_COLS="box_cnt,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code";
+const CC_COLS="dob,box_cnt,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code";
 const ccKey=()=>"sm_cc2_"+(S.user?S.user.id:"");
 const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const q=indexedDB.open("sm_cache",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}}))},
  async get(k){try{const d=await this.open();return await new Promise(r=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
@@ -2060,7 +2060,7 @@ async function loadDB(){
  
   cust.length=0;
   rows.forEach((c,i)=>{const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
-   cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,noSmsC:!!c.no_sms_cell,cin:c.cin||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
+   cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,noSmsC:!!c.no_sms_cell,cin:c.cin||"",dob:c.dob||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
     auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})});
   const byU={};cust.forEach(c=>byU[c.uuid]=c);
   try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="timings")tmLoad(r.value);if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="agency_info"&&Array.isArray(r.value))AGI.rows=r.value.map(x=>({code:String(x.code||""),name:String(x.name||""),phone:String(x.phone||""),ext:String(x.ext||""),email:String(x.email||""),note:String(x.note||"")}));if(r.key=="ccs_raw")S.ccsRaw=r.value!==false;if(r.key=="ry_addr")S.ryAddr=r.value===true;if(r.key=="bill_split")S.bsplit=r.value||null;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
@@ -3645,7 +3645,7 @@ async function saveNow(id){
  const raw=g("f_addr").value.trim(),same=raw===fmtA(c.a),ad=same?{street:c.a.st,city:c.a.city,state:c.a.state,zip:c.a.zip,apt:""}:parseAddrSmart(raw),apt=g("f_apt").value.trim();
  if(!same){const miss=addrMissing(ad);if(miss){ce.textContent=miss;return}if(!ad.state)ad.state="NY"}
  const ph=cleanPhones(g("f_phone").value);if(g("f_phone").value.trim()&&!ph.length){ce.textContent="Phone must be 10 digits.";return}
- const patch={phone:ph[0]?fmtPh(ph[0]):"",street:ad.street,apt:apt||ad.apt||"",city:ad.city,state:ad.state.toUpperCase(),zip:ad.zip,notes_labels:g("f_notes").value.trim(),note2:g("f_notes2").value.trim(),area:AREA_KEY[g("f_area").value]||"lee",legal_address:g("f_legal").value.trim(),no_sms:g("f_nosms").checked,no_sms_cell:g("f_nosmsc").checked};
+ const patch={phone:ph[0]?fmtPh(ph[0]):"",street:ad.street,apt:apt||ad.apt||"",city:ad.city,state:ad.state.toUpperCase(),zip:ad.zip,notes_labels:g("f_notes").value.trim(),note2:g("f_notes2").value.trim(),area:AREA_KEY[g("f_area").value]||"lee",legal_address:g("f_legal").value.trim(),no_sms:g("f_nosms").checked,no_sms_cell:g("f_nosmsc").checked};if(g("f_dob")){patch.dob=g("f_dob").value||null;patch.cin=g("f_cin").value.trim()}
  const cl=cleanPhones(g("f_cell").value);if(g("f_cell").value.trim()&&!cl.length){ce.textContent="Cell must be 10 digits.";return}patch.cell=cl[0]?fmtPh(cl[0]):"";
  const hh=Math.round(+g("f_hh").value);if(!(hh>=1&&hh<=30)){ce.textContent="Household size must be a number from 1 to 30.";return}
  patch.hh=hh;patch.base=g("f_base").value;patch.food=g("f_food").value;
@@ -3654,7 +3654,7 @@ async function saveNow(id){
  const {error}=await sb.from("customers").update(patch).eq("id",c.uuid);
  if(error){ce.textContent="Not saved: "+dberr(error);return}
  const ac=addrStr({st:patch.street,city:patch.city,state:patch.state,zip:patch.zip},patch.apt)!==c.addr;
- c.phone=patch.phone;c.a={st:patch.street,city:patch.city,state:patch.state,zip:patch.zip};c.apt=patch.apt;c.addr=addrStr(c.a,c.apt);c.notes=patch.notes_labels;c.note2=patch.note2;c.area=g("f_area").value;c.cell=patch.cell;c.legal=patch.legal_address;c.noSms=patch.no_sms;c.noSmsC=patch.no_sms_cell;c.hh=patch.hh;c.base=patch.base;c.food=patch.food;if(patch.middleton!=null)c.mid=patch.middleton;
+ c.phone=patch.phone;c.a={st:patch.street,city:patch.city,state:patch.state,zip:patch.zip};c.apt=patch.apt;c.addr=addrStr(c.a,c.apt);c.notes=patch.notes_labels;c.note2=patch.note2;c.area=g("f_area").value;c.cell=patch.cell;c.legal=patch.legal_address;c.noSms=patch.no_sms;c.noSmsC=patch.no_sms_cell;if(g("f_dob")){c.dob=patch.dob||"";c.cin=patch.cin}c.hh=patch.hh;c.base=patch.base;c.food=patch.food;if(patch.middleton!=null)c.mid=patch.middleton;
  S.msg="Saved."+(ac?" The address changed: please check that the area ("+c.area+") still matches the street.":" It is recorded in History.");S.err="";render()}
 function saveTop(id){const c=cust.find(x=>x.id==id),g=i=>document.getElementById(i);if(!c)return;
  const map=[["t_phone","nf_phone",c.phone],["t_cell","nf_cell",c.cell],["t_addr","nf_addr",fmtA(c.a)],["t_apt","nf_apt",c.apt],["t_notes","nf_notes",c.notes],["t_notes2","nf_notes2",c.note2]];let n=0;
