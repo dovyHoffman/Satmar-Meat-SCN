@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b716">
+<meta name="build" content="b717">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2271,6 +2271,8 @@ function parseAddr(addr){const p=String(addr||"").split(",").map(x=>x.trim()).fi
  else if(p.length==4){o={street:p[0],apt:"",city:p[1],state:p[2],zip:p[3]}}
  else if(p.length==3){const m=p[2].match(/^([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/);o=m?{street:p[0],apt:"",city:p[1],state:m[1].toUpperCase(),zip:m[2]}:{street:p[0],apt:p[1],city:p[2],state:"",zip:""}}
  else o.street=p[0]||"";return o}
+/* b717: a batch insert fills a column that only some rows have with NULL, so box_cnt (not null) must be on every row */
+const cFix=a=>a.map(r=>Object.assign({},r,{box_cnt:r.box_cnt==null?0:r.box_cnt}));
 function toDbRows(recs){const seen={},out=[],skipped={noref:0,dup:0};
  const dstr=d=>d&&!isNaN(d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):null;
  recs.forEach(r=>{const ref=String(r.ref||"").trim();if(!ref){skipped.noref++;return}
@@ -2493,7 +2495,7 @@ async function doImport(quiet){
   const ags=[...new Set(I.rows.map(r=>r.agency))].map(c=>({code:c,name:c}));
   let r=await sb.from("agencies").upsert(ags,{onConflict:"code",ignoreDuplicates:true});if(r.error)throw r.error;
   for(let i=0;i<I.rows.length;i+=300){const b=I.rows.slice(i,i+300);
-   r=await sb.from("customers").upsert(b,{onConflict:"agency,id_norm",ignoreDuplicates:true});if(r.error)throw r.error;I.done=Math.min(i+300,I.rows.length);render()}
+   r=await sb.from("customers").upsert(cFix(b),{onConflict:"agency,id_norm",ignoreDuplicates:true});if(r.error)throw r.error;I.done=Math.min(i+300,I.rows.length);render()}
   let filled=0;for(let i=0;i<I.rows.length;i+=500){const b=I.rows.slice(i,i+500).filter(x=>x.legal_address||x.cell||x.email||x.notes_labels||x.note2).map(x=>({agency:x.agency,ref:x.agency_ref,legal:x.legal_address,cell:x.cell,email:x.email,nl:x.notes_labels,n2:x.note2}));if(!b.length)continue;const q=await sb.rpc("fill_legal_addresses",{p:b});if(q.error)throw q.error;filled+=(q.data||0)}
   if(quiet)return;const n=I.rows.length;S.imp={ok:"Done. "+n.toLocaleString()+" customers were sent. Existing ones were not changed, only empty legal address, cell, email and label notes were filled ("+filled.toLocaleString()+")."};await loadDB()
  }catch(e){I.busy=false;I.err="Import stopped: "+dberr(e)+" Nothing was deleted. You can run it again.";if(quiet)throw e}
@@ -2728,7 +2730,7 @@ async function nlApplyAddOns(){
  try{
   if(P.nw.length){const ags=[...new Set(P.nw.map(x=>x.r.agency))].map(c=>({code:c,name:c}));const ra=await sb.from("agencies").upsert(ags,{onConflict:"code",ignoreDuplicates:true});if(ra.error)throw ra.error;
    const rows=P.nw.map(x=>{const o=Object.assign({},x.r,{name:x.e.name||x.r.name,hh:x.e.hh,base:x.e.base,food:x.e.food,active:true,area:x.r.middleton?"lee":(AREADB[nlAreaPick({k:x.key,r:x.r})]||"lee")});delete o.cases;delete o.ak;delete o.raw;delete o.a;delete o.addr;o.notes_labels=o.notes_labels&&!/^New(\s·\s|$)/.test(o.notes_labels)?"New · "+o.notes_labels:"New";return o});
-   const rr=await sb.from("customers").upsert(rows,{onConflict:"agency,id_norm",ignoreDuplicates:true});if(rr.error)throw rr.error
+   const rr=await sb.from("customers").upsert(cFix(rows),{onConflict:"agency,id_norm",ignoreDuplicates:true});if(rr.error)throw rr.error
    /* this week's billing is a saved list: the new customers must be put into it too, or they never show in billing */
    try{const u=upKey(),prev=new Date(u.getTime()-7*864e5);prev.setHours(0,0,0,0);const wk=isoD(prev),ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);
     if(!ex.error&&ex.count>0){const sr=[];P.nw.forEach((x,i)=>{const o=rows[i],cs=x.r.cases;if(Array.isArray(cs)&&cs.length>1){/* two cases: billed as two separate lines (the second gets "(2)" like the sheet imports) */cs.forEach((q,j)=>sr.push({week:wk,agency:o.agency,agency_ref:j?o.agency_ref+" ("+(j+1)+")":o.agency_ref,name:o.name,base:q.base,food:q.food||o.food,hh:q.hh||q.enh||1,enh:q.enh||0}))}else sr.push({week:wk,agency:o.agency,agency_ref:o.agency_ref,name:o.name,base:o.base,food:o.food,hh:o.hh,enh:o.enh||0})});const q=await sb.from("billing_snap").upsert(sr,{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error}}catch(e){throw new Error("The new customers were saved, but could not be added to this week's billing: "+dberr(e))}}
@@ -2865,7 +2867,7 @@ async function nlApplyDo(cat){
    for(let i=0;i<ex.length;i+=50){const u=await sb.from("customers").update({notes_labels:""}).in("id",ex.slice(i,i+50));if(u.error)throw u.error}
    for(let i=0;i<part.length;i+=25){const rs=await Promise.all(part.slice(i,i+25).map(p=>sb.from("customers").update({notes_labels:p[1]}).eq("id",p[0])));const bad=rs.find(x=>x.error);if(bad)throw bad.error}}
   const rows=nw.map(x=>{const o=Object.assign({},x.r,{name:x.e.name||x.r.name,hh:x.e.hh,enh:x.e.enh==null?undefined:x.e.enh,base:x.e.base,food:x.e.food,active:true,area:x.r.middleton?"lee":(AREADB[nlAreaPick(x)]||"lee")});delete o.cases;delete o.ak;delete o.raw;delete o.a;delete o.addr;o.notes_labels=o.notes_labels&&!/^New(\s·\s|$)/.test(o.notes_labels)?"New · "+o.notes_labels:"New";return o});
-  for(let i=0;i<rows.length;i+=300){const r=await sb.from("customers").upsert(rows.slice(i,i+300),{onConflict:"agency,id_norm",ignoreDuplicates:true});if(r.error)throw r.error}
+  for(let i=0;i<rows.length;i+=300){const r=await sb.from("customers").upsert(cFix(rows.slice(i,i+300)),{onConflict:"agency,id_norm",ignoreDuplicates:true});if(r.error)throw r.error}
   const f=c=>SET.has(c),t2=x=>!!x.r.cases,items=ch.map(x=>({agency:x.c.agency,ref:x.c.ref,name:!t2(x)&&((f("name")&&x.cats.name)||(f("swap")&&x.cats.swap))?x.e.name:"",hh:(f("hh")||t2(x))&&x.cats.hh?x.e.hh:null,bx:(f("hh")||t2(x))&&x.cats.hh&&x.r.box_cnt!=null?x.r.box_cnt:null,enh:(f("hh")||t2(x))&&x.cats.hh&&x.e.enh!=null?x.e.enh:null,base:(f("type")||t2(x))&&x.cats.type?x.e.base:"",food:"","on":(f("on")||t2(x))&&!!x.cats.on,phone:!t2(x)&&f("fill")?(x.fillPhone||x.r.phone||""):"",cell:!t2(x)&&f("fill")?x.r.cell||"":"",nl:!t2(x)&&f("fill")?x.r.notes_labels||"":"",n2:!t2(x)&&f("fill")?nlN2(x.r.note2):"",nt:!t2(x)&&f("fill")?x.r.notes||"":""})).concat(of.map(x=>({agency:x.c.agency,ref:x.c.ref,off:true})));
   await billFreeze();
   let n=0;for(let i=0;i<items.length;i+=300){const q=await sb.rpc("apply_list_draft",{p:items.slice(i,i+300)});if(q.error)throw q.error;n+=q.data||0}
