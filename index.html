@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b713">
+<meta name="build" content="b714">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -1090,6 +1090,8 @@ function hhPrice(c,h){h=Math.max(1,Math.round(h||1));const t=HHP[c]||{},p=(PR[c]
 function enhPrice(c){const t=HHP[c]||{};return t[0]!=null?t[0]:hhPrice(c,1)}
 /* companies billed raw food per PERSON (raw price x household, no household-size table): CCS */
 const FLATPP={CCS:"Raw Food"};
+const ENHM={LT:1};/* b714 (LT): on a Food Boxes line "X enhanced, Y HH" the X enhanced are billed as MEALS (21 x meal price) and the Y household as a box from the household price table; a Ready Meals line is all meals */
+const BILL_CV=2;
 const boxPersons=x=>(x.boxflat||0)+(x.enhn||0)+Object.keys(x.boxh||{}).reduce((t,h)=>t+(+h)*x.boxh[h],0);
 function boxAmt(c,x){if(!x)return 0;const raw=(PR[c]||{}).raw;let t=0;if(FLATPP[c]){if(raw==null)return null;let e=0;for(const h of Object.keys(x.hhE||{})){const a=hhPrice(c,+h);if(a==null)return null;e+=a*x.hhE[h]}return boxPersons(x)*raw+e}if(x.boxflat){if(raw==null)return null;t+=x.boxflat*raw}if(x.enhn){const ep=enhPrice(c);if(ep==null)return null;t+=x.enhn*ep}if(!x.boxh)return t;for(const h of Object.keys(x.boxh)){const a=hhPrice(c,+h);if(a==null)return null;t+=a*x.boxh[h]}return t}
 const dcount=x=>x?x.meals+x.mraw+(x.boxn!=null?x.boxn:x.box):0;
@@ -1692,7 +1694,7 @@ async function loadBillDb(){
   BILL.more=async n=>{if(BILL.bg)return;BILL.bg=true;BILL.err="";render();
    try{const to=BILL.oldest,from=Math.max(wkKey(new Date(to-n*7*DAYm+12*36e5)).getTime(),Date.parse("2025-06-01"));
     const r=await sb.from("billing_week_cache").select("week,data").lt("week",isoD(new Date(to))).gte("week",isoD(new Date(from))).order("week",{ascending:false});if(r.error)throw r.error;
-    (r.data||[]).forEach(x=>{const w=x.data;if(w&&w.t)BILL.cacheW.set(w.t,w)});billMerge();render();
+    (r.data||[]).forEach(x=>{const w=x.data;if(w&&w.t&&w.v==BILL_CV)BILL.cacheW.set(w.t,w)});billMerge();render();
     for(let t=wkKey(new Date(to-7*DAYm+12*36e5)).getTime();t>=from;t=wkKey(new Date(t-7*DAYm+12*36e5)).getTime()){if(BILL.cacheW.has(t))continue;BILL.bgMsg="Saving week "+wkLab(new Date(t))+" for the first time…";render();await BILL.calcWeek(t);billMerge();render()}
     BILL.oldest=from}
    catch(e){BILL.err="Could not load older weeks ("+dberr(e)+")."}
@@ -1750,7 +1752,7 @@ function bResendAsk(c,k,iv){
  document.body.appendChild(d);d.querySelector("[data-go]").onclick=()=>{d.remove();invOpen(c,k)}}
 function billRelist(){if(!BILL.rowsBase)return;BILL.rows=billListRows(BILL.rowsBase);BILL.live=buildWeeks(BILL.rows);BILL.det={};billMerge()}
 function billMerge(){const m=new Map();(BILL.cacheW||new Map()).forEach((w,t)=>m.set(+t,w));(BILL.live||[]).forEach(w=>{if(!BILL.liveFrom||w.t>=BILL.liveFrom)m.set(w.t,w)});BILL.weeks=[...m.values()].sort((a,b)=>b.t-a.t);BILL.weeks.forEach(w=>Object.keys(w.a||{}).forEach(c=>{if(!PR[c])PR[c]={raw:null,meals:null};if(COS.indexOf(c)<0)COS.push(c)}))}
-async function billCacheSave(w){try{const s=JSON.parse(JSON.stringify(w));Object.keys(s.cust||{}).forEach(k=>{const cu=s.cust[k];cu.dl=(cu.dl||[]).map(d=>({order_id:d.order_id,delivered_at:d.delivered_at,letters:d.letters||"",receipt_url:d.receipt_url||"",photo_urls:d.photo_urls||[]}))});const r=await sb.from("billing_week_cache").upsert({week:isoD(new Date(w.t)),data:s,saved_at:new Date().toISOString()});if(r.error)throw r.error}catch(e){BILL.err="This week could not be saved ("+dberr(e)+"). It still shows, but will be worked out again next time."}}
+async function billCacheSave(w){try{w.v=BILL_CV;const s=JSON.parse(JSON.stringify(w));Object.keys(s.cust||{}).forEach(k=>{const cu=s.cust[k];cu.dl=(cu.dl||[]).map(d=>({order_id:d.order_id,delivered_at:d.delivered_at,letters:d.letters||"",receipt_url:d.receipt_url||"",photo_urls:d.photo_urls||[]}))});const r=await sb.from("billing_week_cache").upsert({week:isoD(new Date(w.t)),data:s,saved_at:new Date().toISOString()});if(r.error)throw r.error}catch(e){BILL.err="This week could not be saved ("+dberr(e)+"). It still shows, but will be worked out again next time."}}
 async function billRecalc(t){if(!BILL.calcWeek||BILL.bg)return;BILL.bg=true;BILL.bgMsg="Working out this week again…";render();try{await BILL.calcWeek(t);billMerge();BILL.det={};bmsg("Week worked out again and saved.")}catch(e){BILL.err="Could not work out this week again ("+dberr(e)+")."}BILL.bg=false;BILL.bgMsg="";render()}
 function buildWeeks(rows){
  const W={};
@@ -1761,8 +1763,8 @@ function buildWeeks(rows){
  Object.keys(W).forEach(k=>{const w=W[k];Object.keys(w.cust).forEach(key=>{const cu=w.cust[key],x=w.a[cu.co];
   /* b690 (UJO): the K boxes are billed flat at the Box price; the rest of the household is billed as meals */
   {const kb=(!cu.dl[0]||cu.dl[0].order_id=="sheet")?0:Math.max(0,Math.round(Number(cu.dl[0].box_cnt)||0));if(kb>0){const mh=Math.max(0,(cu.hh||1)-kb);x.boxflat=(x.boxflat||0)+kb;x.box+=kb;x.boxn=(x.boxn||0)+1;cu.kBox=kb;cu.kMeals=mh;if(mh>0){x.meals++;x.mhh+=mh}return}}
-  const shE=cu.base!="box"&&cu.enh>0&&cu.dl[0]&&cu.dl[0].order_id=="sheet";/* a Meals family that has Enhanced members: billed like the box families (Enhanced price + household price), not per meal */
-  if(cu.base=="box"||shE){if(!shE){x.box+=cu.boxes;x.boxn=(x.boxn||0)+1}if(cu.dl[0]&&cu.dl[0].order_id=="sheet"){const en=Math.min(cu.enh||0,cu.hh||1),rg=Math.max(0,(cu.hh||1)-en);cu.boxh={};if(rg>0){if(shE&&FLATPP[cu.co]){x.hhE=x.hhE||{};x.hhE[rg]=(x.hhE[rg]||0)+cu.dl.length;cu.hhE={};cu.hhE[rg]=cu.dl.length}else if(rg==1&&en==0){x.boxflat=(x.boxflat||0)+cu.dl.length;cu.boxflat=cu.dl.length}else{x.boxh=x.boxh||{};x.boxh[rg]=(x.boxh[rg]||0)+cu.dl.length;cu.boxh[rg]=cu.dl.length}}if(shE){cu.shE=1;cu.mealsEn=en*cu.dl.length;x.mhh+=cu.mealsEn;x.meals=(x.meals||0)}else if(rg==0&&en>0){x.boxflat=(x.boxflat||0)+en*cu.dl.length;cu.boxflat=(cu.boxflat||0)+en*cu.dl.length}else{x.enhn=(x.enhn||0)+en*cu.dl.length;cu.enhn=en*cu.dl.length}}else x.boxflat=(x.boxflat||0)+cu.boxes}else{if(/raw/i.test(cu.food||""))x.mraw++;else x.meals++;x.mhh+=cu.hh||1}})});
+  const shE=cu.base!="box"&&cu.enh>0&&cu.dl[0]&&cu.dl[0].order_id=="sheet"&&!ENHM[cu.co];/* a Meals family that has Enhanced members: billed like the box families (Enhanced price + household price), not per meal */
+  if(cu.base=="box"||shE){if(!shE){x.box+=cu.boxes;x.boxn=(x.boxn||0)+1}if(cu.dl[0]&&cu.dl[0].order_id=="sheet"){const en=Math.min(cu.enh||0,cu.hh||1),rg=Math.max(0,(cu.hh||1)-en);cu.boxh={};if(rg>0){if(shE&&FLATPP[cu.co]){x.hhE=x.hhE||{};x.hhE[rg]=(x.hhE[rg]||0)+cu.dl.length;cu.hhE={};cu.hhE[rg]=cu.dl.length}else if(rg==1&&en==0){x.boxflat=(x.boxflat||0)+cu.dl.length;cu.boxflat=cu.dl.length}else{x.boxh=x.boxh||{};x.boxh[rg]=(x.boxh[rg]||0)+cu.dl.length;cu.boxh[rg]=cu.dl.length}}if(shE){cu.shE=1;cu.mealsEn=en*cu.dl.length;x.mhh+=cu.mealsEn;x.meals=(x.meals||0)}else if(ENHM[cu.co]&&en>0){cu.mealsEn=en*cu.dl.length;x.mhh+=cu.mealsEn}else if(rg==0&&en>0){x.boxflat=(x.boxflat||0)+en*cu.dl.length;cu.boxflat=(cu.boxflat||0)+en*cu.dl.length}else{x.enhn=(x.enhn||0)+en*cu.dl.length;cu.enhn=en*cu.dl.length}}else x.boxflat=(x.boxflat||0)+cu.boxes}else{if(/raw/i.test(cu.food||""))x.mraw++;else x.meals++;x.mhh+=cu.hh||1}})});
  return Object.keys(W).map(k=>W[k]).sort((a,b)=>b.t-a.t).slice(0,12)}
 /* billing search: name, ID, address and phone (the billing record has no address or phone: they come from the customer list) */
 function bAddrOf(r){const ik=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(!bSearch.m||bSearch.n!==cust.length){bSearch.n=cust.length;bSearch.m=new Map();cust.forEach(c=>bSearch.m.set(String(c.agency||"").toUpperCase()+"|"+ik(c.ref),c))}
