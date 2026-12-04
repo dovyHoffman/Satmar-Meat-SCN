@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b719">
+<meta name="build" content="b720">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -1089,9 +1089,10 @@ const HHP={};
 function hhPrice(c,h){h=Math.max(1,Math.round(h||1));const t=HHP[c]||{},p=(PR[c]||{}).raw;if(h<=10&&t[h]!=null)return t[h];if(h>10&&t[10]!=null)return t[10]*h/10;return p==null?null:p*h}
 function enhPrice(c){const t=HHP[c]||{};return t[0]!=null?t[0]:hhPrice(c,1)}
 /* companies billed raw food per PERSON (raw price x household, no household-size table): CCS */
-const FLATPP={CCS:"Raw Food"};
+const FLATPP={};/* b720: CCS boxes are no longer flat per person: a 1-person box is the flat Raw price, a family box is priced by household size from the CCS table */
+const RAWL={CCS:"Raw Food"};
 const ENHM={LT:1};/* b714 (LT): on a Food Boxes line "X enhanced, Y HH" the X enhanced are billed as MEALS (21 x meal price) and the Y household as a box from the household price table; a Ready Meals line is all meals */
-const BILL_CV=2;
+const BILL_CV=3;
 const boxPersons=x=>(x.boxflat||0)+(x.enhn||0)+Object.keys(x.boxh||{}).reduce((t,h)=>t+(+h)*x.boxh[h],0);
 function boxAmt(c,x){if(!x)return 0;const raw=(PR[c]||{}).raw;let t=0;if(FLATPP[c]){if(raw==null)return null;let e=0;for(const h of Object.keys(x.hhE||{})){const a=hhPrice(c,+h);if(a==null)return null;e+=a*x.hhE[h]}return boxPersons(x)*raw+e}if(x.boxflat){if(raw==null)return null;t+=x.boxflat*raw}if(x.enhn){const ep=enhPrice(c);if(ep==null)return null;t+=x.enhn*ep}if(!x.boxh)return t;for(const h of Object.keys(x.boxh)){const a=hhPrice(c,+h);if(a==null)return null;t+=a*x.boxh[h]}return t}
 const dcount=x=>x?x.meals+x.mraw+(x.boxn!=null?x.boxn:x.box):0;
@@ -1514,10 +1515,9 @@ function invModel(c,k,o){
  if(x.mhh)add(x.mhh*21,"Ready Prepared Meals",p.meals);
  const enS=x.enhn&&p.raw!=null&&enhPrice(c)==p.raw,hs=Object.keys(x.boxh||{}).map(Number).sort((a,b)=>a-b),pl=h=>p.raw!=null&&Math.abs(hhPrice(c,h)-p.raw*h)<0.005,rq=(x.boxflat||0)+(enS?x.enhn:0)+hs.filter(pl).reduce((t,h)=>t+h*x.boxh[h],0);
  /* a household size only gets its own line when it has its own price; otherwise it is just raw boxes in the one Raw Grocery Box total */
- if(rq)add(rq,"Raw Grocery Box",p.raw);
+ if(rq)add(rq,RAWL[c]||"Raw Grocery Box",p.raw);
  hs.filter(h=>!pl(h)).forEach(h=>add(x.boxh[h],"Raw Grocery Box Household - "+h+" HH Member",hhPrice(c,h)));
  if(x.enhn&&!enS)add(x.enhn,"Raw Grocery Box - Enhanced",enhPrice(c));}
- L.push({qty:"",desc:"Out-of-state sale, exempt from sales tax",rate:"0.00%",amt:0,tax:false});
  const d=o.date||isoD(new Date(new Date(w.t).setDate(new Date(w.t).getDate()+3))),dm=d.split("-"),no=o.no!=null?o.no:((invFor(c,w)[0]||{}).inv_no||"");
  return {c,k,co:ce,date:dm[1]*1+"/"+dm[2]*1+"/"+dm[0],iso:d,no,lines:L,total:L.reduce((t,l)=>t+(l.amt||0),0),missing:L.some(l=>l.amt==null),range:weekRange(k)}}
 function invHtml(M){
