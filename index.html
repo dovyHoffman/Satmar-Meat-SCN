@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b725">
+<meta name="build" content="b726">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4226,8 +4226,12 @@ function rwTblRefresh(wid){const c=rwCalc(wid);c.rows.forEach(r=>{const v=rwTblC
  rwHdrRefresh(wid);const t=document.getElementById("rw_ttl");if(t)t.textContent=rwMoney(c.total);const m=document.getElementById("rw_mttl");if(m)m.textContent=rwMoney(c.meatTotal);
  document.querySelectorAll(".rwsum").forEach(e=>e.textContent=c.total?rwMoney(c.total):"")}
 const RWZ=[1,.85,.7,.6,.5,.42];
-function rwZm(){if(RW.zm==null){let v=1;try{v=+localStorage.getItem("rwzm")||1}catch(e){}RW.zm=RWZ.indexOf(v)>=0?v:1}return RW.zm}
-function rwZoom(d){let i=Math.max(0,RWZ.indexOf(rwZm()));i=d==0?4:Math.max(0,Math.min(RWZ.length-1,i-d));RW.zm=RWZ[i];try{localStorage.setItem("rwzm",String(RW.zm))}catch(e){}render()}
+function rwZm(){if(RW.zm==null){let v="";try{v=localStorage.getItem("rwzm")||""}catch(e){}if(v==""&&innerWidth<900)v="fit";if(v=="fit"){RW.zm=1;RW.fit=1;setTimeout(rwFitNow,0)}else RW.zm=RWZ.indexOf(+v)>=0?+v:1}return RW.zm}
+/* b726: on a phone "Fit" makes the columns up to "Left" fill the screen; Cost and Actions are reached by sliding the table */
+function rwFitNow(){const w=document.querySelector(".rwwide"),t=w&&w.querySelector(".rwtbl");if(!t)return;const ths=[...t.querySelectorAll("thead th")],c=ths.find(h=>/^\s*cost\b/i.test(h.textContent))||ths.find(h=>/^\s*actions?\b/i.test(h.textContent));if(!c)return;
+ const z0=parseFloat(getComputedStyle(w).zoom)||1,need=c.offsetLeft+4,have=w.clientWidth-8;if(!(need>0&&have>0))return;
+ let z=Math.max(.5,Math.min(1,have/need));z=Math.round(z*100)/100;if(Math.abs(z-RW.zm)<.01&&RW.fit)return;RW.zm=z;RW.fit=1;try{localStorage.setItem("rwzm","fit")}catch(e){}render()}
+function rwZoom(d){if(d==0){RW.zm=1;RW.fit=1;render();setTimeout(rwFitNow,0);return}const z=rwZm();let i=0,b=9;RWZ.forEach((v,k)=>{if(Math.abs(v-z)<b){b=Math.abs(v-z);i=k}});i=Math.max(0,Math.min(RWZ.length-1,i-d));RW.zm=RWZ[i];RW.fit=0;try{localStorage.setItem("rwzm",String(RW.zm))}catch(e){}render()}
 function rwSortBy(k){RW.so=RW.so&&RW.so.k==k?{k:k,d:-RW.so.d}:{k:k,d:1};render()}
 function rwSv(r,k){const it=r.it;if(k=="rcv")return it.received?1:0;if(k=="lee"||k=="bed"){const lb=rwLU(r);return lb?lb[k]:0}if(k=="name")return String(it.name||"").toLowerCase();if(k=="vendor")return String(it.vendor||"~").toLowerCase();if(k.indexOf("q:")==0)return +((it.qty||{})[k.slice(2)])||0;if(k=="upc")return +it.units_per_case||0;if(k=="co")return r.co==null?-1:+r.co;if(k=="price")return +it.case_price||0;if(k=="need")return +r.need||0;if(k=="cn")return +r.cn||0;if(k=="left")return r.co==null||!r.upc?-1e12:+r.left;if(k=="cost")return +r.cost||0;return 0}
 function rwTable(w,c,rows,codes,meat){
