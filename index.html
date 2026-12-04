@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b702">
+<meta name="build" content="b703">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -1201,7 +1201,7 @@ function vBill(){
  const B=S.b=S.b||{t:"dash",co:"",wk:"",q:""},W=BILL.weeks,cos=allCos();
  const tab=B.t=="wk"?"dash":B.t,c0=B.co||cos[0];
  const nav=`<div class="card bnav"><div class="bar"><button class="${tab=="dash"?"on":""}" onclick="bgo('dash')">Overview</button>${cos.map(c=>`<button class="${tab=="co"&&c0==c?"on":""}" onclick="bgo('co','${c}')">${esc(coName(c))}</button>`).join("")}<button class="${tab=="price"?"on":""}" onclick="bgo('price')">Settings</button><span style="margin-left:auto"><button class="pri" onclick="impInvOpen()">⬆ Import invoices &amp; payments</button></span><input id="imp_inv_file" type="file" multiple accept=".xlsx,.xls,.csv" style="display:none" onchange="impInvRead(this.files)"></div>
- ${BILL.loading||BILL.bg||BILL.err?`<p class="note" style="margin:8px 0 0">${BILL.loading?"Loading the deliveries…":BILL.bg?"Loading older weeks…":`<span class="err">${esc(BILL.err)}</span>`}</p>`:""}
+ ${BILL.loading||BILL.bg||BILL.err?`<p class="note" style="margin:8px 0 0">${BILL.loading?"Loading the deliveries…":BILL.bg?"Loading older weeks… (a few seconds each)":`<span class="err">${esc(BILL.err)}</span>`}</p>`:""}${BILL.cur&&!BILL.loading?`<p class="note" style="margin:8px 0 0">Showing deliveries from ${BILL.cur.from.getMonth()+1}/${BILL.cur.from.getDate()} on. Older weeks, and any total or balance that needs them, are not included until you load them. <button ${BILL.bg?"disabled":""} onclick="BILL.loadOlder(4)">Load 4 older weeks</button> <button ${BILL.bg?"disabled":""} onclick="if(confirm('Load every older week? This can take a minute.'))BILL.loadOlder(0)">Load all older</button></p>`:""}
  <details style="margin-top:8px"><summary class="note" style="cursor:pointer">How this is counted</summary><p class="note">A week runs Saturday to Friday. Weeks after your last sheet week are billed from that week's list (the SCN Sheet week tab you uploaded, every customer on the list once), not from scanned deliveries. If a week's list was not uploaded, today's active list is used. Meals customers are billed price per meal × 21 × household size; box customers by household size (flat box price × household, or the household price table). ${(BILL.impWeeks||[]).length?"Weeks taken from your Billing SCN 82 sheet: "+BILL.impWeeks.join(", ")+".":""}${BILL.impErr?" The saved sheet weeks could not be read: "+esc(BILL.impErr):""}</p></details></div>`;
  return nav+(window.BMSG||"")+(B.t=="co"?bCo(B.co):B.t=="wk"?bWk(B.wk):B.t=="price"?bPrices():bDash())}
 function bDash(){
@@ -1657,9 +1657,9 @@ async function loadBillDb(){
   const winOK={v:true},DAY=864e5,winAll=async(fn,from,to,step,fmt)=>{const W=[];for(let t=from;t<to;t+=step*DAY)W.push([fmt(t),t+step*DAY>=to?null:fmt(t+step*DAY)]);const out=new Array(W.length);let i=0;await Promise.all([0,1,2].map(async()=>{while(i<W.length){const k=i++,r=await sb.rpc(fn,{since:W[k][0],until:W[k][1]});if(r.error)throw r.error;if(!Array.isArray(r.data))throw new Error("bad window");out[k]=r.data}}));return [].concat(...out)};
   const fT=t=>new Date(t).toISOString(),fD=t=>isoD(new Date(t));
   const rpcAll=async(name,args)=>{if(winOK.v){try{if(name=="billing_rows_since")return await winAll("billing_rows_win",Date.parse(args.since),Date.now()+DAY,15,fT);if(name=="billing_rows")return await winAll("billing_rows_win",Date.parse("2025-06-01"),Date.now()+DAY,30,fT);if(name=="billing_import_rows_since")return await winAll("billing_import_win",Date.parse(args.since+"T00:00:00Z"),Date.now()+7*DAY,14,fD)}catch(e){winOK.v=false}}return rpcOld(name,args)};
-  const cache=await IDB.get(bkey()),sinceTs=new Date(Date.now()-22*864e5).toISOString();let useCache=!!(cache&&Array.isArray(cache.rows)&&Array.isArray(cache.imp)&&Date.now()-cache.t<7*864e5);
-  const getRows=async()=>{if(useCache){try{return await rpcAll("billing_rows_since",{since:sinceTs})}catch(e){useCache=false}}return rpcAll("billing_rows")};
-  const pPay=loadPayDb(),pInv=Promise.all([invLoad(),invLastLoad()]),since1=isoD(new Date(Date.now()-22*864e5)),since2=isoD(new Date(Date.now()-120*864e5));
+  const sinceTs=new Date(wkKey(new Date()).getTime()-14*864e5).toISOString(); /* b703: only this week and the last 2 weeks load first; older weeks load when asked */
+  const getRows=()=>rpcAll("billing_rows_since",{since:sinceTs});
+  const pPay=loadPayDb(),pInv=Promise.all([invLoad(),invLastLoad()]),since1=isoD(new Date(sinceTs));
   const [pr,hp,rows,impR]=await Promise.all([sb.from("agency_prices").select("agency,box_price,meal_price"),sb.from("agency_hh_prices").select("agency,hh,price").then(r=>r,e=>({error:e})),getRows(),rpcAll("billing_import_rows_since",{since:since1}).then(d=>({d}),e=>({e}))]);
   await pInv;if(pr.error)throw pr.error;
   try{if(!hp.error){Object.keys(HHP).forEach(k=>delete HHP[k]);(hp.data||[]).forEach(r=>{if(r.price!=null){(HHP[r.agency]=HHP[r.agency]||{})[r.hh]=Number(r.price)}})}}catch(e){}
@@ -1682,14 +1682,17 @@ async function loadBillDb(){
   await pPay;BILL.rows=billListRows(rows2);applyMp(BILL.rows);BILL.weeks=buildWeeks(BILL.rows);BILL.real=true;BILL.det={};
   BILL.weeks.forEach(w=>Object.keys(w.a).forEach(c=>{if(!PR[c])PR[c]={raw:null,meals:null};if(COS.indexOf(c)<0)COS.push(c)}))};
   await proc(impR,rows.filter(x=>String(x.delivered_at)>=since1));
-  BILL.loading=false;BILL.bg=true;render();
-  (async()=>{try{
-   const full=async()=>{const [fr,fi]=await Promise.all([rpcAll("billing_rows"),rpcAll("billing_import_rows_since",{since:since2})]);await proc({d:fi},fr);IDB.set(bkey(),{t:Date.now(),rows:fr,imp:fi})};
-   if(useCache&&!impR.e){const t0=Date.parse(sinceTs),mRows=cache.rows.filter(x=>Date.parse(x.delivered_at)<t0).concat(rows),mImp=cache.imp.filter(x=>String(x.tab_date)<since1).concat(impR.d||[]);
-    await proc({d:mImp},mRows);if(Date.now()-cache.t>864e5)await full()}
-   else if(!useCache){const fi=await rpcAll("billing_import_rows_since",{since:since2});await proc({d:fi},rows);IDB.set(bkey(),{t:Date.now(),rows:rows,imp:fi})}
-   else await full()
-  }catch(e){BILL.impErr=dberr(e)}BILL.bg=false;render()})();
+  BILL.loading=false;BILL.bg=false;
+  BILL.cur={rows:rows.filter(x=>String(x.delivered_at)>=since1),imp:impR.d||[],from:new Date(sinceTs)};
+  BILL.loadOlder=async weeks=>{if(BILL.bg||BILL.loading)return;BILL.bg=true;BILL.err="";render();
+   try{const C=BILL.cur,to=C.from.getTime(),nf=weeks?to-weeks*7*864e5:Date.parse("2025-06-01"),fr=[],fi=[];
+    for(let t=to;t>nf;t-=14*864e5){const a=Math.max(t-14*864e5,nf);
+     const r=await sb.rpc("billing_rows_win",{since:fT(a),until:fT(t)});if(r.error)throw r.error;fr.push(...(r.data||[]));
+     const q=await sb.rpc("billing_import_win",{since:fD(a),until:fD(t)});if(q.error)throw q.error;fi.push(...(q.data||[]))}
+    C.rows=fr.concat(C.rows);C.imp=fi.concat(C.imp);C.from=new Date(nf);await proc({d:C.imp},C.rows)}
+   catch(e){BILL.err="Could not load older weeks ("+dberr(e)+")."}
+   BILL.bg=false;render()};
+  render();
   return;
  }catch(e){BILL.err="Billing could not be read ("+dberr(e)+")."}
  BILL.loading=false;render()}
