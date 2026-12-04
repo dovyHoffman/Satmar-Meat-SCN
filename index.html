@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b721">
+<meta name="build" content="b722">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3021,7 +3021,10 @@ function nxPopup(){
 function nlDashSum(){
  const J=nlProj(!!(NL.W&&NL.W.next)),now=cust.filter(c=>c.active),list=[...J.P.values()],cn={},cx={};LET.forEach(l=>{cn[l]={};cx[l]={}});
  const add=(m,p)=>{if(!(Number.isInteger(p.hh)&&p.hh>=1))return;codesFor(p.food,p.hh,p.area,p.mid,p.base).split(" ").forEach(l=>{if(m[l])m[l][p.area]=(m[l][p.area]||0)+1})};
- now.forEach(c=>add(cx,{food:c.food,hh:c.hh,area:c.area,mid:c.mid}));list.forEach(o=>add(cn,o.p));
+ /* b722: a customer with their own box letters (set on the card) keeps them, same as "Boxes to prepare", unless the new list changes their type or household */
+ const addC=(m,code,area)=>String(code||"").split(" ").forEach(l=>{if(l&&m[l])m[l][area]=(m[l][area]||0)+1});
+ now.forEach(c=>{if(Number.isInteger(c.hh)&&c.hh>=1)addC(cx,cdOf(c),c.area)});
+ list.forEach(o=>{const p=o.p,c=o.c;if(!(Number.isInteger(p.hh)&&p.hh>=1))return;const same=c&&c.bc&&p.food==c.food&&p.base==c.base&&p.hh==c.hh&&!!p.mid==!!c.mid&&p.area==c.area;addC(cn,same?c.bc:codesFor(p.food,p.hh,p.area,p.mid,p.base),p.area)});
  const DX=nlDX(),ex=l=>Object.keys(DX[l]||{}).reduce((t,a)=>t+(+DX[l][a]||0),0),sum=m=>Object.keys(m).reduce((t,a)=>t+m[a],0);
  const box=list.filter(o=>o.p.base=="box").length,hhs=list.reduce((t,o)=>t+(o.p.hh||0),0),nowBox=now.filter(c=>c.base=="box").length;
  return {fam:[list.length,now.length],ppl:[hhs,now.reduce((t,c)=>t+c.hh,0)],box:[box,nowBox],meals:[list.length-box,now.length-nowBox],nreq:J.nreq,add:J.added.length,rem:J.removed.length,L:LET.map(l=>[l,sum(cn[l])+ex(l),sum(cx[l])+ex(l)]).filter(x=>x[1]||x[2])}}
