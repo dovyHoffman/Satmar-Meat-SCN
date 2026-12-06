@@ -173,7 +173,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b729">
+<meta name="build" content="b730">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4079,13 +4079,13 @@ async function rwVendItem(id,f,el){const li=RW.lib.find(x=>x.id==id);if(!li)retu
  else if(f=="nutrient"){v=v.trim();if(v==(li.nutrient||""))return;p={nutrient:v}}
  else{v=rwNum(v);if(v===undefined||(typeof v=="number"&&isNaN(v)))v=null;if(v==li[f])return;p={[f]:v}}
  const {error}=await sb.from("raw_items").update(p).eq("id",id);
- if(error){if(String(error.code)=="23505"&&/name_key/.test(String(error.message)))RW.err="Another item already has that name. Not changed.";else RW.err="Not saved: "+dberr(error);render();return}
+ if(error){if(String(error.code)=="23505"&&/name_key/.test(String(error.message))){const o=(await sb.from("raw_items").select("id,name,section,last_used").eq("name_key",p.name_key).maybeSingle()).data;RW.err="Not changed: the name “"+v+"” is already used by "+(o?"“"+o.name+"” in the "+(o.section=="meat"?"Meat":"Raw / grocery")+" list"+(o.last_used?" (last used "+o.last_used+")":""):"another item")+"."}else RW.err="Not saved: "+dberr(error);render();return}
  if(p.name){await sb.from("raw_week_items").update({name:p.name}).eq("item_id",id);RW.wi.forEach(x=>{if(x.item_id==id)x.name=p.name})}
  Object.assign(li,p);RW.msg="Saved "+li.name+".";render()}
 async function rwLibSave(id){
  const g=k=>document.getElementById(k+id).value,li=RW.lib.find(x=>x.id==id);
  const p={vendor:g("rl_v").trim(),units_per_case:rwNum(g("rl_u")),case_price:rwNum(g("rl_p")),nutrient:g("rl_n").trim(),code:g("rl_c").trim()||null};const nm=g("rl_m").trim();if(!nm){RW.err="The name cannot be empty.";render();return}if(nm!=li.name){p.name=nm;p.name_key=rwNk(nm)}
- const {error}=await sb.from("raw_items").update(p).eq("id",id);if(error){if(String(error.code)=="23505"&&/name_key/.test(String(error.message)))RW.err="Another item already has that name. Use “Combine items that are the same” instead.";else if(String(error.code)=="23505")RW.err="That code is already used by another item.";else return rwSaveErr(error);render();return}
+ const {error}=await sb.from("raw_items").update(p).eq("id",id);if(error){if(String(error.code)=="23505"&&/name_key/.test(String(error.message))){const o=(await sb.from("raw_items").select("id,name,section,last_used,code").eq("name_key",p.name_key).maybeSingle()).data;RW.err="Not changed: the name “"+nm+"” is already used by "+(o?"item #"+o.id+" “"+o.name+"”"+(o.code?" (code "+o.code+")":"")+" in the "+(o.section=="meat"?"Meat":"Raw / grocery")+" list"+(o.last_used?", last used "+o.last_used:""):"another item")+". Rename that one first, or use “Combine items that are the same”."}else if(String(error.code)=="23505")RW.err="That code is already used by another item.";else return rwSaveErr(error);render();return}
  if(p.name){await sb.from("raw_week_items").update({name:p.name}).eq("item_id",id);RW.wi.forEach(x=>{if(x.item_id==id)x.name=p.name})}
  Object.assign(li,p);RW.msg="Saved "+li.name+".";RW.err="";RW.err="";render()}
 /* ---------- screens ---------- */
