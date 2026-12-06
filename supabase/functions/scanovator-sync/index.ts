@@ -475,6 +475,21 @@ Deno.serve(async (req) => {
         if (body.from) await setSec("dataphone_from", e164(body.from) || "+19292501110");
         return json({ ok: true });
       }
+      // read-only: look for a templates list in the Dataphone API (names only)
+      if (body.mode === "smsprobe") {
+        const key = await getSec("dataphone_key"), acct = await getSec("dataphone_account");
+        const paths = ["https://api.dataphone.cloud/messages/sms/templates", "https://api.dataphone.cloud/messages/templates", "https://api.dataphone.cloud/sms/templates", "https://api.dataphone.cloud/templates", "https://api.dataphone.cloud/messages/sms/templates?account_id=" + acct];
+        const out: any[] = [];
+        for (const u of paths) {
+          try {
+            const r = await fetch(u, { headers: { Authorization: "Bearer " + key, Accept: "application/json" } });
+            const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch (_) { /* */ }
+            const arr = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : null;
+            out.push({ u: u.replace(acct, "ACCT"), status: r.status, keys: arr && arr[0] ? Object.keys(arr[0]) : (j ? Object.keys(j) : []), names: arr ? arr.slice(0, 10).map((x: any) => x.name || x.title || x.label || "") : [], text: arr ? "" : t.slice(0, 120) });
+          } catch (e) { out.push({ u, error: String((e as Error).message || e) }); }
+        }
+        return json({ ok: true, out });
+      }
       if (body.mode === "smscheck") {
         try {
           const r = await dpFetch("/sms/dids");
