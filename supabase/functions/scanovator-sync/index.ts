@@ -478,7 +478,7 @@ Deno.serve(async (req) => {
       // read-only: look for a templates list in the Dataphone API (names only)
       if (body.mode === "smsprobe") {
         const key = await getSec("dataphone_key"), acct = await getSec("dataphone_account");
-        const paths = ["https://api.dataphone.cloud/messages/sms/templates", "https://api.dataphone.cloud/messages/templates", "https://api.dataphone.cloud/sms/templates", "https://api.dataphone.cloud/templates", "https://api.dataphone.cloud/messages/sms/templates?account_id=" + acct];
+        const B = "https://api.dataphone.cloud/messages", paths = [B + "/templates?account_id=" + acct, B + "/templates/" + acct, B + "/accounts/" + acct + "/templates", B + "/sms/" + acct + "/templates", B + "/templates?accountId=" + acct, B + "/sms/dids"];
         const out: any[] = [];
         for (const u of paths) {
           try {
