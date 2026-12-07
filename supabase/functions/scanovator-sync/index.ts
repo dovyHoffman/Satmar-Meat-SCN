@@ -433,10 +433,11 @@ Deno.serve(async (req) => {
         const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch (_) { /* not json */ }
         return { status: r.status, j, t: t.slice(0, 300) };
       };
-      const build = async (tpl: string) => {
+      // pick (optional): only customers it returns true for (Text by household size). No SMS rules are the same for every send.
+      const build = async (tpl: string, pick?: (c: any) => boolean) => {
         const rows: any[] = [];
         for (let from = 0; ; from += 1000) {
-          const { data, error } = await sb.from("customers").select("id,name,phone,cell,no_sms,no_sms_cell,hh,active,agency").order("id").range(from, from + 999);
+          const { data, error } = await sb.from("customers").select("id,name,phone,cell,no_sms,no_sms_cell,hh,active,agency,base,created_at").order("id").range(from, from + 999);
           if (error) throw new Error(error.message);
           rows.push(...(data || [])); if (!data || data.length < 1000) break;
         }
@@ -448,6 +449,7 @@ Deno.serve(async (req) => {
         const seen = new Set<string>(); const msgs: { to: string; text: string; name: string; hh: number; agency: string }[] = [];
         for (const c of rows) {
           if (!c.active) { st.inactive++; continue; }
+          if (pick && !pick(c)) continue;
           const hh = Number(c.hh) || 0;
           for (const n of numsOf(c.phone)) if (blockSet.has(n)) { bFound.add(n); if (c.no_sms) bFlag.add(n); }
           for (const n of numsOf(c.cell)) if (blockSet.has(n)) { bFound.add(n); if (c.no_sms_cell) bFlag.add(n); }
@@ -542,21 +544,29 @@ Deno.serve(async (req) => {
         if (!acct) return json({ ok: false, error: "The Dataphone account ID is missing. Press 'Check connection' first." });
         const test = body.test_to ? e164(String(body.test_to)) : "";
         if (body.test_to && !test) return json({ ok: false, error: "That test phone number is not valid." });
+        // body.hh = {box:[1,2], meals:[], who:"all"|"new", text}: the "Text by household size" send
+        const H = body.hh && typeof body.hh === "object" ? body.hh : null;
+        const hhTxt = H ? String(H.text || "").trim() : "";
+        if (H && !hhTxt) return json({ ok: false, error: "The message is empty." });
+        const hn = (a: unknown) => (Array.isArray(a) ? a : []).map(Number).filter((n) => n >= 1 && n <= 10);
+        const hb = H ? hn(H.box) : [], hm = H ? hn(H.meals) : [], since = Date.now() - 7 * 864e5;
+        const hPick = H ? (c: any) => { const n = Number(c.hh) || 0; if (!(c.base === "box" ? hb : hm).includes(n)) return false; return H.who !== "new" || (c.created_at && new Date(c.created_at).getTime() >= since); } : undefined;
+        const useTpl = H ? hhTxt : tpl;
         let list: { to: string; text: string }[];
-        if (test) list = [{ to: test, text: tpl.split("{{household}}").join("3") }];
+        if (test) list = [{ to: test, text: useTpl.split("{{household}}").join("3") }];
         else {
-          if (!body.force) {
+          if (!body.force && !H) {
             const { data: dup } = await sb.from("sms_log").select("id").eq("kind", "send").eq("day", nyDay).limit(1);
             if (dup && dup.length) return json({ ok: false, error: "A send was already done today. Nothing was sent.", already: true });
           }
-          const built = (await build(tpl)).msgs;
+          const built = (await build(useTpl, hPick)).msgs;
           if (!built.length) return json({ ok: false, error: "No recipients." });
           list = built;
           // the owner's own number gets the same text, placed in the middle of the batch, so he can see it arrive
           const mon = await getSec("sms_monitor");
           if (mon && !built.some((m) => m.to === mon)) { const mid = Math.floor(built.length / 2); list = [...built.slice(0, mid), { to: mon, text: built[mid].text }, ...built.slice(mid)]; }
         }
-        const label = (test ? "Test " : "Household ") + nyDay;
+        const label = (test ? "Test " : H ? "HH text " : "Household ") + nyDay;
         let sent = 0, invalid = 0, err = "";
         for (let i = 0; i < list.length; i += 5000) {
           const chunk = list.slice(i, i + 5000).map((m) => ({ to: m.to, text: m.text }));
@@ -567,7 +577,7 @@ Deno.serve(async (req) => {
           } catch (e) { err = String((e as Error).message || e); break; }
         }
         let by = ""; try { const { data: p } = await sb.from("profiles").select("name").eq("id", me.id).maybeSingle(); by = p?.name || ""; } catch (_) { /* ignore */ }
-        await sb.from("sms_log").insert({ kind: test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
+        await sb.from("sms_log").insert({ kind: H ? (test ? "hh test" : "hh send") : test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
         return json({ ok: !err, sent, invalid, error: err, total: list.length });
       }
       return json({ ok: false, error: "unknown sms mode" });
