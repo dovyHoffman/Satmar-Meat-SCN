@@ -175,7 +175,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b755">
+<meta name="build" content="b756">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4904,8 +4904,11 @@ async function pvSave(){
   S.pv={ok:"Saved "+P.tabs.length+" tabs ("+all.length.toLocaleString()+" deliveries). Open Delivery → Previous deliveries."}}
  catch(e){P.busy=false;P.err="Not saved: "+dberr(e)+(/delivery_archive/i.test(String(e&&e.message))?" (The database update 015 has not been run yet.)":"")}
  render()}
-function dvConfirm(mode){
+async function dvConfirm(mode){
  const rows=dvPick();if(!rows.length||DV.busy)return;
+ /* b756: a delivery date more than 3 days before or after today is almost always a typing mistake (MN_12_09 was saved as 1/8/2026) */
+ {const t0=new Date(TODAY()+"T12:00:00").getTime(),far=[...new Set(rows.map(r=>r.d))].filter(d=>Math.abs(new Date(d+"T12:00:00").getTime()-t0)>3*864e5).sort();
+  if(far.length&&!await uiConfirm("Check the delivery date: "+far.map(d=>usD(d)+" ("+dvDay(d)+")").join(", ")+" is more than 3 days "+(new Date(far[0]+"T12:00:00").getTime()<t0?"before":"after")+" today ("+usD(TODAY())+"). Is this date right?"))return}
  if(!DV.loaded){S.err="The list of what was already sent has not loaded, so nothing can be created yet (it could send people twice). Press Try again.";render();return}
  const byD={};rows.forEach(r=>byD[r.d]=(byD[r.d]||0)+1);
  DV.ask={mode:mode,name:dvDefName(Object.keys(byD).sort()),n:rows.length,days:Object.keys(byD).sort().map(d=>usD(d)+" ("+dvDay(d)+"): "+byD[d]+" deliveries")};DV.done=null;S.err="";S.msg="";render();
