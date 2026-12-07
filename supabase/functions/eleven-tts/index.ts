@@ -46,8 +46,9 @@ Deno.serve(async (req) => {
     const { data: p } = await sb.from("profiles").select("role,active,name").eq("id", u.user.id).single();
     if (!p || !p.active) return j({ error: "Not allowed." }, 403);
     const role = String(p.role);
-    if (!["owner", "admin", "manager"].includes(role)) return j({ error: "Not allowed." }, 403);
     const body = await req.json().catch(() => ({}));
+    // listening to a finished recording ("get") is open to every active user (the Menu page); everything else stays owner / admin / manager
+    if (body.action !== "get" && !["owner", "admin", "manager"].includes(role)) return j({ error: "Not allowed." }, 403);
     const getKey = async () => (await sb.from("private_keys").select("value").eq("name", "elevenlabs").maybeSingle()).data?.value as string | undefined;
 
     if (body.action === "status") return j({ hasKey: !!(await getKey()), voice: VOICE_NAME });
