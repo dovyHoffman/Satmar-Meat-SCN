@@ -475,6 +475,36 @@ Deno.serve(async (req) => {
         if (body.from) await setSec("dataphone_from", e164(body.from) || "+19292501110");
         return json({ ok: true });
       }
+      // ---- modes "smstpl" (list the 3 menu templates) / "smstplsave" (rewrite one menu template's text). Only these 3 templates can be changed. Saving a template never sends anything. ----
+      const TPLOK = ["1. raw menu", "2. supper menu", "3. shabbos menu"];
+      if (body.mode === "smstpl" || body.mode === "smstplsave") {
+        const key = await getSec("dataphone_key"), acct = await getSec("dataphone_account");
+        if (!key) return json({ ok: false, error: "The Dataphone key has not been saved yet." });
+        const B = "https://api.dataphone.cloud/messages/templates", H = { Authorization: "Bearer " + key, Accept: "application/json", "Content-Type": "application/json" };
+        const lr = await fetch(B + "?account_id=" + encodeURIComponent(acct), { headers: H }); const lt = await lr.text(); let lj: any = null; try { lj = JSON.parse(lt); } catch (_) { /* */ }
+        if (lr.status !== 200) return json({ ok: false, error: "Dataphone said " + lr.status + ": " + lt.slice(0, 200) });
+        const all = (Array.isArray(lj) ? lj : (lj?.data || [])) as any[];
+        const mine = all.filter((t) => TPLOK.includes(String(t.name || "").trim().toLowerCase()));
+        if (body.mode === "smstpl") return json({ ok: true, templates: mine.map((t) => ({ id: t.id, name: t.name, body: t.body })) });
+        const t = mine.find((x) => String(x.id) === String(body.id));
+        if (!t) return json({ ok: false, error: "Only the Raw, Supper and Shabbos menu templates can be changed from here." });
+        const txt = String(body.body || "");
+        if (!txt.trim()) return json({ ok: false, error: "The text is empty." });
+        const payload: any = { name: t.name, body: txt, description: t.description ?? "", visibility: t.visibility, account_id: t.account_id };
+        let last = "";
+        for (const m of ["PUT", "PATCH"]) {
+          const r = await fetch(B + "/" + encodeURIComponent(t.id), { method: m, headers: H, body: JSON.stringify(payload) });
+          const rt = await r.text();
+          if (r.status >= 200 && r.status < 300) {
+            const chk = await fetch(B + "/" + encodeURIComponent(t.id), { headers: H }); const ct = await chk.text(); let cj: any = null; try { cj = JSON.parse(ct); } catch (_) { /* */ }
+            const nb = String((cj?.data || cj || {}).body ?? "");
+            return json({ ok: true, method: m, same: nb.replace(/\r/g, "") === txt.replace(/\r/g, ""), name: t.name });
+          }
+          last = m + " " + r.status + ": " + rt.slice(0, 200);
+          if (r.status !== 404 && r.status !== 405) break;
+        }
+        return json({ ok: false, error: "Dataphone did not save it (" + last + ")" });
+      }
       // read-only: look for a templates list in the Dataphone API (names only)
       if (body.mode === "smsprobe") {
         const key = await getSec("dataphone_key"), acct = await getSec("dataphone_account");
