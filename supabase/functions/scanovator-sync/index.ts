@@ -670,6 +670,12 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "SCANOVATOR_STORE_ID must be a whole number (digits only). Fix it in Supabase > Edge Functions > Secrets." }, 500);
     if (!STORE_CODE) return json({ ok: false, error: "SCANOVATOR_STORE_CODE is empty." }, 500);
 
+    // ---- mode "getone": owner only. Reads one order by its order_id and returns every field (used to check what an API-created order looks like). ----
+    if (body.mode === "getone") {
+      const r = await fetch(API, { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, order_id: String(body.order_id || "") }) });
+      const j = await r.json().catch(() => ({}));
+      return json({ ok: true, status: r.status, message: j?.message, errors: j?.errors, data: (Array.isArray(j?.data) ? j.data : []).slice(0, 2) });
+    }
     if (body.mode === "create") {
       // Creates orders in Scanovator through its API (owner only). Used first for one clearly marked test order.
       const list = (Array.isArray(body.orders) ? body.orders : []).slice(0, 25);
