@@ -175,7 +175,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b758">
+<meta name="build" content="b759">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4287,7 +4287,9 @@ const RWZ=[1,.85,.7,.6,.5,.42];
 function rwZm(){setTimeout(rwNmFit,30);if(RW.zm==null){let v="";try{v=localStorage.getItem("rwzm")||"";if(!localStorage.getItem("rwzm2")){localStorage.setItem("rwzm2","1");v=""}}catch(e){}if(v==""&&innerWidth<900)v="fit";if(v=="fit"){RW.zm=1;RW.fit=1}else RW.zm=RWZ.indexOf(+v)>=0?+v:1}if(RW.fit&&RW.fitW!=innerWidth)setTimeout(rwFitNow,60);return RW.zm}
 /* b726: on a phone "Fit" makes the columns up to "Left" fill the screen; Cost and Actions are reached by sliding the table */
 function rwFitNow(){const w=document.querySelector(".rwwide"),t=w&&w.querySelector(".rwtbl");if(!t)return;const ths=[...t.querySelectorAll("thead th")],c=ths.find(h=>/^\s*cost\b/i.test(h.textContent))||ths.find(h=>/^\s*actions?\b/i.test(h.textContent));if(!c)return;
- const z0=RW.zm||1,tr=t.getBoundingClientRect(),need=(c.getBoundingClientRect().left-tr.left)/z0+4,have=(w.parentElement||w).getBoundingClientRect().width-12;if(!(need>0&&have>0))return;
+ /* b759: Meat on a phone fits up to the Price column (all the sizes), not out to Cost, so the zoom stays readable; Need/Lee/Bed show under each name anyway */
+ const pe=innerWidth<900&&w.classList.contains("meatw")?ths.find(h=>/^\s*price each/i.test(h.textContent)):null;
+ const z0=RW.zm||1,tr=t.getBoundingClientRect(),need=((pe?pe.getBoundingClientRect().right:c.getBoundingClientRect().left)-tr.left)/z0+4,have=(w.parentElement||w).getBoundingClientRect().width-12;if(!(need>0&&have>0))return;
  RW.fitW=innerWidth;let z=Math.max(.5,Math.min(1,have/need));z=Math.round(z*100)/100;try{localStorage.setItem("rwzm","fit")}catch(e){}if(Math.abs(z-RW.zm)<.01)return;RW.zm=z;RW.fit=1;render()}
 function rwZoom(d){if(d==0){RW.fit=1;RW.fitW=0;rwFitNow();return}const z=rwZm();let i=0,b=9;RWZ.forEach((v,k)=>{if(Math.abs(v-z)<b){b=Math.abs(v-z);i=k}});i=Math.max(0,Math.min(RWZ.length-1,i-d));RW.zm=RWZ[i];RW.fit=0;try{localStorage.setItem("rwzm",String(RW.zm))}catch(e){}render()}
 function rwSortBy(k){RW.so=RW.so&&RW.so.k==k?{k:k,d:-RW.so.d}:{k:k,d:1};render()}
