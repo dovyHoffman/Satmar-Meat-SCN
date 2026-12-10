@@ -1266,20 +1266,64 @@ function coInvoices(c){
  if(BILL.payErr)return "";
  const ivs=(BILL.inv||[]).filter(i=>i.company==c).slice().sort((a,b)=>String(b.inv_date).localeCompare(String(a.inv_date))||b.id-a.id),tot=ivs.filter(i=>!i.voided).reduce((t,i)=>t+Number(i.amount),0);
  return `<div class="card"><h2>Invoices · ${esc(invCo(c).name||coName(c))} <button style="margin-left:10px" onclick="coListPdf('${c}','inv',true)">Preview</button> <button class="pri" onclick="coListPdf('${c}','inv')">Download PDF</button></h2>${coMeta(c)}
- <div class="wrap"><table><tr><th>Date</th><th>Invoice no.</th><th>Note</th><th style="text-align:right">Amount</th><th></th></tr>
- <tr><td><input id="iv_dt_gnew" type="date" value="${TODAY()}" style="width:150px"></td><td><input id="iv_no_gnew" placeholder="Invoice no." style="width:130px"></td><td><input id="iv_nt_gnew" placeholder="Note" style="width:200px"></td><td style="text-align:right"><input id="iv_amt_gnew" inputmode="decimal" placeholder="0.00" style="width:120px;text-align:right"></td><td><button class="pri" onclick="invRowSave('gnew','${c}')">Add old invoice</button></td></tr>
- ${ivs.slice(0,150).map(i=>`<tr style="${i.voided?"opacity:.5;text-decoration:line-through":""}"><td style="white-space:nowrap">${esc(i.inv_date)}</td><td>${/^Week /.test(i.note||"")&&!i.voided&&(BILL.weeks||[]).some(w=>w.k==i.note.slice(5))?`<a href="#" style="font-weight:600" onclick="invOpen('${c}','${esc(i.note.slice(5))}');return false">${esc(i.inv_no)}</a>`:esc(i.inv_no)}</td><td>${esc(i.note)}</td><td style="text-align:right;white-space:nowrap">${money2(Number(i.amount))}</td><td>${i.voided?'<span class="note">voided</span>':(/^Week /.test(i.note||"")&&(BILL.weeks||[]).some(w=>w.k==i.note.slice(5))?`<button onclick="invOpen('${c}','${esc(i.note.slice(5))}')">Open</button> `:"")+`<button onclick="ivEdit(${i.id},'${c}')">Edit</button> <button onclick="invVoid(${i.id})">Void</button>`}</td></tr>`).join("")||'<tr><td colspan="5" class="no">No invoices saved yet.</td></tr>'}
- <tr><td colspan="3"><b>Total invoiced</b></td><td style="text-align:right"><b>${money2(tot)}</b></td><td></td></tr></table></div>
+ <div class="wrap"><table><tr><th>Date</th><th>Invoice no.</th><th>Note</th><th style="text-align:right">Amount</th><th>Status</th><th></th></tr>
+ <tr><td><input id="iv_dt_gnew" type="date" value="${TODAY()}" style="width:150px"></td><td><input id="iv_no_gnew" placeholder="Invoice no." style="width:130px"></td><td><input id="iv_nt_gnew" placeholder="Note" style="width:200px"></td><td style="text-align:right"><input id="iv_amt_gnew" inputmode="decimal" placeholder="0.00" style="width:120px;text-align:right"></td><td></td><td><button class="pri" onclick="invRowSave('gnew','${c}')">Add old invoice</button></td></tr>
+ ${ivs.slice(0,150).map(i=>`<tr style="${i.voided?"opacity:.5;text-decoration:line-through":""}"><td style="white-space:nowrap">${esc(i.inv_date)}</td><td>${/^Week /.test(i.note||"")&&!i.voided&&(BILL.weeks||[]).some(w=>w.k==i.note.slice(5))?`<a href="#" style="font-weight:600" onclick="invOpen('${c}','${esc(i.note.slice(5))}');return false">${esc(i.inv_no)}</a>`:esc(i.inv_no)}</td><td>${esc(i.note)}</td><td style="text-align:right;white-space:nowrap">${money2(Number(i.amount))}</td><td style="white-space:nowrap">${i.voided?"":ivStatus(i)}</td><td>${i.voided?'<span class="note">voided</span>':(/^Week /.test(i.note||"")&&(BILL.weeks||[]).some(w=>w.k==i.note.slice(5))?`<button onclick="invOpen('${c}','${esc(i.note.slice(5))}')">Open</button> `:"")+`<button onclick="ivEdit(${i.id},'${c}')">Edit</button> <button onclick="invVoid(${i.id})">Void</button>`}</td></tr>`).join("")||'<tr><td colspan="6" class="no">No invoices saved yet.</td></tr>'}
+ <tr><td colspan="3"><b>Total invoiced</b></td><td style="text-align:right"><b>${money2(tot)}</b></td><td></td><td></td></tr></table></div>
  <p class="note">The first row is only for <b>old invoices</b> from before this site. New invoices are made from the week below with <b>Invoice · create / send</b>: the number comes by itself and it is emailed with the Excel.</p></div>`}
 function coPayments(c){
- if(BILL.payErr)return "";
+ if(BILL.payErr)return "";setTimeout(()=>{try{pySum()}catch(e){}},0);
  const ps=BILL.pays.filter(p=>p.company==c),tot=ps.filter(p=>!p.voided).reduce((t,p)=>t+Number(p.amount),0),A=aging(c);
  return `<div class="card"><h2>Payments · ${esc(invCo(c).name||coName(c))} <button style="margin-left:10px" onclick="coListPdf('${c}','pay',true)">Preview</button> <button class="pri" onclick="coListPdf('${c}','pay')">Download PDF</button></h2><p class="note" style="margin:-4px 0 10px">Balance owed now: <b>${money2(A.total)}</b></p>
- <div class="bar" style="align-items:flex-end;flex-wrap:wrap;gap:10px;margin:0 0 12px"><label>Date<br><input id="py_dt" type="date" value="${TODAY()}" style="width:160px"></label><label>Amount<br><input id="py_amt" inputmode="decimal" placeholder="0.00" style="width:130px"></label>
- <label>Type<br><select id="py_ty">${PTYPES.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("")}</select></label><label>Check no. / reference<br><input id="py_ref" style="width:170px"></label><label>Note<br><input id="py_note" style="width:200px"></label><button class="pri" onclick="payAdd('${c}')">Add payment</button></div><span id="py_msg" class="note"></span>
- <div class="wrap"><table><tr><th>Date</th><th>Type</th><th>Reference</th><th>Note</th><th style="text-align:right">Amount</th><th></th></tr>
- ${ps.slice(0,150).map(p=>`<tr style="${p.voided?"opacity:.5;text-decoration:line-through":""}"><td style="white-space:nowrap">${esc(p.paid_on)}</td><td>${esc(ptName(p.ptype))}</td><td>${esc(p.ref)}</td><td>${esc(p.note)}</td><td style="text-align:right;white-space:nowrap">${money2(Number(p.amount))}</td><td>${p.voided?'<span class="note">voided</span>':`<button onclick="payVoid(${p.id})">Void</button>`}</td></tr>`).join("")||'<tr><td colspan="6" class="no">No payments yet.</td></tr>'}
- <tr><td colspan="4"><b>Total paid</b></td><td style="text-align:right"><b>${money2(tot)}</b></td><td></td></tr></table></div></div>`}
+ ${pyForm(c)}
+ <div class="wrap"><table><tr><th>Date</th><th>Type</th><th>Reference</th><th>Note</th><th>Paid invoices</th><th style="text-align:right">Amount</th><th></th></tr>
+ ${ps.slice(0,150).map(p=>`<tr style="${p.voided?"opacity:.5;text-decoration:line-through":""}"><td style="white-space:nowrap">${esc(p.paid_on)}</td><td>${esc(ptName(p.ptype))}</td><td>${esc(p.ref)}</td><td>${esc(p.note)}</td><td style="font-size:12px">${pyApTxt(p)}</td><td style="text-align:right;white-space:nowrap">${money2(Number(p.amount))}</td><td style="white-space:nowrap">${p.voided?'<span class="note">voided</span>':`<button onclick="pyEdit(${p.id})">Edit</button> <button onclick="payVoid(${p.id})">Void</button>`}</td></tr>`).join("")||'<tr><td colspan="7" class="no">No payments yet.</td></tr>'}
+ <tr><td colspan="5"><b>Total paid</b></td><td style="text-align:right"><b>${money2(tot)}</b></td><td></td></tr></table></div></div>`}
+/* ---- b766: apply a payment to invoices (full or part), like QuickBooks. What is not applied still lowers the balance. ---- */
+const r2=x=>Math.round(x*100)/100;
+function ivPaid(id,skipPay){let t=0;(BILL.pa||[]).forEach(a=>{if(a.invoice_id!=id||a.payment_id==skipPay)return;const p=BILL.pays.find(y=>y.id==a.payment_id);if(p&&!p.voided)t+=Number(a.amount)});return r2(t)}
+function ivStatus(i){const pd=ivPaid(i.id),am=Number(i.amount);if(am>0&&pd>=am-0.005)return '<span class="tag" style="background:#dcfae6;color:#067647">Paid</span>';if(pd>0)return `<span class="tag" style="background:#fef0c7;color:#93370d">Partly paid</span> <span class="note">${money2(pd)} paid · ${money2(r2(am-pd))} open</span>`;return '<span class="note">Open</span>'}
+function pyApTxt(p){const l=(BILL.pa||[]).filter(a=>a.payment_id==p.id);if(!l.length)return '<span class="note">—</span>';return l.map(a=>{const i=(BILL.inv||[]).find(x=>x.id==a.invoice_id);return esc((i&&(i.inv_no||i.inv_date))||"#"+a.invoice_id)+" "+money2(Number(a.amount))}).join("<br>")}
+function pyForm(c){
+ const P=S.b.py&&S.b.py.c==c?S.b.py:(S.b.py={c,ed:null,f:{dt:TODAY(),amt:"",ty:PTYPES[0][0],ref:"",note:""},ap:{}});
+ const f=P.f,ed=P.ed?BILL.pays.find(x=>x.id==P.ed):null;
+ const ivs=(BILL.inv||[]).filter(i=>i.company==c&&!i.voided).map(i=>({i,open:r2(Number(i.amount)-ivPaid(i.id,P.ed))})).filter(x=>x.open>0.004||P.ap[x.i.id]).sort((a,b)=>String(a.i.inv_date).localeCompare(String(b.i.inv_date))||a.i.id-b.i.id);
+ return `<div style="border:1px solid var(--ln);border-radius:12px;padding:12px;margin:0 0 14px;${ed?"background:color-mix(in srgb,var(--ac) 6%,transparent)":""}">
+ ${ed?`<p style="margin:0 0 8px"><b>Editing the payment of ${esc(ed.paid_on)} · ${money2(Number(ed.amount))}</b> <button onclick="pyCancel()">Cancel</button></p>`:""}
+ <div class="bar" style="align-items:flex-end;flex-wrap:wrap;gap:10px;margin:0 0 10px"><label>Date<br><input id="py_dt" type="date" value="${esc(f.dt)}" oninput="S.b.py.f.dt=this.value" style="width:160px"></label><label>Amount<br><input id="py_amt" inputmode="decimal" placeholder="0.00" value="${esc(f.amt)}" oninput="S.b.py.f.amt=this.value;pySum()" style="width:130px"></label>
+ <label>Type<br><select id="py_ty" onchange="S.b.py.f.ty=this.value">${PTYPES.map(x=>`<option value="${x[0]}" ${x[0]==f.ty?"selected":""}>${x[1]}</option>`).join("")}</select></label><label>Check no. / reference<br><input id="py_ref" value="${esc(f.ref)}" oninput="S.b.py.f.ref=this.value" style="width:170px"></label><label>Note<br><input id="py_note" value="${esc(f.note)}" oninput="S.b.py.f.note=this.value" style="width:200px"></label></div>
+ <b style="font-size:13px">Paid invoices</b> <span class="note">Tick the invoices this payment paid, oldest first. Full is the default; choose Part to pay only some of one.</span>
+ <div class="wrap" style="max-height:320px;overflow:auto;margin-top:6px"><table><tr><th></th><th>Date</th><th>Invoice no.</th><th style="text-align:right">Amount</th><th style="text-align:right">Open</th><th>Pay</th><th style="text-align:right">Applied</th></tr>
+ ${ivs.map(x=>{const a=P.ap[x.i.id];return `<tr><td><input type="checkbox" ${a?"checked":""} onchange="pyTick(${x.i.id},this.checked)"></td><td style="white-space:nowrap">${esc(x.i.inv_date)}</td><td>${esc(x.i.inv_no||"-")}</td><td style="text-align:right">${money2(Number(x.i.amount))}</td><td style="text-align:right">${money2(x.open)}</td>
+  <td>${a?`<select onchange="pyMode(${x.i.id},this.value)"><option value="full" ${a.m=="full"?"selected":""}>Full</option><option value="part" ${a.m=="part"?"selected":""}>Part</option></select>`:""}</td>
+  <td style="text-align:right">${a?(a.m=="part"?`<input inputmode="decimal" value="${a.v}" onchange="pyPart(${x.i.id},this.value)" style="width:110px;text-align:right">`:money2(a.v)):""}</td></tr>`}).join("")||'<tr><td colspan="7" class="no">No open invoices for this company.</td></tr>'}</table></div>
+ <p style="margin:10px 0 0"><span id="py_sum"></span></p>
+ <p style="margin:8px 0 0"><button class="pri" onclick="pySave()">${ed?"Save changes":"Add payment"}</button> <span id="py_msg" class="note"></span></p></div>`}
+function pyAmt(){const v=Number(String(S.b.py.f.amt||"").replace(/[$,\s]/g,""));return isNaN(v)?0:r2(v)}
+function pyUsed(skip){let t=0;for(const k in S.b.py.ap)if(k!=skip)t+=Number(S.b.py.ap[k].v)||0;return r2(t)}
+function pyOpen(id){const i=(BILL.inv||[]).find(x=>x.id==id);return i?r2(Number(i.amount)-ivPaid(id,S.b.py.ed)):0}
+function pyMsg(t){const m=document.getElementById("py_msg");if(m){m.textContent=t;m.style.color="#b42318"}}
+function pyTick(id,on){const P=S.b.py;if(!on){delete P.ap[id];render();return}
+ const amt=pyAmt();if(!(amt>0)){pyMsg("Enter the payment amount first.");render();return}
+ const left=r2(amt-pyUsed(id)),op=pyOpen(id);if(left<=0.004){pyMsg("This payment is already used up. Untick an invoice or raise the amount.");render();return}
+ P.ap[id]=left>=op-0.004?{m:"full",v:op}:{m:"part",v:left};render()}
+function pyMode(id,m){const P=S.b.py,op=pyOpen(id),left=r2(pyAmt()-pyUsed(id));
+ if(m=="full"){if(left<op-0.004){pyMsg("Not enough money left in this payment to pay this invoice in full ("+money2(left)+" left). Use Part.");render();return}P.ap[id]={m:"full",v:op}}else P.ap[id]={m:"part",v:P.ap[id].v};render()}
+function pyPart(id,val){const P=S.b.py,op=pyOpen(id),left=r2(pyAmt()-pyUsed(id));let v=r2(Number(String(val).replace(/[$,\s]/g,""))||0);
+ if(v<=0){delete P.ap[id];render();return}
+ if(v>op){v=op;pyMsg("Not more than the open amount of this invoice.")}if(v>left){v=Math.max(0,left);pyMsg("Not more than what is left in this payment.")}
+ P.ap[id]={m:v>=op-0.004?"full":"part",v};render()}
+function pySum(){const e=document.getElementById("py_sum");if(!e||!S.b.py)return;const a=pyAmt(),u=pyUsed(),n=r2(a-u);
+ e.innerHTML=`Received <b>${money2(a)}</b> · Applied <b>${money2(u)}</b> · Not applied <b style="color:${n<-0.004?"#b42318":"inherit"}">${money2(n)}</b>${n>0.004?' <span class="note">(still lowers the balance)</span>':""}${n<-0.004?' <b style="color:#b42318">The invoices ticked are more than the payment.</b>':""}`}
+function pyEdit(id){const p=BILL.pays.find(x=>x.id==id);if(!p)return;const ap={};(BILL.pa||[]).filter(a=>a.payment_id==id).forEach(a=>{const i=(BILL.inv||[]).find(x=>x.id==a.invoice_id);const full=i&&Number(a.amount)>=r2(Number(i.amount)-ivPaid(i.id,id))-0.004;ap[a.invoice_id]={m:full?"full":"part",v:Number(a.amount)}});
+ S.b.py={c:p.company,ed:id,f:{dt:p.paid_on,amt:String(Number(p.amount)),ty:p.ptype,ref:p.ref||"",note:p.note||""},ap};render();setTimeout(()=>{const e=document.getElementById("py_amt");if(e)e.scrollIntoView({block:"center"})},50)}
+function pyCancel(){S.b.py=null;render()}
+async function pySave(){const P=S.b.py,amt=pyAmt();if(!P.f.dt)return pyMsg("Choose the date.");if(!(amt>0))return pyMsg("Enter the amount (a number above 0).");if(pyUsed()>amt+0.004)return pyMsg("The invoices ticked are more than the payment.");
+ const m=document.getElementById("py_msg");if(m){m.textContent="Saving…";m.style.color=""}
+ const aps=Object.keys(P.ap).map(k=>({invoice_id:Number(k),amount:P.ap[k].v})).filter(a=>a.amount>0);
+ try{const r=await sb.rpc("pay_save",{p_id:P.ed||null,p:{company:P.c,paid_on:P.f.dt,amount:amt,ptype:P.f.ty,ref:String(P.f.ref||"").trim(),note:String(P.f.note||"").trim()},p_applies:aps});if(r.error)throw r.error;
+  const was=P.ed;S.b.pco=P.c;S.b.py=null;await loadPayDb();S.msg=(was?"Payment changed: ":"Payment of ")+money2(amt)+" from "+coName(P.c)+(aps.length?" · paid "+aps.length+" invoice"+(aps.length>1?"s":""):"")+".";S.err="";render()}
+ catch(e){pyMsg("Not saved: "+dberr(e))}}
 async function coListPdf(c,kind,view){
  const msg=t=>{S.msg=t;S.err="";render()};
  const win=view?window.open("","_blank"):null;if(view&&!win){S.err="The preview was blocked by the browser. Allow pop-ups for this site, or use Download PDF.";S.msg="";render();return}
@@ -1361,7 +1405,7 @@ const mpNz=x=>String(x||"").toLowerCase().replace(/\s*\(\d+\)\s*$/,"").replace(/
 function applyMp(rows){const M=BILL.mp||{};if(!Object.keys(M).length)return;rows.forEach(r=>{if(r.receipt_url||(r.photo_urls||[]).length)return;const u=M[mpKey(r.agency,r.agency_ref,wkLab(wkKey(Date.parse(r.delivered_at))))];if(u)r.receipt_url=u})}
 async function loadPayDb(){
  try{const a=await sb.from("payments").select("id,company,paid_on,amount,ptype,ref,note,voided,created_at").order("paid_on",{ascending:false}).order("id",{ascending:false});if(a.error)throw a.error;
-  BILL.pays=a.data||[];BILL.mp={};try{const mp=await sb.from("manual_pods").select("company,ref,week,url");(mp.data||[]).forEach(m=>{BILL.mp[mpKey(m.company,m.ref,m.week)]=m.url})}catch(e){}try{const iv=await sb.from("invoices").select("id,company,inv_date,inv_no,amount,note,voided").order("inv_date",{ascending:true});BILL.inv=iv.error?[]:(iv.data||[])}catch(e){BILL.inv=[]};const o=await sb.from("opening_balances").select("company,as_of,cur,d30,d60,d90,d120");if(o.error)throw o.error;
+  BILL.pays=a.data||[];BILL.pa=[];try{const pa=await sb.from("payment_applies").select("payment_id,invoice_id,amount");BILL.pa=pa.error?[]:(pa.data||[])}catch(e){}BILL.mp={};try{const mp=await sb.from("manual_pods").select("company,ref,week,url");(mp.data||[]).forEach(m=>{BILL.mp[mpKey(m.company,m.ref,m.week)]=m.url})}catch(e){}try{const iv=await sb.from("invoices").select("id,company,inv_date,inv_no,amount,note,voided").order("inv_date",{ascending:true});BILL.inv=iv.error?[]:(iv.data||[])}catch(e){BILL.inv=[]};const o=await sb.from("opening_balances").select("company,as_of,cur,d30,d60,d90,d120");if(o.error)throw o.error;
   BILL.open={};(o.data||[]).forEach(r=>{BILL.open[r.company]=r});BILL.payErr=""}
  catch(e){BILL.payErr="Payments could not be read ("+dberr(e)+")"+(/relation|does not exist|schema cache/i.test(String(e&&e.message))?". The database update 012 has not been run yet.":".")}}
 const LOGO=new URL("logo.png",document.baseURI).href;
@@ -1442,7 +1486,7 @@ function obCard(){
  <div class="wrap"><table><tr><th>Company</th>${AGEK.map(k=>`<th style="text-align:right">${k[1]}</th>`).join("")}<th style="text-align:right">Total</th></tr>
  ${cos.map(c=>{const o=BILL.open[c]||{};return `<tr><td><b>${esc(coName(c))}</b></td>${AGEK.map(k=>`<td style="text-align:right"><input id="ob_${c}_${k[0]}" inputmode="decimal" value="${o[k[0]]!=null&&Number(o[k[0]])?Number(o[k[0]]):""}" placeholder="0" style="width:110px;text-align:right" oninput="obSum('${c}')"></td>`).join("")}<td style="text-align:right" id="ob_${c}_t">${money2(AGEK.reduce((t,k)=>t+(Number(o[k[0]])||0),0))}</td></tr>`}).join("")}</table></div>
  <p><button class="pri" onclick="saveOpen()">Save starting balances</button> <span id="ob_msg" class="note"></span></p></div>`}
-function bPay(){return balCard()+paysCard()}
+function bPay(){setTimeout(()=>{try{pySum()}catch(e){}},0);return balCard()+paysCard()}
 function obSum(c){let t=0;AGEK.forEach(k=>{const v=Number(String(document.getElementById("ob_"+c+"_"+k[0]).value).replace(/[$,\s]/g,""));if(v)t+=v});document.getElementById("ob_"+c+"_t").textContent=money2(t)}
 const numIn=id=>{const v=String(document.getElementById(id).value||"").trim().replace(/[$,\s]/g,"");return v===""?0:Number(v)};
 async function payAdd(c){
