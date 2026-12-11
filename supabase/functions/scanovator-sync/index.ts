@@ -153,7 +153,8 @@ Deno.serve(async (req) => {
     if (body.mode === "listsync") {
       const ik = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const byRef = new Map<string, any>(); const dupRef = new Set<string>();
-      for (let f = 0; ; f += 1000) { const { data } = await sb.from("customers").select("id,agency_ref,food,hh,area,middleton,base").range(f, f + 999); (data || []).forEach((c: any) => { const k = ik(c.agency_ref); if (!k) return; if (byRef.has(k)) dupRef.add(k); else byRef.set(k, c); }); if ((data || []).length < 1000) break; }
+      const exR = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " "); const byExR = new Map<string, any>(); const dupExR = new Set<string>();   // b783: exact ID first
+      for (let f = 0; ; f += 1000) { const { data } = await sb.from("customers").select("id,agency_ref,food,hh,area,middleton,base").range(f, f + 999); (data || []).forEach((c: any) => { const e = exR(c.agency_ref); if (e) { if (byExR.has(e)) dupExR.add(e); else byExR.set(e, c); } const k = ik(c.agency_ref); if (!k) return; if (byRef.has(k)) dupRef.add(k); else byRef.set(k, c); }); if ((data || []).length < 1000) break; }
       let cursor: string | null = body.cursor ? String(body.cursor) : null; let since = "";
       if (!cursor) {
         const st = await sb.from("app_settings").select("value").eq("key", "list_since").maybeSingle();
@@ -181,8 +182,8 @@ Deno.serve(async (req) => {
           if (!app && String(o.online_order_id ?? "").trim()) app = String(o.online_order_id).trim();   // the built-in online_order_id column also carries our ID
           if (!app) continue;   // not an uploaded order (point of sale): never saved
           uploaded++;
-          const c = byRef.get(ik(app));
-          if (!c || dupRef.has(ik(app))) { if (ex.length < 5) ex.push(app.slice(0, 4) + "…"); continue; }
+          const cx = dupExR.has(exR(app)) ? undefined : byExR.get(exR(app)), c = cx || byRef.get(ik(app));
+          if (!c || (!cx && dupRef.has(ik(app)))) { if (ex.length < 5) ex.push(app.slice(0, 4) + "…"); continue; }
           matched++;
           const letters = cs ? cs.split(/[^A-Za-z0-9]+/).filter(Boolean).map((x) => x.toUpperCase()).join(" ") : "";
           if (letters) { const c0 = letters.split(" ")[0].slice(0, 4); caseCnt[c0] = (caseCnt[c0] || 0) + 1; }
@@ -213,7 +214,8 @@ Deno.serve(async (req) => {
     if (body.mode === "scan" || body.mode === "scanauto") {
       const ik = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const byRef = new Map<string, any>(); const dupRef = new Set<string>();
-      for (let f = 0; ; f += 1000) { const { data } = await sb.from("customers").select("id,agency_ref,food,hh,area,middleton,base").range(f, f + 999); (data || []).forEach((c: any) => { const k = ik(c.agency_ref); if (!k) return; if (byRef.has(k)) dupRef.add(k); else byRef.set(k, c); }); if ((data || []).length < 1000) break; }
+      const exR = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " "); const byExR = new Map<string, any>(); const dupExR = new Set<string>();   // b783: exact ID first
+      for (let f = 0; ; f += 1000) { const { data } = await sb.from("customers").select("id,agency_ref,food,hh,area,middleton,base").range(f, f + 999); (data || []).forEach((c: any) => { const e = exR(c.agency_ref); if (e) { if (byExR.has(e)) dupExR.add(e); else byExR.set(e, c); } const k = ik(c.agency_ref); if (!k) return; if (byRef.has(k)) dupRef.add(k); else byRef.set(k, c); }); if ((data || []).length < 1000) break; }
       let ids: number[] = []; let save = body.save === true; let cursorFrom = 0;
       if (body.mode === "scan") {
         const from = Number(body.from), to = Number(body.to);
@@ -245,8 +247,8 @@ Deno.serve(async (req) => {
         if (String(o.actually_delivered || "").trim()) d.delivered++;
         if (!app) return;   // not an uploaded order (point of sale): never saved
         d.uploaded++;
-        const c = byRef.get(ik(app));
-        if (!c || dupRef.has(ik(app))) { if (ex.length < 5) ex.push(app.slice(0, 4) + "…"); return; }
+        const cx = dupExR.has(exR(app)) ? undefined : byExR.get(exR(app)), c = cx || byRef.get(ik(app));
+        if (!c || (!cx && dupRef.has(ik(app)))) { if (ex.length < 5) ex.push(app.slice(0, 4) + "…"); return; }
         d.matched++;
         const letters = cs ? cs.split(/[^A-Za-z0-9]+/).filter(Boolean).map((x) => x.toUpperCase()).join(" ") : "";
         if (letters) { const c0 = letters.split(" ")[0].slice(0, 4); caseCnt[c0] = (caseCnt[c0] || 0) + 1; }
