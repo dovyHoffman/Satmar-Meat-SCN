@@ -437,7 +437,7 @@ Deno.serve(async (req) => {
       const build = async (tpl: string, pick?: (c: any) => boolean) => {
         const rows: any[] = [];
         for (let from = 0; ; from += 1000) {
-          const { data, error } = await sb.from("customers").select("id,name,phone,cell,no_sms,no_sms_cell,hh,active,agency,base,created_at").order("id").range(from, from + 999);
+          const { data, error } = await sb.from("customers").select("id,name,phone,cell,no_sms,no_sms_cell,hh,active,agency,base,food,created_at").order("id").range(from, from + 999);
           if (error) throw new Error(error.message);
           rows.push(...(data || [])); if (!data || data.length < 1000) break;
         }
@@ -551,6 +551,21 @@ Deno.serve(async (req) => {
         const hn = (a: unknown) => (Array.isArray(a) ? a : []).map(Number).filter((n) => n >= 1 && n <= 10);
         const hb = H ? hn(H.box) : [], hm = H ? hn(H.meals) : [], since = Date.now() - 7 * 864e5;
         const hPick = H ? (c: any) => { const n = Number(c.hh) || 0; if (!(c.base === "box" ? hb : hm).includes(n)) return false; return H.who !== "new" || (c.created_at && new Date(c.created_at).getTime() >= since); } : undefined;
+        // b769: mode "nm" = new or turned-back-on (last 7 days) Meals customers whose menu is still Meals; each gets it once
+        let nmIds: Set<number> | null = null, nmSent: number[] = [];
+        const picked = new Set<number>();
+        if (H && H.mode === "nm") {
+          const sinceIso = new Date(since).toISOString();
+          nmIds = new Set<number>();
+          const nw = await sb.from("customers").select("id").eq("active", true).neq("base", "box").eq("food", "meals").gte("created_at", sinceIso).range(0, 4999);
+          (nw.data || []).forEach((x: any) => nmIds!.add(Number(x.id)));
+          const ra = await sb.from("audit_log").select("row_id").eq("table_name", "customers").eq("new->>active", "true").eq("old->>active", "false").gte("at", sinceIso).range(0, 4999);
+          (ra.data || []).forEach((x: any) => nmIds!.add(Number(x.row_id)));
+          const ss = await sb.from("app_settings").select("value").eq("key", "sms_nm_sent").maybeSingle();
+          nmSent = Array.isArray(ss.data?.value?.ids) ? ss.data.value.ids.map(Number) : [];
+          nmSent.forEach((id) => nmIds!.delete(id));
+        }
+        const hPick2 = H && H.mode === "nm" ? (c: any) => { const ok = c.base !== "box" && c.food === "meals" && nmIds!.has(Number(c.id)); if (ok) picked.add(Number(c.id)); return ok; } : hPick;
         const useTpl = H ? hhTxt : tpl;
         let list: { to: string; text: string }[];
         if (test) list = [{ to: test, text: useTpl.split("{{household}}").join("3") }];
@@ -559,14 +574,14 @@ Deno.serve(async (req) => {
             const { data: dup } = await sb.from("sms_log").select("id").eq("kind", "send").eq("day", nyDay).limit(1);
             if (dup && dup.length) return json({ ok: false, error: "A send was already done today. Nothing was sent.", already: true });
           }
-          const built = (await build(useTpl, hPick)).msgs;
+          const built = (await build(useTpl, hPick2)).msgs;
           if (!built.length) return json({ ok: false, error: "No recipients." });
           list = built;
           // the owner's own number gets the same text, placed in the middle of the batch, so he can see it arrive
           const mon = await getSec("sms_monitor");
           if (mon && !built.some((m) => m.to === mon)) { const mid = Math.floor(built.length / 2); list = [...built.slice(0, mid), { to: mon, text: built[mid].text }, ...built.slice(mid)]; }
         }
-        const label = (test ? "Test " : H ? "HH text " : "Household ") + nyDay;
+        const label = (test ? "Test " : H ? (H.mode === "nm" ? "New Meals text " : "HH text ") : "Household ") + nyDay;
         let sent = 0, invalid = 0, err = "";
         for (let i = 0; i < list.length; i += 5000) {
           const chunk = list.slice(i, i + 5000).map((m) => ({ to: m.to, text: m.text }));
@@ -577,7 +592,8 @@ Deno.serve(async (req) => {
           } catch (e) { err = String((e as Error).message || e); break; }
         }
         let by = ""; try { const { data: p } = await sb.from("profiles").select("name").eq("id", me.id).maybeSingle(); by = p?.name || ""; } catch (_) { /* ignore */ }
-        await sb.from("sms_log").insert({ kind: H ? (test ? "hh test" : "hh send") : test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
+        if (H && H.mode === "nm" && !test && sent > 0 && picked.size) await sb.from("app_settings").upsert({ key: "sms_nm_sent", value: { ids: [...new Set([...nmSent, ...picked])], at: new Date().toISOString() } }, { onConflict: "key" });
+        await sb.from("sms_log").insert({ kind: H ? (test ? (H.mode === "nm" ? "new meals test" : "hh test") : (H.mode === "nm" ? "new meals send" : "hh send")) : test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
         return json({ ok: !err, sent, invalid, error: err, total: list.length });
       }
       return json({ ok: false, error: "unknown sms mode" });
