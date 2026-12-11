@@ -1,0 +1,13 @@
+name: project-restart
+# Restarts the Supabase project when the database is stuck (owner-approved fix for outages). Prints the API answer and health after.
+on: workflow_dispatch
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    steps:
+      - name: restart
+        env:
+          T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          echo "restart answer:"; curl -s -m 60 -w " HTTP %{http_code}\n" -X POST -H "Authorization: Bearer $T" https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/restart
+          for i in $(seq 1 24); do sleep 15; h=$(curl -s -m 30 -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/health?services=db,auth,rest" | jq -c '[.[]|{name,healthy}]'); echo "$(date -u +%T) $h"; echo "$h" | grep -q false || break; done
