@@ -1,0 +1,14 @@
+name: project-logs
+# Read-only: reads the last hours of Postgres logs (errors, slow statements, out-of-memory) to find why the database jams.
+on: workflow_dispatch
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: logs
+        env:
+          T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          S=$(date -u -d '-4 hours' +%Y-%m-%dT%H:%M:%SZ); E=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          Q="select timestamp, parsed.error_severity as sev, event_message from postgres_logs cross join unnest(metadata) as m cross join unnest(m.parsed) as parsed where parsed.error_severity in ('ERROR','FATAL','PANIC','WARNING','LOG') and (event_message like '%memory%' or event_message like '%timeout%' or event_message like '%terminat%' or event_message like '%too many%' or event_message like '%duration%' or parsed.error_severity in ('FATAL','PANIC')) order by timestamp desc limit 80"
+          curl -s -m 60 -G -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/analytics/endpoints/logs.all" --data-urlencode "sql=$Q" --data-urlencode "iso_timestamp_start=$S" --data-urlencode "iso_timestamp_end=$E" | jq -r '.error // empty, (.result[]? | "\(.timestamp) \(.sev) \(.event_message[0:220])")' | head -80
