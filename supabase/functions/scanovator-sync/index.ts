@@ -751,6 +751,12 @@ Deno.serve(async (req) => {
     // two customers with the same ID text (e.g. bare numbers in different agencies) are never guessed: they are skipped
     for (const c of cust) { const k = idKey(c.agency_ref); if (!k) continue; if (byId.has(k)) ambiguous.add(k); else byId.set(k, c); }
     for (const k of ambiguous) byId.delete(k);
+    // b783: exact ID first ("UJO - 1235" and "UJO1235#" are two different customers that strip to the same text; both were skipped).
+    const exKey = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    const byEx = new Map<string, any>(), exDup = new Set<string>();
+    for (const c of cust) { const k = exKey(c.agency_ref); if (!k) continue; if (byEx.has(k)) exDup.add(k); else byEx.set(k, c); }
+    for (const k of exDup) byEx.delete(k);
+    const findId = (v: unknown) => { const e = byEx.get(exKey(v)); if (e) return e; const k = idKey(v); return k ? byId.get(k) : undefined; };
 
     // ---- mode "byorder": for every order in the uploaded Scanovator export (order_map), ask Scanovator for THAT order number: delivery time, driver, receipt, pictures ----
     if (body.mode === "byorder") {
@@ -778,7 +784,7 @@ Deno.serve(async (req) => {
             const j = await r.json().catch(() => ({}));
             const o = (j.data || []).find((x: any) => String(x.order_id) === oid) || (j.data || [])[0];
             if (!o) { failed++; return; }
-            const c = byId.get(idKey(m.app_id));
+            const c = findId(m.app_id);
             if (!c) { nocust++; return; }
             const delivered = nyIso(o.actually_delivered) || ((o.photos || []).length && o.createdAtIso ? new Date(o.createdAtIso).toISOString() : null);   // pictures but no time: counts as delivered (shown at the order's creation time)
             if (!delivered) { undelivered++; return; }
@@ -888,15 +894,15 @@ Deno.serve(async (req) => {
           // ONLY orders that were uploaded in the Scanovator export (order_map). Point-of-sale orders are never saved.
           const cf = cfAll(o), cfId = cf.get("applicationid") || cf.get("applicationidcustom") || cf.get("onlineorderid") || String(o.online_order_id ?? "").trim() || "";
           if (cfWorks && !cf.get("casedescription") && !String(om.get(String(o.order_id))?.letters ?? "").trim()) { diag.no_case = (diag.no_case || 0) + 1; continue; }
-          if (body.mapOnly !== false && !(cfId && byId.has(idKey(cfId))) && !byId.has(idKey(o.customercode)) && !byId.has(idKey(o.online_order_id))) { notInExport++; continue; }   // only UPLOADED orders (they carry our Application ID, or are in the export). Point-of-sale orders are never saved.
+          if (body.mapOnly !== false && !(cfId && findId(cfId)) && !findId(o.customercode) && !findId(o.online_order_id)) { notInExport++; continue; }   // only UPLOADED orders (they carry our Application ID, or are in the export). Point-of-sale orders are never saved.
           if (String(o.customercode ?? "").trim()) { withCode++; if (codeEx.size < 6) codeEx.add(String(o.customercode).slice(0, 24)); }
           if (String(o.online_order_id ?? "").trim()) { withOnline++; if (codeEx.size < 6) codeEx.add("online:" + String(o.online_order_id).slice(0, 24)); }
           if (String(o.actually_delivered ?? "").trim()) { deliveredN++; if (!deliveredSample.length) { const fl2: [string, string][] = []; flat(o, "", fl2); deliveredSample = fl2.map(([pa, va]) => /^(fname|lname|phone|cell1|cell2|address|street_address|unit|city|state|zip)$/.test(pa) ? pa + "=(hidden)" : pa + "=" + va.slice(0, 18)).slice(0, 40); } }
           // match ONLY by the customer ID Scanovator keeps on the order (customer code). The phone is used just to find the orders.
           let c: any = null;
           const mp = om.get(String(o.order_id));   // used only for the box letters, never to find the customer
-          if (!c && cfId) { const hit = byId.get(idKey(cfId)); if (hit) { c = hit; viaId++; viaCf++; } }
-          if (!c) for (const f of [o.customercode, o.online_order_id]) { const hit = byId.get(idKey(f)); if (hit && idKey(f)) { c = hit; viaId++; break; } }
+          if (!c && cfId) { const hit = findId(cfId); if (hit) { c = hit; viaId++; viaCf++; } }
+          if (!c) for (const f of [o.customercode, o.online_order_id]) { const hit = findId(f); if (hit && idKey(f)) { c = hit; viaId++; break; } }
                     if (!c && diagN < 40) { diagN++; const fl: [string, string][] = []; flat(o, "", fl);
             const PII = /^(fname|lname|phone|cell1|cell2|address|street_address|unit|city|state|zip)$/;
             for (const [pa, va] of fl) {
