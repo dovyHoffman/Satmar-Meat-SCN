@@ -176,7 +176,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b784">
+<meta name="build" content="b785">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -567,12 +567,21 @@ function uiConfirm(msg,o){o=o||{};return new Promise(res=>{
 /* A change (approval, household, type, switch off) lands for the UPCOMING week only. Before it, last week's customers are saved (frozen) so its billing never moves. */
 function upKey(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+((8-d.getDay())%7||7));return wkKey(d)}
 /* A family merged on the Duplicates tab is still billed as separate lines (one per original row; the 2nd, 3rd... get "(2)", "(3)"). Built when a list is approved; saved in app_settings "bill_split". */
-function nlSplitBuild(D){const m={};if(!D||!Array.isArray(D.mlog))return m;
- D.mlog.forEach(g=>{const ks=[g.k].concat(g.o||[]),L=ks.map(k=>(D.rows||[]).find(r=>nk(r.agency_ref||r.ref)==k)).filter(Boolean);if(L.length<2)return;
-  m[L[0].agency+"|"+L[0].agency_ref]=L.map(r=>({n:r.name||"",base:r.base,food:r.food||(r.base=="box"?"raw":"meals"),hh:Number(r.hh)||1,enh:Number(r.enh)||0}))});return m}
+/* b785 (owner, Dec 11): billing must keep every household separate, like the billing sheet:
+   - a family with two cases under ONE ID (one Meals + one Box) = two lines: "ID" and "ID (2)", each with its own type and household;
+   - families merged from DIFFERENT IDs keep their own real IDs (was "4022 (2)" instead of 2511). */
+function nlSplitBuild(D){const m={};if(!D)return m;
+ const rowLines=r=>{const ref=String(r.agency_ref||r.ref||""),cs=Array.isArray(r.cases)&&r.cases.length>1?r.cases:null;
+  return cs?cs.map((q,j)=>({ref:j?ref+" ("+(j+1)+")":ref,n:r.name||"",base:q.base,food:q.food||(q.base=="box"?"raw":"meals"),hh:Number(q.hh)||1,enh:0}))
+   :[{ref:ref,n:r.name||"",base:r.base,food:r.food||(r.base=="box"?"raw":"meals"),hh:Number(r.hh)||1,enh:Number(r.enh)||0}]};
+ const used=new Set();
+ (Array.isArray(D.mlog)?D.mlog:[]).forEach(g=>{const ks=[g.k].concat(g.o||[]),L=ks.map(k=>(D.rows||[]).find(r=>nk(r.agency_ref||r.ref)==k)).filter(Boolean);if(L.length<2)return;
+  m[L[0].agency+"|"+L[0].agency_ref]=L.flatMap(rowLines);L.forEach(r=>used.add(r))});
+ (D.rows||[]).forEach(r=>{if(used.has(r))return;if(Array.isArray(r.cases)&&r.cases.length>1)m[r.agency+"|"+(r.agency_ref||r.ref)]=rowLines(r)});
+ return m}
 async function nlSplitSave(D){try{const v={w:D.label||"",m:nlSplitBuild(D)};const r=await sb.from("app_settings").upsert({key:"bill_split",value:v,updated_at:new Date().toISOString()});if(!r.error)S.bsplit=v}catch(e){}}
 function billLines(c,enh){const sp=S.bsplit&&S.bsplit.m&&S.bsplit.m[c.agency+"|"+c.ref];if(!Array.isArray(sp)||sp.length<2)return [{agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:enh==null?(c.enh||0):enh}];
- return sp.map((q,j)=>({agency_ref:j?c.ref+" ("+(j+1)+")":c.ref,name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0}))}
+ return sp.map((q,j)=>({agency_ref:q.ref||(j?c.ref+" ("+(j+1)+")":c.ref),name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0}))}
 async function billFreeze(){
  if(!S.real||!sb||!S.user||S.user.role!="owner")return;
  const u=upKey(),prev=new Date(u.getTime()-7*864e5);prev.setHours(0,0,0,0);const t=prev.getTime(),wk=isoD(prev);
