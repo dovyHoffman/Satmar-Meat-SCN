@@ -434,7 +434,7 @@ Deno.serve(async (req) => {
         return { status: r.status, j, t: t.slice(0, 300) };
       };
       // pick (optional): only customers it returns true for (Text by household size). No SMS rules are the same for every send.
-      const build = async (tpl: string, pick?: (c: any) => boolean) => {
+      const build = async (tpl: string, pick?: (c: any) => boolean, tf?: (hh: number) => string) => {
         const rows: any[] = [];
         for (let from = 0; ; from += 1000) {
           const { data, error } = await sb.from("customers").select("id,name,phone,cell,no_sms,no_sms_cell,hh,active,agency,base,food,created_at").order("id").range(from, from + 999);
@@ -458,7 +458,7 @@ Deno.serve(async (req) => {
           const to = to0.filter((n) => !blockSet.has(n)); st.blockedSkipped += to0.length - to.length;
           if (!to.length) { (numsOf(c.phone).length || numsOf(c.cell).length) ? st.noSms++ : st.noNumber++; continue; }
           st.customers++;
-          for (const n of to) { if (seen.has(n)) { st.dupNumbers++; continue; } seen.add(n); msgs.push({ to: n, text: tpl.split("{{household}}").join(String(hh)), name: c.name, hh, agency: String(c.agency || "") }); }
+          for (const n of to) { if (seen.has(n)) { st.dupNumbers++; continue; } seen.add(n); msgs.push({ to: n, text: (tf ? tf(hh) : tpl).split("{{household}}").join(String(hh)), name: c.name, hh, agency: String(c.agency || "") }); }
         }
         st.numbers = msgs.length; st.blockFound = bFound.size; st.blockAlreadyFlagged = bFlag.size;
         return { st, msgs };
@@ -567,14 +567,17 @@ Deno.serve(async (req) => {
         }
         const hPick2 = H && H.mode === "nm" ? (c: any) => { const ok = c.base !== "box" && c.food === "meals" && nmIds!.has(String(c.id)); if (ok) picked.add(String(c.id)); return ok; } : hPick;
         const useTpl = H ? hhTxt : tpl;
+        // b773: new-Meals text: {{options}} becomes the options box for the customer's household size (1 / 2 / 3 and up)
+        const O = H && H.opt && typeof H.opt === "object" ? H.opt : {};
+        const nmTf = H && H.mode === "nm" ? (hh: number) => useTpl.split("{{options}}").join(String(O[hh >= 3 ? "h3" : hh === 2 ? "h2" : "h1"] || "").trim()).replace(/\n{3,}/g, "\n\n") : undefined;
         let list: { to: string; text: string }[];
-        if (test) list = [{ to: test, text: useTpl.split("{{household}}").join("3") }];
+        if (test) list = [{ to: test, text: (nmTf ? nmTf(Number(H.test_hh) || 3) : useTpl).split("{{household}}").join(String(Number(H?.test_hh) || 3)) }];
         else {
           if (!body.force && !H) {
             const { data: dup } = await sb.from("sms_log").select("id").eq("kind", "send").eq("day", nyDay).limit(1);
             if (dup && dup.length) return json({ ok: false, error: "A send was already done today. Nothing was sent.", already: true });
           }
-          const built = (await build(useTpl, hPick2)).msgs;
+          const built = (await build(useTpl, hPick2, nmTf)).msgs;
           if (!built.length) return json({ ok: false, error: "No recipients." });
           list = built;
           // the owner's own number gets the same text, placed in the middle of the batch, so he can see it arrive
