@@ -552,20 +552,20 @@ Deno.serve(async (req) => {
         const hb = H ? hn(H.box) : [], hm = H ? hn(H.meals) : [], since = Date.now() - 7 * 864e5;
         const hPick = H ? (c: any) => { const n = Number(c.hh) || 0; if (!(c.base === "box" ? hb : hm).includes(n)) return false; return H.who !== "new" || (c.created_at && new Date(c.created_at).getTime() >= since); } : undefined;
         // b769: mode "nm" = new or turned-back-on (last 7 days) Meals customers whose menu is still Meals; each gets it once
-        let nmIds: Set<number> | null = null, nmSent: number[] = [];
-        const picked = new Set<number>();
+        let nmIds: Set<string> | null = null, nmSent: string[] = [];
+        const picked = new Set<string>();
         if (H && H.mode === "nm") {
           const sinceIso = new Date(since).toISOString();
-          nmIds = new Set<number>();
+          nmIds = new Set<string>();
           const nw = await sb.from("customers").select("id").eq("active", true).neq("base", "box").eq("food", "meals").gte("created_at", sinceIso).range(0, 4999);
-          (nw.data || []).forEach((x: any) => nmIds!.add(Number(x.id)));
+          (nw.data || []).forEach((x: any) => nmIds!.add(String(x.id)));
           const ra = await sb.from("audit_log").select("row_id").eq("table_name", "customers").eq("new->>active", "true").eq("old->>active", "false").gte("at", sinceIso).range(0, 4999);
-          (ra.data || []).forEach((x: any) => nmIds!.add(Number(x.row_id)));
+          (ra.data || []).forEach((x: any) => nmIds!.add(String(x.row_id)));
           const ss = await sb.from("app_settings").select("value").eq("key", "sms_nm_sent").maybeSingle();
-          nmSent = Array.isArray(ss.data?.value?.ids) ? ss.data.value.ids.map(Number) : [];
+          nmSent = Array.isArray(ss.data?.value?.ids) ? ss.data.value.ids.map(String) : [];
           nmSent.forEach((id) => nmIds!.delete(id));
         }
-        const hPick2 = H && H.mode === "nm" ? (c: any) => { const ok = c.base !== "box" && c.food === "meals" && nmIds!.has(Number(c.id)); if (ok) picked.add(Number(c.id)); return ok; } : hPick;
+        const hPick2 = H && H.mode === "nm" ? (c: any) => { const ok = c.base !== "box" && c.food === "meals" && nmIds!.has(String(c.id)); if (ok) picked.add(String(c.id)); return ok; } : hPick;
         const useTpl = H ? hhTxt : tpl;
         let list: { to: string; text: string }[];
         if (test) list = [{ to: test, text: useTpl.split("{{household}}").join("3") }];
