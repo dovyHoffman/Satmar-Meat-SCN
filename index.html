@@ -176,7 +176,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b782">
+<meta name="build" content="b784">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -590,7 +590,14 @@ async function toggleActive(id){
  try{await billFreeze()}catch(e){S.err="Not changed: last week could not be saved first ("+dberr(e)+(/billing_snap/.test(String(e&&e.message))?" · database update 070 has not been run yet":"")+")";S.msg="";render();return}
  const r=await sb.from("customers").update(on?{active:false,off_from:k.getFullYear()+"-"+String(k.getMonth()+1).padStart(2,"0")+"-"+String(k.getDate()).padStart(2,"0")}:{active:true,off_from:null}).eq("id",c.uuid);
  if(r.error){S.err="Not changed: "+dberr(r.error)+(/off_from/.test(String(r.error.message))?" (Database update 069 has not been run yet.)":"");S.msg="";render();return}
- c.active=!on;c.offFrom=on?k.getTime():0;if(typeof billRelist=="function"&&BILL&&BILL.rowsBase)billRelist();S.msg=c.name+(on?" is now not active. Off the billing from the week of "+mon+".":" is active again.");S.err="";render()}
+ c.active=!on;c.offFrom=on?k.getTime():0;
+ /* b784 (owner): billing gets customers 3 ways: the new list, add-ons, and a customer turned on by hand. Turned on by hand = into THIS week's billing list right away. */
+ let bm="";if(!on){try{bm=await billAddNow(c)}catch(e){bm=" Could not add to this week's billing: "+dberr(e)}}
+ if(typeof billRelist=="function"&&BILL&&BILL.rowsBase)billRelist();S.msg=c.name+(on?" is now not active. Off the billing from the week of "+mon+".":" is active again."+bm);S.err="";render()}
+async function billAddNow(c){const uk=upKey(),pv=new Date(uk.getTime()-7*864e5);pv.setHours(0,0,0,0);const wk=isoD(pv);
+ const ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);if(ex.error)throw ex.error;if(!(ex.count>0))return "";
+ const q=await sb.from("billing_snap").upsert([{week:wk,agency:c.agency,agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:c.enh||0}],{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error;
+ try{LG(c.name,"Billing week "+wk,"","added (turned on by hand)")}catch(e){}return " Added to this week's billing ("+c.agency+")."}
 function dlv(c){
  if(!c.delivered)return `<label>Delivery this week<div class="ro"><span class="ctag t-no">Not yet</span></div></label>`;
  const i=podInfo(c,"11/2");
