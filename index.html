@@ -176,7 +176,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b777">
+<meta name="build" content="b778">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2164,9 +2164,9 @@ async function loadDB(){
      Now: only this week + last week, without the copy, one page at a time. A card loads its own customer's deliveries (with copy)
      when opened; the customer-list week filter loads an older week only when it is picked. */
   try{const since=new Date(weekStart()-7*864e5).toISOString();S.dSince=since;S.dOld={};
-   const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,receipt_url,photo_urls,photo_paths",dord=q=>q.gte("delivered_at",since).order("delivered_at",{ascending:false,nullsFirst:false}).order("order_id",{ascending:true});let ds=await fetchAll("deliveries",dcols,dord);
+   const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,receipt_url,photo_urls,photo_paths,sb_boxes:snap->boxes,sb_letters:snap->letters",dord=q=>q.gte("delivered_at",since).order("delivered_at",{ascending:false,nullsFirst:false}).order("order_id",{ascending:true});let ds=await fetchAll("deliveries",dcols,dord);
    try{const dn=q=>q.is("delivered_at",null).gte("synced_at",since).order("order_id",{ascending:true});const d2=await fetchAll("deliveries",dcols,dn);ds=ds.concat(d2||[])}catch(e){}
-   ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;c.pods.push({oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.snap||null})});cust.forEach(c=>{c.weeks=c.pods.map(p=>({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p}))});S.podsLoaded=true}catch(e){S.podsLoaded=false;S.podsErr="could not be read ("+dberr(e)+")."}
+   ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;c.pods.push({oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.snap||(d.sb_boxes!=null||d.sb_letters!=null?{boxes:d.sb_boxes,letters:d.sb_letters}:null)})});cust.forEach(c=>{c.weeks=c.pods.map(p=>({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p}))});S.podsLoaded=true}catch(e){S.podsLoaded=false;S.podsErr="could not be read ("+dberr(e)+")."}
  render()}}
 function banner(){
  if(!S.user)return "";
@@ -2260,8 +2260,8 @@ async function whSave(){
  render()}
 async function podsWeek(off){if(!S.real||!sb||!S.dSince||!(off>=2))return;const from=new Date(weekStart()-off*7*864e5).toISOString();if(from>=S.dSince)return;
  const to=S.dSince,byU={};cust.forEach(c=>byU[c.uuid]=c);S.podsLoaded=false;render();
- try{const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,receipt_url,photo_urls,photo_paths";const ds=await fetchAll("deliveries",dcols,q=>q.gte("delivered_at",from).lt("delivered_at",to).order("delivered_at",{ascending:false}).order("order_id",{ascending:true}));
-  ds.forEach(d=>{const c=byU[d.customer_id];if(!c||c.pods.some(p=>p.oid==d.order_id))return;const p={oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:null};c.pods.push(p);c.weeks.push({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p})});S.dSince=from}catch(e){}
+ try{const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,receipt_url,photo_urls,photo_paths,sb_boxes:snap->boxes,sb_letters:snap->letters";const ds=await fetchAll("deliveries",dcols,q=>q.gte("delivered_at",from).lt("delivered_at",to).order("delivered_at",{ascending:false}).order("order_id",{ascending:true}));
+  ds.forEach(d=>{const c=byU[d.customer_id];if(!c||c.pods.some(p=>p.oid==d.order_id))return;const p={oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.sb_boxes!=null||d.sb_letters!=null?{boxes:d.sb_boxes,letters:d.sb_letters}:null};c.pods.push(p);c.weeks.push({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p})});S.dSince=from}catch(e){}
  S.podsLoaded=true;render()}
 function podsOld(c){
  if(!S.real||!sb||!S.dSince||!c.uuid)return;S.dOld=S.dOld||{};if(S.dOld[c.id]!==undefined)return;S.dOld[c.id]=null;
