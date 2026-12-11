@@ -1,0 +1,13 @@
+name: project-status
+# Read-only: asks Supabase for the project's state and service health (no changes).
+on: workflow_dispatch
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: status
+        env:
+          T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl -s -m 30 -H "Authorization: Bearer $T" https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp | jq '{status, region, created_at}'
+          curl -s -m 60 -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/health?services=db,auth,rest,realtime,storage" | jq -c '.[] | {name, healthy, status, error}'
