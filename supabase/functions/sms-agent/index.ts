@@ -117,6 +117,27 @@ async function newToken(cid: string, method: string, ph: string) {
   await sb.from("sms_tokens").insert({ token, customer_id: cid, method, phone: ph, expires_at: new Date(Date.now() + 2 * 3600e3).toISOString() });
   return token;
 }
+function bg(p: Promise<unknown>) { try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch { /* run anyway */ } p.catch(() => {}); }
+// A text sent by the website counts as "a person replied" in Dataphone and pauses the AI; un-pause it.
+async function resumeAi(to: string) {
+  const key = await getKey("dataphone_api"), did = await getKey("dataphone_from");
+  if (!key || !did) return { ok: false, why: "no key" };
+  const h = { authorization: "Bearer " + key, "content-type": "application/json" }, D = "+1" + p10(did);
+  try {
+    const ar = await fetch("https://api.dataphone.cloud/messages/agents", { headers: h });
+    if (!ar.ok) return { ok: false, why: "agents " + ar.status };
+    const ags = (await ar.json()).data || [];
+    let bind: any = null, agent: any = null;
+    for (const a of ags) { for (const b of a.bindings || []) if (b.did === D) { bind = b; agent = a; } }
+    if (!bind) return { ok: false, why: "no agent on " + D };
+    const cr = await fetch(`https://api.dataphone.cloud/messages/sms/conversations/${encodeURIComponent(D)}?participants=${encodeURIComponent("+1" + p10(to))}&limit=3`, { headers: h });
+    if (!cr.ok) return { ok: false, why: "conv " + cr.status };
+    const conv = ((await cr.json()).data || []).find((c: any) => c.type !== "group");
+    if (!conv) return { ok: false, why: "no conversation" };
+    const r = await fetch(`https://api.dataphone.cloud/messages/agents/${agent.id}/bindings/${bind.id}/conversations/${conv.id}/resume`, { method: "POST", headers: h, body: "{}" });
+    return r.ok ? { ok: true } : { ok: false, why: "resume " + r.status };
+  } catch (e) { return { ok: false, why: String(e).slice(0, 80) }; }
+}
 async function sendSms(to: string, text: string) {
   const key = await getKey("dataphone_api"), from = await getKey("dataphone_from");
   if (!key || !from) return { ok: false, why: "Dataphone key or sending number not set" };
@@ -199,10 +220,13 @@ async function agent(q: URLSearchParams) {
       if ((count || 0) >= 3) return { status: "limit", say: "Too many codes this hour. Use the security questions or hand off to the office." };
       const code = String(Math.floor(1000 + Math.random() * 9000));
       await sb.from("sms_codes").insert({ customer_id: c.id, phone: ph, code_hash: await sha(c.id + ":" + code), expires_at: new Date(Date.now() + 10 * 60e3).toISOString() });
-      const s = await sendSms(ph, "Satmar Meats code: " + code + ". Text it back to confirm it is you. If you did not ask for it, ignore this text.");
-      await log("send_code", ph, c.id, s.ok, s.ok ? "code sent" : String((s as any).why));
-      return s.ok ? { status: "code_sent", say: "A code was texted to the number on file ending " + ph.slice(-4) + ". Ask them to text it here, then call verify with code." }
-        : { status: "error", say: "The code could not be sent. Use the security questions or hand off to the office." };
+      // send in the background so Dataphone does not time out, then un-pause the AI in that conversation
+      bg((async () => {
+        const s = await sendSms(ph, "Satmar Meats code: " + code + ". Text it back to confirm it is you. If you did not ask for it, ignore this text.");
+        await log("send_code", ph, c.id, s.ok, s.ok ? "code sent" : String((s as any).why));
+        if (s.ok) { await new Promise((r) => setTimeout(r, 4000)); const rs = await resumeAi(ph); if (!rs.ok) await log("resume", ph, c.id, false, rs.why); }
+      })());
+      return { status: "code_sent", say: "A code is being texted to the number on file ending " + ph.slice(-4) + ". Ask them to text it here, then call verify_customer with code." };
     }
     // verify
     const code = digits(q.get("code"));
@@ -308,7 +332,7 @@ async function agent(q: URLSearchParams) {
     await log("change", t.phone, c.id, true, (hold ? "saved, needs office approval: " : "saved: ") + did.join("; "), { method: t.method });
     if (sensitive) { // tell the numbers on file
       const told = new Set<string>();
-      for (const n of [c.phone, c.cell]) { const d = p10(n); if (d && !told.has(d)) { told.add(d); await sendSms(d, "Satmar Meats: a change to your account was requested by text (" + did.join("; ") + "). If this was not you, please call the office."); } }
+      for (const n of [c.phone, c.cell]) { const d = p10(n); if (d && !told.has(d)) { told.add(d); bg(sendSms(d, "Satmar Meats: a change to your account was requested by text (" + did.join("; ") + "). If this was not you, please call the office.").then(async (s) => { if (s.ok) { await new Promise((r) => setTimeout(r, 4000)); await resumeAi(d); } })); } }
     }
     return { status: hold ? "saved_needs_approval" : "saved", week: wk, changes: did,
       say: hold ? "Tell them: Your request was received. The office will confirm it before the week of " + wk + ". (Do not say it is confirmed.)" : "Tell them: Confirmed: your change has been saved and will take effect from next week (week of " + wk + ")." };
