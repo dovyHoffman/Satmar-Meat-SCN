@@ -189,6 +189,29 @@ async function isSender(ph: string, lastText: string) {
     return norm(last.body) === want ? { ok: true } : { ok: false, why: "text does not match" };
   } catch (e) { return { ok: false, why: String(e).slice(0, 80) }; }
 }
+// Find who is texting: the conversation on our number whose newest text (last 3 minutes) is exactly this message.
+async function whoSent(lastText: string) {
+  const norm = (x: string) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const want = norm(lastText); if (!want) return { ok: false, why: "no text" } as any;
+  const key = await getKey("dataphone_api"), did = await getKey("dataphone_from");
+  if (!key || !did) return { ok: false, why: "no key" } as any;
+  const h = { authorization: "Bearer " + key }, D = encodeURIComponent("+1" + p10(did));
+  try {
+    const r = await fetch(`https://api.dataphone.cloud/messages/sms/conversations/${D}?limit=30`, { headers: h });
+    if (!r.ok) return { ok: false, why: "conv " + r.status } as any;
+    const since = Date.now() - 3 * 60e3;
+    const recent = ((await r.json()).data || []).filter((c: any) => c.type !== "group" && c.last_message_time && Date.parse(c.last_message_time) >= since);
+    const hits: string[] = [];
+    for (const c of recent) {
+      const m = await fetch(`https://api.dataphone.cloud/messages/sms/messages?did=${D}&conversation_id=${c.id}&limit=6`, { headers: h });
+      if (!m.ok) continue;
+      const ins = ((await m.json()).data || []).filter((x: any) => x.direction === "inbound").sort((a: any, b: any) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+      if (ins[0] && Date.parse(ins[0].timestamp) >= since && norm(ins[0].body) === want) hits.push(p10((c.participants || [])[0]));
+    }
+    const uniq = [...new Set(hits.filter(Boolean))];
+    return uniq.length === 1 ? { ok: true, phone: uniq[0] } : { ok: false, why: uniq.length ? "several" : "not found" } as any;
+  } catch (e) { return { ok: false, why: String(e).slice(0, 80) } as any; }
+}
 function sameDob(dbv: string, said: string) {
   if (!dbv) return false; const [y, m, d] = String(dbv).slice(0, 10).split("-").map(Number);
   const s = said.match(/(\d{1,4})\D+(\d{1,2})\D+(\d{1,4})/); if (!s) return false;
@@ -214,7 +237,8 @@ async function agent(q: URLSearchParams) {
   { const n = nyNow(); if (n.getUTCDay() === 5 && n.getUTCHours() >= 16) return { status: "quiet", say: "No replies from Friday 4 PM until Sunday 9 AM. Do not reply at all (use no_reply)." }; }
 
   if (action === "find" || action === "send_code" || action === "verify") {
-    const ph = p10(q.get("phone")), from = p10(q.get("from"));
+    let ph = p10(q.get("phone")), from = p10(q.get("from")), auto = false;
+    if (!ph && action === "find") { const w = await whoSent(q.get("last_text") || ""); if (w.ok) { ph = w.phone; auto = true; } }
     if (!ph) return { status: "need_phone", say: "Ask for the phone number that is on their account (10 digits)." };
     const list = await byPhone(ph);
     if (!list.length) { await log(action, ph, null, false, "not found"); return { status: "not_found", say: "No customer found with this number. Ask: So we can find your account, please send your full legal name and address. Then hand off to the office with what they send." }; }
@@ -227,9 +251,9 @@ async function agent(q: URLSearchParams) {
     }
     if (action === "find") {
       let tx: any = null;
-      if ((from && (from === p10(c.phone) || from === p10(c.cell)) && (tx = await textedUs(from)).ok) || (tx = await isSender(ph, q.get("last_text") || "")).ok) {
+      if (auto || (from && (from === p10(c.phone) || from === p10(c.cell)) && (tx = await textedUs(from)).ok) || (tx = await isSender(ph, q.get("last_text") || "")).ok) {
         const token = await newToken(c.id, "same_number", ph); await log("find", ph, c.id, true, "verified by own number");
-        return { status: "verified", token, method: "same_number", first_name: firstName(c.name) };
+        return { status: "verified", token, method: "same_number", phone: ph, first_name: firstName(c.name), say: "They are texting from the number on their account. Use this phone for later calls; never ask for their number." };
       }
       await log("find", ph, c.id, true, "needs verify" + (tx && !tx.ok ? " (own number not confirmed: " + tx.why + ")" : ""));
       const on2 = p10(c.phone) === ph ? c.phone : c.cell;
