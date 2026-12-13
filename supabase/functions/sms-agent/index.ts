@@ -328,8 +328,9 @@ async function agent(q: URLSearchParams) {
     if (q.get("street")) {
       if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "agency", agency: ag, say: "Tell them: to change the address, please call your agency" + (ag ? " " + ag.name + " at " + ag.phone : "") + ". Do not change it." };
       const a = { st: String(q.get("street")).trim(), city: String(q.get("city") || "Brooklyn").trim(), state: String(q.get("state") || "NY").trim().toUpperCase(), zip: digits(q.get("zip")).slice(0, 5) };
-      if (!/^\s*\d+/.test(a.st) || a.zip.length !== 5) return { status: "bad", say: "Ask for the full address: house number and street, city, and 5-digit zip." };
-      const apt = String(q.get("apt") ?? c.apt ?? "").trim(), ar = areaOf(a.st, a.city, a.zip);
+      if (!/^\s*\d+/.test(a.st) || a.zip.length !== 5) return { status: "bad", say: "Ask for the full address: house number and street, apartment number, city, and 5-digit zip." };
+      if (q.get("apt") == null || String(q.get("apt")).trim() === "") return { status: "need_apt", say: "Ask for the apartment number. If it is a house with no apartment, call again with apt = none." };
+      const apt0 = String(q.get("apt")).trim(), apt = /^(none|no|n\/a|house|-)$/i.test(apt0) ? "" : apt0, ar = areaOf(a.st, a.city, a.zip);
       nx.a = a; nx.apt = apt; nx.addr = [a.st, apt, a.city, a.state, a.zip].filter(Boolean).join(", ");
       if (ar !== "?" && ar !== (AREA_LBL[c.area] || "")) nx.area = ar; else if (ar === "?") hold = true;
       did.push("address → " + nx.addr); if (sensitive) hold = true;
