@@ -328,6 +328,15 @@ async function agent(q: URLSearchParams) {
     if (q.get("street")) {
       if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "agency", agency: ag, say: "Tell them: to change the address, please call your agency" + (ag ? " " + ag.name + " at " + ag.phone : "") + ". Do not change it." };
       const a = { st: String(q.get("street")).trim(), city: String(q.get("city") || "Brooklyn").trim(), state: String(q.get("state") || "NY").trim().toUpperCase(), zip: digits(q.get("zip")).slice(0, 5) };
+      if (/^\s*\d+/.test(a.st) && a.zip.length !== 5) { // no zip given: take the zip our customers on that street have (Williamsburg by default)
+        const word = a.st.replace(/^\s*\d+\S*\s*/, "").replace(/\b(street|st|avenue|ave|av|place|pl|road|rd|court|ct|drive|dr|lane|ln|boulevard|blvd)\b\.?/gi, "").trim().split(/\s+/)[0] || "";
+        if (word.length >= 2) {
+          const { data: zs } = await sb.from("customers").select("zip").ilike("street", "%" + word + "%").limit(500);
+          const cnt: Record<string, number> = {}; for (const z of zs || []) { const d = digits(z.zip).slice(0, 5); if (d.length === 5) cnt[d] = (cnt[d] || 0) + 1; }
+          const best = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+          if (best) a.zip = best[0];
+        }
+      }
       if (!/^\s*\d+/.test(a.st) || a.zip.length !== 5) return { status: "bad", say: "Ask for the full address: house number and street, apartment number, city, and 5-digit zip." };
       if (q.get("apt") == null || String(q.get("apt")).trim() === "") return { status: "need_apt", say: "Ask for the apartment number. If it is a house with no apartment, call again with apt = none." };
       const apt0 = String(q.get("apt")).trim(), apt = /^(none|no|n\/a|house|-)$/i.test(apt0) ? "" : apt0, ar = areaOf(a.st, a.city, a.zip);
