@@ -4832,6 +4832,10 @@ function dvRows(){
   const was=dvLetters(c).length>0&&dvLeftN(c,d).length==0;
   if(was){out.sent++;if(!DV.showSent)return}
   out.rows.push({c:c,d:d,was:was})});
+ /* b794 (owner): New delivery list and file sorted by street name, then house number, then case description */
+ {const key=r=>{const o=dvLine(r.c,r.d),st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);return {s:(m?m[3]:st).toLowerCase().replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",cd:String(o["case description"]||"")}};
+  const K=new Map();out.rows.forEach(r=>K.set(r,key(r)));
+  out.rows.sort((a,b)=>{const p=K.get(a),q=K.get(b);return p.s.localeCompare(q.s,undefined,{numeric:true})||p.n-q.n||p.x.localeCompare(q.x)||p.cd.localeCompare(q.cd,undefined,{numeric:true})})}
  return out}
 function dvLine(c,d){
  const L=dvLeft(c,d),a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip}),a={state:A.state,zip:A.zip},PH=cleanPhones(c.phone,c.cell),st=String(A.street||"").toUpperCase(),apt=String(A.apt||"").toUpperCase(),city=A.city||"",
