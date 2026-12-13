@@ -100,6 +100,12 @@ async function agencyContact(code: string) {
   if (!r || !String(r.phone || "").trim()) return null;
   return { name: r.name || code, phone: r.phone + (r.ext ? " ext " + r.ext : ""), email: r.email || "", note: r.note || "" };
 }
+async function foodChoices(c: any) {
+  const hh = Number(c.hh) || 0;
+  const raw = c.agency === "CCS" && (await setting("ccs_raw")) === false ? [] : ["raw", "rawnb"];
+  if (c.base === "box") return ["raw", "rawnb"];
+  return ["meals", "supper"].concat(hh >= 2 ? ["shabbos"] : []).concat(raw); // Shabbos only for 2+ people
+}
 const foodLabel = (c: any) => c.middleton ? "Middleton" : (c.base === "box" ? (c.raw_pick ? F[c.food] : (c.food === "rawnb" ? "Box - No Beef" : "Box")) : F[c.food] || c.food);
 async function tooManyTries(ph: string) {
   const since = new Date(Date.now() - 3600e3).toISOString();
@@ -166,12 +172,12 @@ async function agent(q: URLSearchParams) {
     const ph = p10(q.get("phone")), from = p10(q.get("from"));
     if (!ph) return { status: "need_phone", say: "Ask for the phone number that is on their account (10 digits)." };
     const list = await byPhone(ph);
-    if (!list.length) { await log(action, ph, null, false, "not found"); return { status: "not_found", say: "No customer has this phone number. Ask them to check the number, or hand off to the office." }; }
+    if (!list.length) { await log(action, ph, null, false, "not found"); return { status: "not_found", say: "No customer found with this number. Ask: So we can find your account, please send your full legal name and address. Then hand off to the office with what they send." }; }
     const c = pickOne(list, q.get("name") || "");
     if (!c) { await log(action, ph, null, true, "several customers"); return { status: "which_person", count: list.length, say: "More than one customer uses this number. Ask for the first name of the person the question is about, then call again with name." }; }
     if (!c.active) {
       const ag = await agencyContact(c.agency); await log(action, ph, c.id, true, "inactive");
-      return ag ? { status: "inactive", agency: ag, say: "Tell them their account is not active with us and to contact their agency " + ag.name + " at " + ag.phone + (ag.email ? " or " + ag.email : "") + ". Do not give other details." }
+      return ag ? { status: "inactive", agency: ag, say: "Tell them: Please call your agency about your account (" + ag.name + ", " + ag.phone + (ag.email ? ", " + ag.email : "") + "). Do not give other details." }
         : { status: "inactive", say: "Their account is not active. Hand off to the office." };
     }
     if (action === "find") {
@@ -252,7 +258,7 @@ async function agent(q: URLSearchParams) {
       menu_this_week: m || "(not ready yet)",
       changes_start_week_of: wk, cutoff: "Changes made before Sunday " + hr(cut) + " start the week of " + wk + "; later changes start one week after.",
       pending_next_week_changes: nx && pr.effective_week ? { week: pr.effective_week, ...nx, needs_office_approval: !!(pr.payload || {}).hold } : null,
-      food_choices: c.base === "box" ? ["Raw", "Raw - No Beef"] : ["Meals", "Suppers", "Shabbos"].concat(c.agency === "CCS" && (await setting("ccs_raw")) === false ? [] : ["Raw", "Raw - No Beef"]),
+      food_choices: (await foodChoices(c)).map((x) => F[x]),
       address_change_allowed: !(c.agency === "RY" && (await setting("ry_addr")) !== true),
     };
   }
@@ -265,15 +271,15 @@ async function agent(q: URLSearchParams) {
     const fq = String(q.get("food") || "").toLowerCase().replace(/[^a-z]/g, "");
     if (fq) {
       const want = /nobeef|rawnb/.test(fq) ? "rawnb" : /^raw/.test(fq) ? "raw" : /supper/.test(fq) ? "supper" : /shabbo|shabbat/.test(fq) ? "shabbos" : /meal/.test(fq) ? "meals" : "";
-      const ok = c.base === "box" ? ["raw", "rawnb"] : ["meals", "supper", "shabbos"].concat(c.agency === "CCS" && (await setting("ccs_raw")) === false ? [] : ["raw", "rawnb"]);
-      if (!want || !ok.includes(want)) return { status: "not_allowed", say: "That food is not allowed for this customer. Choices: " + ok.map((x) => F[x]).join(", ") + ". Box/Meals or household changes go through the agency." };
+      const ok = await foodChoices(c);
+      if (!want || !ok.includes(want)) return { status: "not_allowed", say: (want === "shabbos" && c.base !== "box" ? "The Shabbos box is only for households of 2 or more people. " : "That food is not available for this customer. ") + "Choices: " + ok.map((x) => F[x]).join(", ") + ". For Box/Meals or household changes they must contact their agency." };
       nx.food = want; nx.base = c.base; if (c.base === "box") nx.pick = 1; else delete nx.pick; did.push("food → " + F[want]);
     }
     for (const k of ["phone", "cell"]) {
       if (q.get(k)) { const d = p10(q.get(k)); if (!d) return { status: "bad", say: "The " + k + " must have 10 digits." }; nx[k] = fmtPhone(d); did.push(k + " → " + nx[k]); if (sensitive) hold = true; }
     }
     if (q.get("street")) {
-      if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "office", say: "RY customers cannot change the address by text. Hand off to the office." };
+      if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "agency", agency: ag, say: "Tell them: to change the address, please call your agency" + (ag ? " " + ag.name + " at " + ag.phone : "") + ". Do not change it." };
       const a = { st: String(q.get("street")).trim(), city: String(q.get("city") || "Brooklyn").trim(), state: String(q.get("state") || "NY").trim().toUpperCase(), zip: digits(q.get("zip")).slice(0, 5) };
       if (!/^\s*\d+/.test(a.st) || a.zip.length !== 5) return { status: "bad", say: "Ask for the full address: house number and street, city, and 5-digit zip." };
       const apt = String(q.get("apt") ?? c.apt ?? "").trim(), ar = areaOf(a.st, a.city, a.zip);
@@ -281,7 +287,7 @@ async function agent(q: URLSearchParams) {
       if (ar !== "?" && ar !== (AREA_LBL[c.area] || "")) nx.area = ar; else if (ar === "?") hold = true;
       did.push("address → " + nx.addr); if (sensitive) hold = true;
     } else if (q.get("apt") != null && q.get("apt") !== "") {
-      if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "office", say: "RY customers cannot change the address by text. Hand off to the office." };
+      if (c.agency === "RY" && (await setting("ry_addr")) !== true) return { status: "agency", agency: ag, say: "Tell them: to change the address, please call your agency" + (ag ? " " + ag.name + " at " + ag.phone : "") + ". Do not change it." };
       const a = { st: c.street, city: c.city, state: c.state, zip: c.zip }, apt = String(q.get("apt")).trim();
       nx.a = a; nx.apt = apt; nx.addr = [a.st, apt, a.city, a.state, a.zip].filter(Boolean).join(", "); did.push("apartment → " + apt); if (sensitive) hold = true;
     }
@@ -293,13 +299,18 @@ async function agent(q: URLSearchParams) {
     if (pr) r = await sb.from("change_requests").update({ payload: nx }).eq("id", pr.id);
     else r = await sb.from("change_requests").insert({ customer_id: c.id, effective_week: wk, payload: nx, requested_by: null });
     if (r.error) { await log("change", t.phone, c.id, false, "not saved: " + r.error.message); return { status: "error", say: "It could not be saved. Hand off to the office." }; }
+    // re-open the record and check the change is really there before confirming
+    const { data: chk } = await sb.from("change_requests").select("payload,effective_week,status").eq("customer_id", c.id).eq("status", "pending").eq("effective_week", wk).order("requested_at", { ascending: false }).limit(1);
+    const cp = chk && chk[0] && chk[0].payload || {};
+    const there = (!nx.food || cp.food === nx.food) && (!nx.phone || cp.phone === nx.phone) && (!nx.cell || cp.cell === nx.cell) && (!nx.addr || cp.addr === nx.addr) && (!nx.notes || cp.notes === nx.notes);
+    if (!there) { await log("change", t.phone, c.id, false, "save not confirmed: " + did.join("; ")); return { status: "error", say: "Do not confirm. Tell them the office will get back to them, and hand off." }; }
     await log("change", t.phone, c.id, true, (hold ? "saved, needs office approval: " : "saved: ") + did.join("; "), { method: t.method });
     if (sensitive) { // tell the numbers on file
       const told = new Set<string>();
       for (const n of [c.phone, c.cell]) { const d = p10(n); if (d && !told.has(d)) { told.add(d); await sendSms(d, "Satmar Meats: a change to your account was requested by text (" + did.join("; ") + "). If this was not you, please call the office."); } }
     }
     return { status: hold ? "saved_needs_approval" : "saved", week: wk, changes: did,
-      say: hold ? "Saved. The office will confirm it before the week of " + wk + "." : "Saved. It starts the week of " + wk + ". This week does not change." };
+      say: hold ? "Tell them: Your request was received. The office will confirm it before the week of " + wk + ". (Do not say it is confirmed.)" : "Tell them: Confirmed: your change has been saved and will take effect from next week (week of " + wk + ")." };
   }
   return { status: "unknown_action" };
 }
