@@ -34,7 +34,7 @@ async function sha(s: string) {
 }
 const rnd = (n: number) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map((x) => x.toString(16).padStart(2, "0")).join(""); };
 async function log(action: string, phone: string, cid: string | null, ok: boolean, result: string, detail: unknown = null) {
-  try { await sb.from("sms_log").insert({ action, phone, customer_id: cid, ok, result, detail }); } catch (_) { /* logging never blocks */ }
+  try { await sb.from("sms_ai_log").insert({ action, phone, customer_id: cid, ok, result, detail }); } catch (_) { /* logging never blocks */ }
 }
 
 // ---- New York time, the same rules as the website ----

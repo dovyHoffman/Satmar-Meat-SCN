@@ -3589,14 +3589,14 @@ function agiPop(){const old=document.getElementById("agipop");if(old)old.remove(
  document.body.appendChild(o)}
 function agiCopy(b,t){const done=()=>{b.textContent="Copied";setTimeout(()=>{b.textContent="Copy"},1500)};try{navigator.clipboard.writeText(t).then(done,()=>{b.textContent="Select + copy"})}catch(e){b.textContent="Select + copy"}}
 /* ===== b794 Settings > Text AI: Dataphone SMS AI agent. Customers text; the AI answers from the website and saves next-week changes.
-   Server: edge function sms-agent (keys only in private_keys). Log: table sms_log. Changes it makes are normal "Changes for next week" (Entered by: AI text);
+   Server: edge function sms-agent (keys only in private_keys). Log: table sms_ai_log. Changes it makes are normal "Changes for next week" (Entered by: AI text);
    a phone / cell / address change made after a code or security questions waits for Approve. ===== */
 S.sa=S.sa||{st:null,log:null,busy:0,msg:"",err:"",key:"",out:""};
 async function saCall(body){const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token;
  const r=await fetch(SB_URL+"/functions/v1/sms-agent",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
  const j=await r.json().catch(()=>({error:"No answer ("+r.status+")"}));if(!r.ok&&!j.error)j.error="Error "+r.status;return j}
 async function saLoad(){const A=S.sa;A.busy=1;render();
- try{A.st=await saCall({action:"status"});const {data,error}=await sb.from("sms_log").select("id,at,action,phone,customer_id,ok,result").order("at",{ascending:false}).limit(200);A.log=error?{err:dberr(error)}:data}
+ try{A.st=await saCall({action:"status"});const {data,error}=await sb.from("sms_ai_log").select("id,at,action,phone,customer_id,ok,result").order("at",{ascending:false}).limit(200);A.log=error?{err:dberr(error)}:data}
  catch(e){A.err=String(e.message||e)}A.busy=0;render()}
 async function saSetKey(){const k=document.getElementById("sa_dk").value.trim(),f=document.getElementById("sa_from").value.trim();
  if(!k&&!f){S.sa.err="Enter the Dataphone API key and/or the sending number.";render();return}

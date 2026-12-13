@@ -1,6 +1,6 @@
 -- b794: SMS AI agent (Dataphone). Customers text questions and next-week changes; the AI calls the edge function sms-agent.
--- All tables are server-only (RLS on, no policies) except sms_log, which the owner and admins can read on the Texts page.
-create table if not exists sms_log (
+-- All tables are server-only (RLS on, no policies) except sms_ai_log, which the owner and admins can read on the Texts page.
+create table if not exists sms_ai_log (
   id bigserial primary key,
   at timestamptz not null default now(),
   action text not null,
@@ -10,11 +10,11 @@ create table if not exists sms_log (
   result text,
   detail jsonb
 );
-create index if not exists sms_log_at on sms_log (at desc);
-alter table sms_log enable row level security;
-revoke all on sms_log from anon;
-drop policy if exists p_sms_log_read on sms_log;
-create policy p_sms_log_read on sms_log for select to authenticated
+create index if not exists sms_ai_log_at on sms_ai_log (at desc);
+alter table sms_ai_log enable row level security;
+revoke all on sms_ai_log from anon;
+drop policy if exists p_sms_ai_log_read on sms_ai_log;
+create policy p_sms_ai_log_read on sms_ai_log for select to authenticated
   using (exists (select 1 from profiles p where p.id = auth.uid() and p.active and p.role::text in ('owner','admin')));
 
 create table if not exists sms_tokens (
