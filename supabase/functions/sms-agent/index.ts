@@ -241,7 +241,7 @@ async function agent(q: URLSearchParams) {
     if (!ph && action === "find") { const w = await whoSent(q.get("last_text") || ""); if (w.ok) { ph = w.phone; auto = true; } }
     if (!ph) return { status: "need_phone", say: "Ask for the phone number that is on their account (10 digits)." };
     const list = await byPhone(ph);
-    if (!list.length) { await log(action, ph, null, false, "not found"); return { status: "not_found", say: "No customer found with this number. Ask: So we can find your account, please send your full legal name and address. Then send no message and use hand_off_107." }; }
+    if (!list.length) { await log(action, ph, null, false, "not found"); return { status: "not_found", say: "No customer found with this number. Ask: So we can find your account, please send your full legal name and address. Then send no message and use hand_off." }; }
     const c = pickOne(list, q.get("name") || "");
     if (!c) { await log(action, ph, null, true, "several customers"); return { status: "which_person", count: list.length, say: "More than one customer uses this number. Ask for the first name of the person the question is about, then call again with name." }; }
     if (!c.active) {
@@ -260,11 +260,11 @@ async function agent(q: URLSearchParams) {
       return { status: "needs_verify", first_name_hint: firstName(c.name).slice(0, 1) + "…", options: ["code", "questions"],
         say: "Before giving details or making changes, verify them: offer to text a 4-digit code to the number on file ending " + p10(on2).slice(-4) + " (action send_code). If they cannot get that text, ask security questions instead: delivery address, email on file, date of birth, agency customer ID (2 must match, action verify)." };
     }
-    if (await tooManyTries(ph)) { await log(action, ph, c.id, false, "locked"); return { status: "locked", say: "Too many tries. Send no message to the customer and use hand_off_107." }; }
+    if (await tooManyTries(ph)) { await log(action, ph, c.id, false, "locked"); return { status: "locked", say: "Too many tries. Send no message to the customer and use hand_off." }; }
     if (action === "send_code") {
       const since = new Date(Date.now() - 3600e3).toISOString();
       const { count } = await sb.from("sms_codes").select("id", { count: "exact", head: true }).eq("customer_id", c.id).gte("created_at", since);
-      if ((count || 0) >= 3) return { status: "limit", say: "Too many codes this hour. Use the security questions, or send no message and use hand_off_107." };
+      if ((count || 0) >= 3) return { status: "limit", say: "Too many codes this hour. Use the security questions, or send no message and use hand_off." };
       const code = String(Math.floor(1000 + Math.random() * 9000));
       await sb.from("sms_codes").insert({ customer_id: c.id, phone: ph, code_hash: await sha(c.id + ":" + code), expires_at: new Date(Date.now() + 10 * 60e3).toISOString() });
       // send in the background so Dataphone does not time out, then un-pause the AI in that conversation
@@ -297,7 +297,7 @@ async function agent(q: URLSearchParams) {
       const token = await newToken(c.id, "questions", ph); await log("verify", ph, c.id, true, "verified by questions", { matched: got });
       return { status: "verified", token, method: "questions", first_name: firstName(c.name) };
     }
-    if (asked >= 2) { await sb.from("sms_tries").insert({ phone: ph, ok: false }); await log("verify", ph, c.id, false, "questions did not match", { matched: got.length }); return { status: "wrong", say: "The answers do not match our records. They can try again (3 tries per hour), then send no message and use hand_off_107." }; }
+    if (asked >= 2) { await sb.from("sms_tries").insert({ phone: ph, ok: false }); await log("verify", ph, c.id, false, "questions did not match", { matched: got.length }); return { status: "wrong", say: "The answers do not match our records. They can try again (3 tries per hour), then send no message and use hand_off." }; }
     return { status: "need_more", say: "Ask for 2 of: delivery address, email on file, date of birth, agency customer ID." };
   }
 
@@ -306,9 +306,9 @@ async function agent(q: URLSearchParams) {
   const { data: t } = await sb.from("sms_tokens").select("*").eq("token", tk).gte("expires_at", new Date().toISOString()).maybeSingle();
   if (!t) return { status: "not_verified", say: "Verify the customer first (find, then send_code or verify)." };
   const { data: c } = await sb.from("customers").select(CCOLS).eq("id", t.customer_id).single();
-  if (!c) return { status: "not_found", say: "Send no message to the customer and use hand_off_107." };
+  if (!c) return { status: "not_found", say: "Send no message to the customer and use hand_off." };
   const ag = await agencyContact(c.agency);
-  if (!c.active) return { status: "inactive", agency: ag, say: ag ? "Tell them the account is not active and to contact " + ag.name + " at " + ag.phone + "." : "Send no message to the customer and use hand_off_107." };
+  if (!c.active) return { status: "inactive", agency: ag, say: ag ? "Tell them the account is not active and to contact " + ag.name + " at " + ag.phone + "." : "Send no message to the customer and use hand_off." };
   const cut = await cutHour(), wk = nwk(cut);
   const { data: pend } = await sb.from("change_requests").select("id,payload,effective_week").eq("customer_id", c.id).eq("status", "pending").order("requested_at", { ascending: false }).limit(1);
   const pr = pend && pend[0];
@@ -337,7 +337,7 @@ async function agent(q: URLSearchParams) {
   }
 
   if (action === "change") {
-    if (pr && pr.effective_week && pr.effective_week !== wk) return { status: "office", say: "This customer already has changes waiting for the week of " + pr.effective_week + ". Send no message to the customer and use hand_off_107." };
+    if (pr && pr.effective_week && pr.effective_week !== wk) return { status: "office", say: "This customer already has changes waiting for the week of " + pr.effective_week + ". Send no message to the customer and use hand_off." };
     const old = (pr && pr.payload) || {}, nx: any = { ...old }; const did: string[] = []; let hold = !!old.hold;
     const sensitive = t.method !== "same_number";
     // food
@@ -381,12 +381,12 @@ async function agent(q: URLSearchParams) {
     let r;
     if (pr) r = await sb.from("change_requests").update({ payload: nx }).eq("id", pr.id);
     else r = await sb.from("change_requests").insert({ customer_id: c.id, effective_week: wk, payload: nx, requested_by: null });
-    if (r.error) { await log("change", t.phone, c.id, false, "not saved: " + r.error.message); return { status: "error", say: "It could not be saved. Send no message to the customer and use hand_off_107." }; }
+    if (r.error) { await log("change", t.phone, c.id, false, "not saved: " + r.error.message); return { status: "error", say: "It could not be saved. Send no message to the customer and use hand_off." }; }
     // re-open the record and check the change is really there before confirming
     const { data: chk } = await sb.from("change_requests").select("payload,effective_week,status").eq("customer_id", c.id).eq("status", "pending").eq("effective_week", wk).order("requested_at", { ascending: false }).limit(1);
     const cp = chk && chk[0] && chk[0].payload || {};
     const there = (!nx.food || cp.food === nx.food) && (!nx.phone || cp.phone === nx.phone) && (!nx.cell || cp.cell === nx.cell) && (!nx.addr || cp.addr === nx.addr) && (!nx.notes || cp.notes === nx.notes);
-    if (!there) { await log("change", t.phone, c.id, false, "save not confirmed: " + did.join("; ")); return { status: "error", say: "Do not confirm. Send no message to the customer and use hand_off_107." }; }
+    if (!there) { await log("change", t.phone, c.id, false, "save not confirmed: " + did.join("; ")); return { status: "error", say: "Do not confirm. Send no message to the customer and use hand_off." }; }
     await log("change", t.phone, c.id, true, (hold ? "saved, needs office approval: " : "saved: ") + did.join("; "), { method: t.method });
     if (sensitive) { // tell the numbers on file
       const told = new Set<string>();
