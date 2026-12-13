@@ -312,7 +312,7 @@ Deno.serve(async (req) => {
     if (q.get("action")) { // Dataphone
       const key = await getKey("sms_agent_key");
       // Bearer header, or a fixed "key" parameter (Dataphone cannot save tool secrets right now)
-      if (!key || (bearer !== key && q.get("key") !== key)) { await log(q.get("action") || "?", p10(q.get("phone")), null, false, "refused: wrong key"); return j({ error: "not allowed" }, 401); }
+      if (!key || (bearer !== key && q.get("key") !== key)) { await log(q.get("action") || "?", p10(q.get("phone")), null, false, "refused: wrong key", { params: [...q.keys()], keyLen: (q.get("key") || "").length, bearerLen: bearer.length, method: req.method, ctype: req.headers.get("content-type") || "" }); return j({ error: "not allowed" }, 401); }
       console.log("agent call", q.get("action"), [...q.keys()].join(","));
       return j(await agent(q));
     }
