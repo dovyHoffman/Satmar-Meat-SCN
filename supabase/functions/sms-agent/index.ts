@@ -100,6 +100,8 @@ async function agencyContact(code: string) {
   if (!r || !String(r.phone || "").trim()) return null;
   return { name: r.name || code, phone: r.phone + (r.ext ? " ext " + r.ext : ""), email: r.email || "", note: r.note || "" };
 }
+// How to say when a change starts: "this week" only from Saturday night until the Sunday cut-off, else "next week".
+function startPhrase(cut: number) { const n = nyNow(), d = n.getUTCDay(), h = n.getUTCHours(); return d === 6 || (d === 0 && h < cut) ? "this week" : "next week"; }
 async function foodChoices(c: any) {
   const hh = Number(c.hh) || 0;
   const raw = c.agency === "CCS" && (await setting("ccs_raw")) === false ? [] : ["raw", "rawnb"];
@@ -303,7 +305,7 @@ async function agent(q: URLSearchParams) {
       phone: c.phone || "", cell: c.cell || "", delivery_notes: c.notes_labels || "",
       this_week_delivery: d0 ? { delivered: true, at: new Date(d0.delivered_at).toLocaleString("en-US", { timeZone: "America/New_York" }), proof: d0.receipt_url || (d0.photo_urls || [])[0] || "" } : { delivered: false },
       menu_this_week: m || "(not ready yet)",
-      changes_start_week_of: wk, cutoff: "Changes made before Sunday " + hr(cut) + " start the week of " + wk + "; later changes start one week after.",
+      changes_start_week_of: wk, changes_start: startPhrase(cut), cutoff: "Changes made before Sunday " + hr(cut) + " start the week of " + wk + "; later changes start one week after.",
       pending_next_week_changes: nx && pr.effective_week ? { week: pr.effective_week, ...nx, needs_office_approval: !!(pr.payload || {}).hold } : null,
       food_choices: (await foodChoices(c)).map((x) => F[x]),
       address_change_allowed: !(c.agency === "RY" && (await setting("ry_addr")) !== true),
@@ -367,7 +369,7 @@ async function agent(q: URLSearchParams) {
       for (const n of [c.phone, c.cell]) { const d = p10(n); if (d && !told.has(d)) { told.add(d); bg(sendSms(d, "Satmar Meats: a change to your account was requested by text (" + did.join("; ") + "). If this was not you, please call the office.").then(async (s) => { if (s.ok) { await new Promise((r) => setTimeout(r, 4000)); await resumeAi(d); } })); } }
     }
     return { status: hold ? "saved_needs_approval" : "saved", week: wk, changes: did,
-      say: hold ? "Tell them exactly: Your request was received. The office will confirm it for the week of Monday " + wk + ". (Do not say it is confirmed.)" : "Tell them exactly: Confirmed: your change has been saved for the week of Monday " + wk + "." };
+      say: hold ? "Tell them exactly: Your request was received. The office will confirm it before it starts " + startPhrase(cut) + ". (Do not say it is confirmed.)" : "Tell them exactly: Confirmed: your change has been saved and will start " + startPhrase(cut) + "." };
   }
   return { status: "unknown_action" };
 }
