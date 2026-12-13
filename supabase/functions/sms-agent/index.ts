@@ -311,7 +311,8 @@ Deno.serve(async (req) => {
     const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (q.get("action")) { // Dataphone
       const key = await getKey("sms_agent_key");
-      if (!key || bearer !== key) return j({ error: "not allowed" }, 401);
+      // Bearer header, or a fixed "key" parameter (Dataphone cannot save tool secrets right now)
+      if (!key || (bearer !== key && q.get("key") !== key)) return j({ error: "not allowed" }, 401);
       return j(await agent(q));
     }
     // website, signed-in owner
