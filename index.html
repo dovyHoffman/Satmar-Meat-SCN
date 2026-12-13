@@ -177,7 +177,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b788">
+<meta name="build" content="b789">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -581,7 +581,7 @@ function nlSplitBuild(D){const m={};if(!D)return m;
  (D.rows||[]).forEach(r=>{if(used.has(r))return;if(Array.isArray(r.cases)&&r.cases.length>1)m[r.agency+"|"+(r.agency_ref||r.ref)]=rowLines(r)});
  return m}
 async function nlSplitSave(D){try{const v={w:D.label||"",m:nlSplitBuild(D)};const r=await sb.from("app_settings").upsert({key:"bill_split",value:v,updated_at:new Date().toISOString()});if(!r.error)S.bsplit=v}catch(e){}}
-function billLines(c,enh){const sp=S.bsplit&&S.bsplit.m&&S.bsplit.m[c.agency+"|"+c.ref];if(!Array.isArray(sp)||sp.length<2)return [{agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:enh==null?(c.enh||0):enh}];
+function billLines(c,enh){const sp=S.bsplit&&S.bsplit.m&&S.bsplit.m[c.agency+"|"+c.ref];if(!Array.isArray(sp)||sp.length<2)return [{agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:enh==null?(c.enh||0):enh,kbox:KBOX[c.agency]?(+c.boxK||0):0}];
  return sp.map((q,j)=>({agency_ref:q.ref||(j?c.ref+" ("+(j+1)+")":c.ref),name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0}))}
 async function billFreeze(){
  if(!S.real||!sb||!S.user||S.user.role!="owner")return;
@@ -606,7 +606,7 @@ async function toggleActive(id){
  if(typeof billRelist=="function"&&BILL&&BILL.rowsBase)billRelist();S.msg=c.name+(on?" is now not active. Off the billing from the week of "+mon+".":" is active again."+bm);S.err="";render()}
 async function billAddNow(c){const uk=upKey(),pv=new Date(uk.getTime()-7*864e5);pv.setHours(0,0,0,0);const wk=isoD(pv);
  const ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);if(ex.error)throw ex.error;if(!(ex.count>0))return "";
- const q=await sb.from("billing_snap").upsert([{week:wk,agency:c.agency,agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:c.enh||0}],{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error;
+ const q=await sb.from("billing_snap").upsert([{week:wk,agency:c.agency,agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:c.enh||0,kbox:KBOX[c.agency]?(+c.boxK||0):0}],{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error;
  try{LG(c.name,"Billing week "+wk,"","added (turned on by hand)")}catch(e){}return " Added to this week's billing ("+c.agency+")."}
 function dlv(c){
  if(!c.delivered)return `<label>Delivery this week<div class="ro"><span class="ctag t-no">Not yet</span></div></label>`;
@@ -1140,7 +1140,9 @@ function enhPrice(c){const t=HHP[c]||{};return t[0]!=null?t[0]:hhPrice(c,1)}
 /* companies billed raw food per PERSON (raw price x household, no household-size table): CCS */
 const FLATPP={};/* b766: owner 12/9 - CCS boxes billed per family by household size again (1=$131, 2=$204 ... from the CCS table), from 10/6 on */const ONEHH={CCS:1};/* 1-person box billed at the household-size table price for 1, not the flat Raw price */const SHEHH={CCS:1};/* customers with both box and meals: their box is its own household-size line */const rate1=c=>ONEHH[c]?hhPrice(c,1):(PR[c]||{}).raw;/* b725: owner - CCS boxes back to regular Box, flat Raw price per person (no household prices) *//* b720: CCS boxes are no longer flat per person: a 1-person box is the flat Raw price, a family box is priced by household size from the CCS table */
 const RAWL={CCS:"Raw Food"};
-const ENHM={LT:1};/* b714 (LT): on a Food Boxes line "X enhanced, Y HH" the X enhanced are billed as MEALS (21 x meal price) and the Y household as a box from the household price table; a Ready Meals line is all meals */
+const ENHM={LT:1};
+/* b789: companies whose weekly file has a K box count: K boxes billed flat at the Box price, the rest of the household as meals; never Enhanced/household lines */
+const KBOX={UJO:1};/* b714 (LT): on a Food Boxes line "X enhanced, Y HH" the X enhanced are billed as MEALS (21 x meal price) and the Y household as a box from the household price table; a Ready Meals line is all meals */
 const BILL_CV=4;
 const boxPersons=x=>(x.boxflat||0)+(x.enhn||0)+Object.keys(x.boxh||{}).reduce((t,h)=>t+(+h)*x.boxh[h],0);
 function boxAmt(c,x){if(!x)return 0;const raw=(PR[c]||{}).raw;let t=0;if(FLATPP[c]){if(raw==null)return null;let e=0;for(const h of Object.keys(x.hhE||{})){const a=hhPrice(c,+h);if(a==null)return null;e+=a*x.hhE[h]}return boxPersons(x)*raw+e}if(x.boxflat){const r1=rate1(c);if(r1==null)return null;t+=x.boxflat*r1}for(const h of Object.keys(x.hhE||{})){const a=hhPrice(c,+h);if(a==null)return null;t+=a*x.hhE[h]}if(x.enhn){const ep=enhPrice(c);if(ep==null)return null;t+=x.enhn*ep}if(!x.boxh)return t;for(const h of Object.keys(x.boxh)){const a=hhPrice(c,+h);if(a==null)return null;t+=a*x.boxh[h]}return t}
@@ -1820,7 +1822,7 @@ function billListRows(rows){
  const out=keep.slice(),pf=(t,a,r,nm)=>proof[t+"|"+a+"|"+r]||proof[t+"|"+a+"|"+String(r).replace(/\s*\(\d+\)\s*$/,"")]||(BILL.alias&&BILL.alias[a+"|"+r]?proof[t+"|"+a+"|"+BILL.alias[a+"|"+r]]:null)||(nm&&BILL.aliasN&&BILL.aliasN[a+"|"+String(nm).trim().toLowerCase()]?proof[t+"|"+a+"|"+BILL.aliasN[a+"|"+String(nm).trim().toLowerCase()]]:null);/* b786: a merged family's line under its own real ID (e.g. 2511 inside 4022) uses the family's POD *//* a second case "X (2)" is the same delivery as "X": it uses the same POD */
  Object.keys(weeks).forEach(ts=>{const t=+ts,mid=new Date(t+3*864e5);mid.setHours(12,0,0,0);
   const live=t>=wkKey(new Date()).getTime(),SN=(BILL.snap||{})[t];   // a week whose list was saved (frozen when a new list was approved) always bills that saved list. The running week follows the customer list live only while nothing was saved for it yet: activate = in billing, inactive = out
-  if(SN&&SN.length){SN.forEach(c=>{const pr=pf(t,c.agency,c.agency_ref,c.name);out.push({order_id:"sheet",delivered_at:mid.toISOString(),agency:c.agency,agency_ref:c.agency_ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:(live&&!ENHM[c.agency])?0:(c.enh||0),boxes:c.base=="box"?c.hh:1,letters:"",receipt_url:pr?pr.receipt_url||"":"",photo_urls:pr?pr.photo_urls||[]:[]})});return}   // the running week keeps its calculation as before (Enhanced not used)
+  if(SN&&SN.length){SN.forEach(c=>{const pr=pf(t,c.agency,c.agency_ref,c.name);out.push({order_id:"sheet",box_cnt:KBOX[c.agency]?(+c.kbox||0):0,delivered_at:mid.toISOString(),agency:c.agency,agency_ref:c.agency_ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:(live&&!ENHM[c.agency])?0:(c.enh||0),boxes:c.base=="box"?c.hh:1,letters:"",receipt_url:pr?pr.receipt_url||"":"",photo_urls:pr?pr.photo_urls||[]:[]})});return}   // the running week keeps its calculation as before (Enhanced not used)
   const H=live?null:(BILL.hist||{})[t];
   if(H&&H.length){const nk=v=>String(v||"").toLowerCase().replace(/\s/g,""),byRef={};cust.forEach(c=>byRef[nk(c.ref)]=c);
    H.filter(h=>h.in_list).forEach(h=>{const c=byRef[nk(h.ref)]||{},pr=proof[t+"|"+h.company+"|"+h.ref],q=String(h.request||"").toLowerCase(),base=/box/i.test(h.food_type)?"box":"meals",hh=+h.hh||+c.hh||1,food=/raw/.test(q)?(/no\s*beef/.test(q)?"rawnb":"raw"):/shabbos/.test(q)?"shabbos":/supper/.test(q)?"supper":"meals";
@@ -1867,8 +1869,8 @@ function buildWeeks(rows){
   cu.dl.push(r);cu.boxes+=Math.max(1,r.boxes||0)});
  Object.keys(W).forEach(k=>{const w=W[k];Object.keys(w.cust).forEach(key=>{const cu=w.cust[key],x=w.a[cu.co];
   /* b690 (UJO): the K boxes are billed flat at the Box price; the rest of the household is billed as meals */
-  {const kb=(!cu.dl[0]||cu.dl[0].order_id=="sheet")?0:Math.max(0,Math.round(Number(cu.dl[0].box_cnt)||0));if(kb>0){const mh=Math.max(0,(cu.hh||1)-kb);x.boxflat=(x.boxflat||0)+kb;x.box+=kb;x.boxn=(x.boxn||0)+1;cu.kBox=kb;cu.kMeals=mh;if(mh>0){x.meals++;x.mhh+=mh}return}}
-  const shE=cu.base!="box"&&cu.enh>0&&cu.dl[0]&&cu.dl[0].order_id=="sheet"&&!ENHM[cu.co];/* a Meals family that has Enhanced members: billed like the box families (Enhanced price + household price), not per meal */
+  {const kb=!cu.dl[0]?0:(cu.dl[0].order_id=="sheet"&&!KBOX[cu.co])?0:Math.max(0,Math.round(Number(cu.dl[0].box_cnt)||0));if(kb>0){const mh=Math.max(0,(cu.hh||1)-kb);x.boxflat=(x.boxflat||0)+kb;x.box+=kb;x.boxn=(x.boxn||0)+1;cu.kBox=kb;cu.kMeals=mh;if(mh>0){x.meals++;x.mhh+=mh}return}}
+  const shE=cu.base!="box"&&cu.enh>0&&cu.dl[0]&&cu.dl[0].order_id=="sheet"&&!ENHM[cu.co]&&!KBOX[cu.co];/* a Meals family that has Enhanced members: billed like the box families (Enhanced price + household price), not per meal */
   if(cu.base=="box"||shE){if(!shE){x.box+=cu.boxes;x.boxn=(x.boxn||0)+1}if(cu.dl[0]&&cu.dl[0].order_id=="sheet"){const en=Math.min(cu.enh||0,cu.hh||1),rg=Math.max(0,(cu.hh||1)-en);cu.boxh={};if(rg>0){if(shE&&(FLATPP[cu.co]||SHEHH[cu.co])){x.hhE=x.hhE||{};x.hhE[rg]=(x.hhE[rg]||0)+cu.dl.length;cu.hhE={};cu.hhE[rg]=cu.dl.length}else if(rg==1&&en==0){x.boxflat=(x.boxflat||0)+cu.dl.length;cu.boxflat=cu.dl.length}else{x.boxh=x.boxh||{};x.boxh[rg]=(x.boxh[rg]||0)+cu.dl.length;cu.boxh[rg]=cu.dl.length}}if(shE){cu.shE=1;cu.mealsEn=en*cu.dl.length;x.mhh+=cu.mealsEn;x.meals=(x.meals||0)}else if(ENHM[cu.co]&&en>0){cu.mealsEn=en*cu.dl.length;x.mhh+=cu.mealsEn}else if(rg==0&&en>0){x.boxflat=(x.boxflat||0)+en*cu.dl.length;cu.boxflat=(cu.boxflat||0)+en*cu.dl.length}else{x.enhn=(x.enhn||0)+en*cu.dl.length;cu.enhn=en*cu.dl.length}}else x.boxflat=(x.boxflat||0)+cu.boxes}else{if(/raw/i.test(cu.food||""))x.mraw++;else x.meals++;x.mhh+=cu.hh||1}})});
  return Object.keys(W).map(k=>W[k]).sort((a,b)=>b.t-a.t).slice(0,12)}
 /* billing search: name, ID, address and phone (the billing record has no address or phone: they come from the customer list) */
@@ -2884,7 +2886,7 @@ async function nlApplyAddOns(){
   await billFreeze();
   for(const x of P.re){const u=await sb.from("customers").update({active:true,hh:x.hh}).eq("id",x.c.uuid);if(u.error)throw u.error;LG(x.c.name,"Active","no","yes")
    try{const uk=upKey(),pv=new Date(uk.getTime()-7*864e5);pv.setHours(0,0,0,0);const wk=isoD(pv),ex=await sb.from("billing_snap").select("agency_ref",{count:"exact",head:true}).eq("week",wk);
-    if(!ex.error&&ex.count>0){const q=await sb.from("billing_snap").upsert([{week:wk,agency:x.c.agency,agency_ref:x.c.ref,name:x.c.name,base:x.c.base,food:x.c.food,hh:x.hh,enh:x.c.enh||0}],{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error}}catch(e){throw new Error(x.c.name+" was set active, but could not be added to this week's billing: "+dberr(e))}}
+    if(!ex.error&&ex.count>0){const q=await sb.from("billing_snap").upsert([{week:wk,agency:x.c.agency,agency_ref:x.c.ref,name:x.c.name,base:x.c.base,food:x.c.food,hh:x.hh,enh:x.c.enh||0,kbox:KBOX[x.c.agency]?(+x.c.boxK||0):0}],{onConflict:"week,agency,agency_ref",ignoreDuplicates:true});if(q.error)throw q.error}}catch(e){throw new Error(x.c.name+" was set active, but could not be added to this week's billing: "+dberr(e))}}
   const items=P.up.map(x=>({agency:x.r.agency,ref:x.fixRef||x.r.agency_ref,hh:x.target,enh:x.enhNeed?(Number(x.c.enh)||0)+x.enhNeed:null}));
   let n=0;if(items.length){const q=await sb.rpc("apply_list_draft",{p:items});if(q.error)throw q.error;n=q.data||0}
   /* this week's saved billing list must follow the raised households too (new customers are added above) */
