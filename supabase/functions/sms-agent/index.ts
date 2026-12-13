@@ -166,6 +166,27 @@ async function textedUs(from: string) {
     return { ok: false, why: "no recent text" };
   } catch (e) { return { ok: false, why: String(e).slice(0, 80) }; }
 }
+// Is the customer texting from this very number? Check with Dataphone that this number's latest text
+// (in the last 5 minutes) is exactly the message the AI is answering. Someone on another number cannot fake that.
+async function isSender(ph: string, lastText: string) {
+  const norm = (x: string) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const want = norm(lastText); if (!want) return { ok: false, why: "no text" };
+  const key = await getKey("dataphone_api"), did = await getKey("dataphone_from");
+  if (!key || !did) return { ok: false, why: "no key" };
+  const h = { authorization: "Bearer " + key }, D = encodeURIComponent("+1" + p10(did)), P = encodeURIComponent("+1" + ph);
+  try {
+    const r = await fetch(`https://api.dataphone.cloud/messages/sms/conversations/${D}?participants=${P}&limit=3`, { headers: h });
+    if (!r.ok) return { ok: false, why: "conv " + r.status };
+    const conv = ((await r.json()).data || []).find((c: any) => c.type !== "group");
+    if (!conv) return { ok: false, why: "no conversation" };
+    const m = await fetch(`https://api.dataphone.cloud/messages/sms/messages?did=${D}&conversation_id=${conv.id}&limit=10`, { headers: h });
+    if (!m.ok) return { ok: false, why: "msgs " + m.status };
+    const ins = ((await m.json()).data || []).filter((x: any) => x.direction === "inbound").sort((a: any, b: any) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+    const last = ins[0];
+    if (!last || Date.now() - Date.parse(last.timestamp) > 5 * 60e3) return { ok: false, why: "no recent text" };
+    return norm(last.body) === want ? { ok: true } : { ok: false, why: "text does not match" };
+  } catch (e) { return { ok: false, why: String(e).slice(0, 80) }; }
+}
 function sameDob(dbv: string, said: string) {
   if (!dbv) return false; const [y, m, d] = String(dbv).slice(0, 10).split("-").map(Number);
   const s = said.match(/(\d{1,4})\D+(\d{1,2})\D+(\d{1,4})/); if (!s) return false;
@@ -204,7 +225,7 @@ async function agent(q: URLSearchParams) {
     }
     if (action === "find") {
       let tx: any = null;
-      if (from && (from === p10(c.phone) || from === p10(c.cell)) && (tx = await textedUs(from)).ok) {
+      if ((from && (from === p10(c.phone) || from === p10(c.cell)) && (tx = await textedUs(from)).ok) || (tx = await isSender(ph, q.get("last_text") || "")).ok) {
         const token = await newToken(c.id, "same_number", ph); await log("find", ph, c.id, true, "verified by own number");
         return { status: "verified", token, method: "same_number", first_name: firstName(c.name) };
       }
