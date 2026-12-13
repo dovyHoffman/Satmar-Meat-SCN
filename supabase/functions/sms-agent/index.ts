@@ -120,6 +120,25 @@ async function sendSms(to: string, text: string) {
   });
   return r.ok ? { ok: true } : { ok: false, why: "Dataphone " + r.status + " " + (await r.text()).slice(0, 120) };
 }
+// The AI fills "from" itself, so check with Dataphone that this number really texted our number in the last 10 minutes.
+async function textedUs(from: string) {
+  const key = await getKey("dataphone_api"), did = await getKey("dataphone_from");
+  if (!key || !did || !from) return { ok: false, why: "no key" };
+  const h = { authorization: "Bearer " + key }, D = encodeURIComponent("+1" + p10(did)), P = encodeURIComponent("+1" + from);
+  try {
+    const r = await fetch(`https://api.dataphone.cloud/messages/sms/conversations/${D}?participants=${P}&limit=5`, { headers: h });
+    if (!r.ok) return { ok: false, why: "conv " + r.status };
+    const cj = await r.json(); const convs = (cj.data || cj.conversations || []).filter((c: any) => c.type !== "group");
+    const since = Date.now() - 10 * 60e3;
+    for (const c of convs) {
+      const m = await fetch(`https://api.dataphone.cloud/messages/sms/messages?did=${D}&conversation_id=${c.id}&limit=20`, { headers: h });
+      if (!m.ok) return { ok: false, why: "msgs " + m.status };
+      const mj = await m.json();
+      if ((mj.data || []).some((x: any) => x.direction === "inbound" && Date.parse(x.timestamp) >= since)) return { ok: true };
+    }
+    return { ok: false, why: "no recent text" };
+  } catch (e) { return { ok: false, why: String(e).slice(0, 80) }; }
+}
 function sameDob(dbv: string, said: string) {
   if (!dbv) return false; const [y, m, d] = String(dbv).slice(0, 10).split("-").map(Number);
   const s = said.match(/(\d{1,4})\D+(\d{1,2})\D+(\d{1,4})/); if (!s) return false;
@@ -156,11 +175,12 @@ async function agent(q: URLSearchParams) {
         : { status: "inactive", say: "Their account is not active. Hand off to the office." };
     }
     if (action === "find") {
-      if (from && (from === p10(c.phone) || from === p10(c.cell))) {
+      let tx: any = null;
+      if (from && (from === p10(c.phone) || from === p10(c.cell)) && (tx = await textedUs(from)).ok) {
         const token = await newToken(c.id, "same_number", ph); await log("find", ph, c.id, true, "verified by own number");
         return { status: "verified", token, method: "same_number", first_name: firstName(c.name) };
       }
-      await log("find", ph, c.id, true, "needs verify");
+      await log("find", ph, c.id, true, "needs verify" + (tx && !tx.ok ? " (own number not confirmed: " + tx.why + ")" : ""));
       const on2 = p10(c.phone) === ph ? c.phone : c.cell;
       return { status: "needs_verify", first_name_hint: firstName(c.name).slice(0, 1) + "…", options: ["code", "questions"],
         say: "Before giving details or making changes, verify them: offer to text a 4-digit code to the number on file ending " + p10(on2).slice(-4) + " (action send_code). If they cannot get that text, ask security questions instead: delivery address, email on file, date of birth, agency customer ID (2 must match, action verify)." };
@@ -313,6 +333,7 @@ Deno.serve(async (req) => {
       const to = p10(body.to); if (!to) return j({ error: "Enter a 10-digit number." }, 400);
       return j(await sendSms(to, "Satmar Meats test text from the website."));
     }
+    if (body.action === "dpcheck") return j(await textedUs(p10(body.from)));
     if (body.action === "try") { // owner tries the agent calls from the website (same as Dataphone would)
       const qs = new URLSearchParams(body.q || {}); return j(await agent(qs));
     }
