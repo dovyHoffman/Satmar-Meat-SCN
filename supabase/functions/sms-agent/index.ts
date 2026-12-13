@@ -367,7 +367,7 @@ async function agent(q: URLSearchParams) {
       for (const n of [c.phone, c.cell]) { const d = p10(n); if (d && !told.has(d)) { told.add(d); bg(sendSms(d, "Satmar Meats: a change to your account was requested by text (" + did.join("; ") + "). If this was not you, please call the office.").then(async (s) => { if (s.ok) { await new Promise((r) => setTimeout(r, 4000)); await resumeAi(d); } })); } }
     }
     return { status: hold ? "saved_needs_approval" : "saved", week: wk, changes: did,
-      say: hold ? "Tell them: Your request was received. The office will confirm it before the week of " + wk + ". (Do not say it is confirmed.)" : "Tell them: Confirmed: your change has been saved and will take effect from next week (week of " + wk + ")." };
+      say: hold ? "Tell them exactly: Your request was received. The office will confirm it for the week of Monday " + wk + ". (Do not say it is confirmed.)" : "Tell them exactly: Confirmed: your change has been saved for the week of Monday " + wk + "." };
   }
   return { status: "unknown_action" };
 }
