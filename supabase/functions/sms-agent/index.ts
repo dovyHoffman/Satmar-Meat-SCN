@@ -167,6 +167,7 @@ async function agent(q: URLSearchParams) {
   const action = q.get("action") || "";
   const on = await setting("sms_ai_on");
   if (on === false) return { status: "off", say: "Automatic replies are off right now. A person from the office will answer you." };
+  { const n = nyNow(); if (n.getUTCDay() === 5 && n.getUTCHours() >= 16) return { status: "quiet", say: "No replies from Friday 4 PM until Sunday 9 AM. Do not reply at all (use no_reply)." }; }
 
   if (action === "find" || action === "send_code" || action === "verify") {
     const ph = p10(q.get("phone")), from = p10(q.get("from"));
