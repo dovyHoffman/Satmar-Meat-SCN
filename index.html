@@ -178,7 +178,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b792">
+<meta name="build" content="b793">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -934,7 +934,7 @@ function showPod(id,w){
  document.body.appendChild(d)}
 function fillOpt(){
  const c=cust.find(x=>x.id==S.sel),b=document.getElementById("nf_base");if(!c||!b)return;
- const bv=b.value||c.base,cur=c.next&&c.next.food?c.next.food+(c.next.pick&&bv=="box"&&/^raw/.test(c.next.food)?"p":""):"",l=optList(bv,c.agency,c).filter(x=>x[0]!="meals"&&x[0]!=ckey(c)).concat(S.allowMid&&!c.mid?[["mid","Middleton"]]:[]);
+ const bv=b.value||c.base,cur=c.next&&c.next.food?c.next.food+(c.next.pick&&bv=="box"&&/^raw/.test(c.next.food)?"p":""):"",l=c.mid?/* b793: a Middleton customer can leave Middleton for next week: all normal menus, the current one marked */optList(bv,c.agency,c).map(x=>x[0]==ckey(c)?[x[0],x[1]+" (leave Middleton)"]:x):optList(bv,c.agency,c).filter(x=>x[0]!="meals"&&x[0]!=ckey(c)).concat(S.allowMid&&!c.mid?[["mid","Middleton"]]:[]);
  const o=document.getElementById("nf_opt");o.innerHTML='<option value="">No change</option>'+l.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("");
  o.value=l.some(x=>x[0]==cur)?cur:"";prevCode()}
 function prevCode(){
