@@ -54,7 +54,7 @@ const label = (iso: string | null) => {
   return p; // e.g. "10/27"
 };
 
-async function who(req: Request): Promise<{ ok: boolean; owner: boolean; customers: boolean; billing?: boolean; id?: string }> {
+async function who(req: Request): Promise<{ ok: boolean; owner: boolean; customers: boolean; billing?: boolean; meat?: boolean; id?: string }> {
   const secret = Deno.env.get("SYNC_SECRET");
   if (secret && req.headers.get("x-sync-secret") === secret) return { ok: true, owner: true, customers: true, billing: true };
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -63,7 +63,7 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
   if (!p || !p.active) return { ok: false, owner: false, customers: false };
-  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing") };
+  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") };
 }
 
 async function search(phones: string[], page: number) {
@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
       if (p) { paths[idx] = p; await sb.from("deliveries").update({ photo_paths: paths }).eq("order_id", d.order_id); }
       return json({ ok: true, path: p || "", info: p ? "" : photoInfo });
     }
-    if (!me.owner && body.mode !== "sendinvoice") return json({ error: "not allowed" }, 403);
+    if (!me.owner && body.mode !== "sendinvoice" && body.mode !== "sendmeat") return json({ error: "not allowed" }, 403);
     // ---- mode "probe": owner only, read only. Sends the given extra search fields to Scanovator to learn what it accepts (e.g. a date filter without phones). Returns counts and field names only. ----
     if (body.mode === "probe") {
       const r = await fetch(body.list ? "https://api.scanovator.com/v2/orders/list" : API, { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...(body.list ? {} : { page: 1, limit: 5 }), ...(body.q || {}) }) });
@@ -617,6 +617,36 @@ Deno.serve(async (req) => {
       }
       out.secrets = ["SMTP_USER", "SMTP_PASS", "RESEND_API_KEY"].map((k) => k + "=" + (Deno.env.get(k) ? "set" : "missing")).join(", ");
       return json({ ok: true, result: out });
+    }
+
+    // ---- mode "sendmeat": Meat Billing page. Emails one meat invoice (PDF attached), logs it and marks the invoice sent. ----
+    // Uses its own mailbox when MEAT_SMTP_USER / MEAT_SMTP_PASS are set; until then the regular invoice mailbox.
+    if (body.mode === "sendmeat") {
+      if (!me.meat) return json({ ok: false, error: "Only people with Meat Billing can send meat invoices." });
+      const okMail = (e: string) => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
+      const clean = (a: unknown) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean);
+      const to = clean(body.to), cc = clean(body.cc), invId = Number(body.invoice_id) || null;
+      if (!to.length) return json({ ok: false, error: "This account has no email address." });
+      const bad = to.concat(cc).filter((e) => !okMail(e));
+      if (bad.length) return json({ ok: false, error: "These do not look like email addresses: " + bad.join(", ") });
+      if (to.length + cc.length > 20) return json({ ok: false, error: "Too many addresses." });
+      const subject = String(body.subject || "Invoice").slice(0, 200), html = String(body.html || "").slice(0, 400000), text = String(body.text || "").slice(0, 20000);
+      const pdf = String(body.pdf_b64 || ""), fname = String(body.filename || "Invoice.pdf").replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80);
+      if (pdf.length > 6_000_000) return json({ ok: false, error: "The attachment is too large." });
+      const own = !!(Deno.env.get("MEAT_SMTP_USER") && Deno.env.get("MEAT_SMTP_PASS"));
+      const user = own ? Deno.env.get("MEAT_SMTP_USER")! : (Deno.env.get("SMTP_USER") || ""), pass = own ? Deno.env.get("MEAT_SMTP_PASS")! : (Deno.env.get("SMTP_PASS") || "");
+      const fromName = String(body.from_name || "Satmar Meats").replace(/[<>"\r\n]/g, "").slice(0, 60);
+      let sent = false, err = "";
+      try {
+        if (!user || !pass) throw new Error("Email sending is not switched on yet: the mailbox password has not been added in Supabase (Edge Functions → Secrets).");
+        const nm = (await import("npm:nodemailer@6.9.14")).default;
+        const tr = nm.createTransport({ host: Deno.env.get(own ? "MEAT_SMTP_HOST" : "SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get(own ? "MEAT_SMTP_PORT" : "SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
+        await tr.sendMail({ from: '"' + fromName + '" <' + user + '>', to: to.join(", "), cc: cc.join(", ") || undefined, subject, html, text, attachments: pdf ? [{ filename: fname, content: pdf, encoding: "base64" }] : [] });
+        sent = true;
+      } catch (e) { err = String((e as Error).message || e).slice(0, 300); }
+      await sb.from("meat_emails").insert({ invoice_id: invId, inv_no: String(body.inv_no || ""), to_list: to, cc_list: cc, ok: sent, error: err || null, sent_by: me.id ?? null });
+      if (sent && invId) await sb.from("meat_invoices").update({ sent_at: new Date().toISOString(), sent_to: to.concat(cc).join(", ") }).eq("id", invId);
+      return sent ? json({ ok: true, from: user }) : json({ ok: false, error: "Not sent: " + err });
     }
 
     // ---- mode "sendinvoice": owner or billing. Emails an invoice (PDF attached) and records it. ----

@@ -177,10 +177,26 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 .cfz .kpi.click .note{font-size:13px;font-weight:600;color:var(--tx)}
 @media(max-width:700px){.actc .acth{flex-direction:column;align-items:stretch!important;gap:8px}.actc .acth>div:first-child{width:100%}.actc .actsel{flex-direction:column;align-items:stretch;gap:6px;width:100%}.actc .actsel label{justify-content:space-between}.actc .actsel select{flex:1;min-width:0;max-width:70%}.actc .actk{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.actc .actk .kpi{padding:8px;min-width:0}.actc .actk .kpi b{font-size:20px}.actc .actk .kpi .note{font-size:11px}}.cfz .kpi.click b{display:inline;font-size:16px}.pt{max-height:max(360px,68vh);overflow:auto}.pt th{position:sticky;top:0;z-index:4;background:#f3f4f8;box-shadow:0 1px 0 #d9dce6}.pt th.sk{left:0;z-index:5}.pvt th{position:sticky;top:0;z-index:3;background:#f3f4f8;box-shadow:0 1px 0 #d9dce6}
 </style>
+<style>/* b814 Meat Billing (phone first) */
+.mb button{min-height:44px}.mbtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.mbtabs button{flex:1 1 0;font-size:15px;font-weight:600}.mbtabs .mbnew{flex:1 1 100%;background:var(--ok);border-color:var(--ok);color:#fff;font-size:17px;min-height:52px}
+@media(min-width:821px){.mbtabs .mbnew{flex:0 0 auto;padding:0 26px}.mbtabs button{flex:0 0 auto;padding:0 22px}}
+.mbks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}.mbk{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}.mbk b{font-size:24px}.mbk span{font-size:13px;color:var(--mut)}
+.mbrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:12px;min-height:58px}.mbrow>span{display:flex;flex-direction:column;min-width:0}.mbrow small,.mbsp small,.mbacc small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}
+.mbbar{display:flex;gap:8px;margin-bottom:12px}.mbbar input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
+.mbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}.mbgrid button{min-height:48px;font-size:15px}
+.mbf{display:grid;gap:10px;margin:12px 0}.mbf.mb2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.mbf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}.mbf input,.mbf select,.mbf textarea{font-size:16px;padding:10px 12px;color:var(--tx)}
+.mbsp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.mbsp>input{width:110px;font-size:16px;padding:9px;text-align:right}
+.mbov{align-items:flex-start;overflow:auto}.mbmod{margin:auto;max-height:none}.mbhd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mbacc{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:12px;border:1px solid var(--ln);border-radius:12px;background:color-mix(in srgb,var(--ac) 5%,var(--card))}.mbacc b{flex:0 0 auto}.mbacc small{flex:1}
+.mbln{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin:0 0 10px}.mblt{display:flex;justify-content:space-between;align-items:center;gap:8px}.mblt button{min-height:36px;padding:0 12px;font-size:18px}
+.mblf{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px;margin-top:8px}.mblf label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.mblf input{font-size:17px;padding:9px 8px;width:100%;box-sizing:border-box;color:var(--tx)}.mblf output{font-size:16px;font-weight:600;padding:9px 0;color:var(--tx)}.mbneed:placeholder-shown{border-color:#b54708;background:#fff7ed}
+.mbtot{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:12px 2px;border-top:2px solid var(--tx);margin-top:6px}.mbtot b{font-size:22px}
+@media(max-width:560px){.mbov{padding:0}.mbmod{border-radius:0;min-height:100%;max-width:none!important}.mblf{grid-template-columns:1fr 1fr}}
+</style>
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b813">
+<meta name="build" content="b814">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -235,8 +251,8 @@ let S={user:null,view:"customers",sel:null,q:"",allowMid:false,ccsRaw:true,ryAdd
 
 const NAV={owner:[["dashboard","Dashboard"],["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["menu","Menu"],["billing","Billing"],["history","History"]],secretary:[["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["menu","Menu"]],billing:[["billing","Billing"]]};
 const canEdit=()=>S.user&&S.user.role!=="billing";
-const PAGES=[["dashboard","Dashboard"],["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["delivery_prev","Previous deliveries"],["menu","Menu"],["chat","Office chat"],["menuchat","Menus updates"],["raw","Menu · Raw"],["rawbill","Menu · Raw billing"],["kitchen","Menu · Kitchen"],["recording","Menu · Recording"],["meat","Menu · Meat"],["billing","Billing"],["history","History"],["import","Import"],["newlist","New list"],["settings","Settings"]];
-const ROLE_PAGES={owner:PAGES.map(p=>p[0]),admin:PAGES.map(p=>p[0]).filter(x=>x!="import"&&x!="settings"&&x!="newlist"),manager:["dashboard","customers","changes","delivery","menu"],secretary:["customers","changes","delivery","menu"],billing:["billing"],demo:[]};
+const PAGES=[["dashboard","Dashboard"],["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["delivery_prev","Previous deliveries"],["menu","Menu"],["chat","Office chat"],["menuchat","Menus updates"],["raw","Menu · Raw"],["rawbill","Menu · Raw billing"],["kitchen","Menu · Kitchen"],["recording","Menu · Recording"],["meat","Menu · Meat"],["billing","Billing"],["meatbill","Meat Billing"],["history","History"],["import","Import"],["newlist","New list"],["settings","Settings"]];
+const ROLE_PAGES={owner:PAGES.map(p=>p[0]),admin:PAGES.map(p=>p[0]).filter(x=>x!="import"&&x!="settings"&&x!="newlist"&&x!="meatbill"),manager:["dashboard","customers","changes","delivery","menu"],secretary:["customers","changes","delivery","menu"],billing:["billing"],demo:[]};
 const ROLE_NAMES={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",billing:"Billing",demo:"Demo only"};
 function upages(u){if(!u)return [];if(u.role=="owner")return ROLE_PAGES.owner;const a=Array.isArray(u.pages)?u.pages.filter(p=>PAGES.some(q=>q[0]==p)&&p!="import"&&p!="settings"&&p!="newlist"):[];if(a.indexOf("customers")>=0&&a.indexOf("changes")<0)a.push("changes");return a}
 const NAVHID={history:1,import:1,delivery_prev:1,chat:1,menuchat:1,raw:1,rawbill:1,meat:1,kitchen:1,recording:1};
@@ -289,7 +305,7 @@ function vSettings(){
  ${hhCard()}
  <div class="card"><h2>Demo</h2><p class="note">The <b>Demo</b> page shows Customers and the Dashboard with made-up sample families only, never your real data. Give someone the "Demo only" role to show them the system without exposing any real family. A demo person cannot load or see real data.</p></div>`}
 function go(v,id){S.view=v;S.sel=id||null;S.msg="";S.err="";render()}
-const ICONS={raw:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',delivery:'<rect x="2" y="7" width="12" height="9" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',menu:'<path d="M5 3v8a2 2 0 0 0 2 2v8M9 3v8"/><path d="M7 3v6"/><path d="M16 3c-2 1.5-3 4-3 7h3v11"/>',billing:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.3 3.5 5.2"/>',changes:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const ICONS={meatbill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',raw:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',delivery:'<rect x="2" y="7" width="12" height="9" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',menu:'<path d="M5 3v8a2 2 0 0 0 2 2v8M9 3v8"/><path d="M7 3v6"/><path d="M16 3c-2 1.5-3 4-3 7h3v11"/>',billing:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.3 3.5 5.2"/>',changes:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24">${ICONS[k]||'<circle cx="12" cy="12" r="8"/>'}</svg>`;
 function rwResume(nv){const rs=JSON.parse(sessionStorage.getItem("resume")||"null");sessionStorage.removeItem("resume");if(!rs||Date.now()-rs.t>300000||!rs.view)return;
  if(!(nv.some(n=>n[0]==rs.view)||["card","menu","settings"].indexOf(rs.view)>=0||inSet(S.user,rs.view)||inMenu(S.user,rs.view)))return;
@@ -308,7 +324,7 @@ function render(){
  let m=(S.view=="dashboard"&&u.role=="owner"?banner():"")+(S.msg?`<p class="msg">${esc(S.msg)}</p>`:"")+(S.err?`<p class="err">${esc(S.err)}</p>`:"");
  window.BMSG="";if(S.view=="billing"){window.BMSG=m;m=""}
  if(S.loading&&!S.real&&u.role!="demo"&&({dashboard:1,customers:1,card:1,changes:1,delivery:1})[S.view]){app.innerHTML=m+`<div class="ldr"><img src="logo.png" alt=""><div class="spin"></div><b>Loading your customers</b><span>Just a moment…</span></div>`;return}
- app.innerHTML=m+(inSet(u,S.view)||(S.view=="settings"&&u.role=="owner")?setTabs():"")+(({dashboard:vDash,customers:()=>vList(true),card:vCard,import:vImport,newlist:vNewList,settings:vSettings,sms:vSms,agencies:vAgencies,smsai:vSmsAi,timings:vTimings,changes:vChanges,history:vHist,chat:vChatPage,menu:()=>mTabs(menuStats())+vMenu(),raw:()=>mTabs()+vRawM("raw"),meat:()=>mTabs()+vRawM("meat"),kitchen:()=>mTabs()+vKitchen(),recording:()=>mTabs()+vRecording(),billing:vBill,delivery:vDelivery}[S.view])||(()=>""))();
+ app.innerHTML=m+(inSet(u,S.view)||(S.view=="settings"&&u.role=="owner")?setTabs():"")+(({dashboard:vDash,customers:()=>vList(true),card:vCard,import:vImport,newlist:vNewList,settings:vSettings,sms:vSms,agencies:vAgencies,smsai:vSmsAi,timings:vTimings,changes:vChanges,history:vHist,chat:vChatPage,menu:()=>mTabs(menuStats())+vMenu(),raw:()=>mTabs()+vRawM("raw"),meat:()=>mTabs()+vRawM("meat"),kitchen:()=>mTabs()+vKitchen(),recording:()=>mTabs()+vRecording(),billing:vBill,meatbill:vMeat,delivery:vDelivery}[S.view])||(()=>""))();
  if(S.view=="card"){setupAC();fillOpt()}
  try{rwStick()}catch(e){}
  if(keep&&keep.v==S.view)try{const el=keep.id?document.getElementById(keep.id):[...app.querySelectorAll("input,textarea")].find(x=>x.placeholder==keep.ph);if(el){if(keep.kv&&el.value!==keep.val)el.value=keep.val;el.focus();if(keep.s!=null)el.setSelectionRange(keep.s,keep.e)}}catch(e){}
@@ -1701,6 +1717,7 @@ function invCounts(c,k){const w=BILL.weeks.find(x=>x.k==k);if(!w)return "";const
  const mP=cu.reduce((t,z)=>t+(z.kBox>0?(z.kMeals||0):z.base!="box"?(z.shE?(z.mealsEn||0):(z.hh||1)):(z.mealsEn||0)),0),bP=cu.reduce((t,z)=>t+(z.kBox>0?z.kBox:z.base=="box"?Math.max(0,(z.hh||1)-(z.mealsEn||0)):z.shE?Math.max(0,(z.hh||1)-(z.mealsEn||0)):0),0);
  return `<div style="margin:10px 0 4px">${chip(ml.length,"Meals customers",inQ(mq)+" meals · <b>"+inQ(mP)+" people</b>")}${chip(bP,"people on Box",bx.length+" Box customers")}${chip(rg,"Raw (regular box)","flat Raw box price")}${chip(en.length,"Enhanced","meals + raw")}${chip(hh.length,"Household (HH)","charged by household size")}</div>`}
 async function invOpen(c,k){
+ await invLastLoad();/* b814: Meat Billing takes numbers from the same QuickBooks counter */
  const ce=invCo(c);let M=invModel(c,k);if(!M){bmsg("Nothing to invoice for this week.",true);return}
  const gap=podGap(c,k),dup=(BILL.inv||[]).find(i=>i.company==c&&!i.voided&&i.note==="Week "+k),again=!!dup,nxt=again?String(dup.inv_no||""):INV.last==null?"":String(INV.last+1);
  const block=!again&&INV.last==null?"Set the last QuickBooks invoice number first: Settings → Invoice numbers.":gap.length?gap.length+" customer"+(gap.length>1?"s":"")+" in this week have no POD yet, so the invoice cannot be created: "+gap.slice(0,12).map(r=>r.name||r.agency_ref||"?").join(", ")+(gap.length>12?" and "+(gap.length-12)+" more":"")+".":"";
@@ -5308,6 +5325,278 @@ function dlv(c){
 function podRec(c,w){const p=w._p||podFor(c,w.w);if(!p)return "";const r=p.rec;return (/^https?:\/\//i.test(r)?`<a href="${esc(r)}" onclick="return linkPop(this.href,'Receipt')">Receipt</a> `:"")+`<span class="note">${esc([p.drv,p.at||p.k].filter(Boolean).join(" · "))}</span>`}
 function podPics(c,w){const p=w._p||podFor(c,w.w);if(!p)return "";return (p.links.length||(p.paths||[]).some(x=>x&&x!="-"))?`<button onclick="showPodO(${c.id},'${esc(p.oid)}')">View photo${p.links.length>1?"s ("+p.links.length+")":""}</button>`:'<span class="note">no photo yet</span>'}
 function showPodO(id,oid){const c=cust.find(x=>x.id==id),p=(c.pods||[]).find(x=>x.oid==oid);if(p)showPodP(c,p)}
+
+/* ===== b814 (owner): Meat Billing — a few meat customers: Accounts, Products ($ per LB), Dashboard, orders → invoices, payments, delivery slip. Phone first. ===== */
+const MB={loaded:false,loading:false,err:"",acc:[],prod:[],price:[],inv:[],pay:[],tab:"dash",sel:null,q:"",pq:""};
+const mbM=n=>"$"+inM2(Number(n)||0),mbR=n=>Math.round((Number(n)||0)*100)/100,mbToday=()=>isoD(new Date());
+const mbAcc=id=>MB.acc.find(a=>a.id==id)||{name:"?",email:"",cc:"",addr:"",apt:"",phone:"",sms_phone:"",notes:""};
+const mbProd=id=>MB.prod.find(p=>p.id==id);
+const mbFD=s=>{if(!s)return "";const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+"/"+(+m[3])+"/"+m[1]:s};
+const mbPh=v=>{const p=cleanPhones(v);return p.length?fmtPh(p[0]):String(v||"").trim()};
+const mbLineAmt=l=>mbR((Number(l.lb)||0)*(Number(l.price)||0));
+const mbTotal=L=>mbR((L||[]).reduce((t,l)=>t+mbLineAmt(l),0));
+function mbSpecial(aid,pid){const r=MB.price.find(x=>x.account_id==aid&&x.product_id==pid);return r&&r.price_lb!=null?Number(r.price_lb):null}
+function mbPriceFor(aid,pid){const s=mbSpecial(aid,pid);if(s!=null)return s;const p=mbProd(pid);return p&&p.price_lb!=null?Number(p.price_lb):null}
+const mbLive=i=>!i.voided&&i.status=="sent";
+function mbPaidOn(iid,skipPay){return mbR(MB.pay.filter(p=>!p.voided&&p.id!=skipPay).reduce((t,p)=>t+(Number((p.applied||{})[iid])||0),0))}
+function mbLeft(inv,skipPay){return mbR(Number(inv.total)-mbPaidOn(inv.id,skipPay))}
+function mbState(inv){if(inv.voided)return ["Void","#667085"];if(inv.status!="sent")return ["Order","#b54708"];const l=mbLeft(inv);return l<=0.004?["Paid","#157f3b"]:l<Number(inv.total)-0.004?["Part","#1d5fd1"]:["Open","#b42318"]}
+function mbBal(aid){const inv=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).reduce((t,i)=>t+Number(i.total),0),pay=MB.pay.filter(p=>p.account_id==aid&&!p.voided).reduce((t,p)=>t+Number(p.amount),0);return mbR(inv-pay)}
+const mbTag=(t,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;color:${c};border:1.5px solid ${c};white-space:nowrap">${esc(t)}</span>`;
+async function mbAll(t,order){const out=[];for(let a=0;;a+=1000){const r=await sb.from(t).select("*").order(order||"id").range(a,a+999);if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
+async function mbLoad(force){
+ if(!sb||MB.loading||(MB.loaded&&!force))return;MB.loading=true;MB.err="";
+ try{const [a,p,pr,i,y]=await Promise.all([mbAll("meat_accounts"),mbAll("meat_products"),mbAll("meat_prices","account_id"),mbAll("meat_invoices"),mbAll("meat_payments")]);
+  MB.acc=a;MB.prod=p;MB.price=pr;MB.inv=i;MB.pay=y;MB.loaded=true}
+ catch(e){MB.err="Meat Billing could not be loaded: "+dberr(e)+(/relation|does not exist|schema cache/i.test(String(e&&e.message))?" (database update 179 has not been run yet)":"")}
+ MB.loading=false;if(S.view=="meatbill")render()}
+function mbGo(tab,sel){MB.tab=tab;MB.sel=sel==null?null:sel;S.msg="";S.err="";render();try{window.scrollTo(0,0)}catch(e){}}
+
+function vMeat(){
+ if(!MB.loaded){if(!MB.loading&&!MB.err)setTimeout(()=>mbLoad(),0);return `<div class="card">${MB.err?`<p class="err">${esc(MB.err)}</p><button onclick="MB.err='';mbLoad(true)">Try again</button>`:`<p class="note">Loading Meat Billing…</p>`}</div>`}
+ const T=[["dash","Dashboard"],["acc","Accounts"],["prod","Products"]],on=MB.tab=="one"?"acc":MB.tab;
+ return `<div class="mb">${MB.err?`<p class="err">${esc(MB.err)}</p>`:""}<div class="mbtabs">${T.map(t=>`<button class="${on==t[0]?"pri":""}" onclick="mbGo('${t[0]}')">${t[1]}</button>`).join("")}<button class="mbnew" onclick="mbEdit(null,${MB.tab=="one"?MB.sel:"null"})">+ New order</button></div>
+ ${MB.tab=="acc"?mbVAcc():MB.tab=="one"?mbVOne(MB.sel):MB.tab=="prod"?mbVProd():mbVDash()}</div>`}
+
+function mbVDash(){
+ const td=mbToday(),ord=MB.inv.filter(i=>!i.voided&&i.status=="order").sort((a,b)=>String(a.deliver_on||"9").localeCompare(String(b.deliver_on||"9"))||a.id-b.id);
+ const dueT=ord.filter(i=>(i.deliver_on||td)<=td),d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-((d0.getDay()+6)%7));const wk=isoD(d0);
+ const owe=MB.acc.map(a=>({a,b:mbBal(a.id)})).filter(x=>x.b>0.004).sort((x,y)=>y.b-x.b),oweT=owe.reduce((t,x)=>t+x.b,0),paidW=MB.pay.filter(p=>!p.voided&&p.paid_on>=wk).reduce((t,p)=>t+Number(p.amount),0);
+ const k=(n,l,c)=>`<div class="mbk"><b style="${c?"color:"+c:""}">${n}</b><span>${l}</span></div>`;
+ const recent=MB.inv.filter(mbLive).sort((a,b)=>String(b.inv_date).localeCompare(String(a.inv_date))||b.id-a.id).slice(0,8);
+ return `<div class="mbks">${k(dueT.length,"Orders for today",dueT.length?"#b54708":"")}${k(ord.length,"Orders waiting for weights")}${k(mbM(oweT),"Owed to us",oweT>0?"#b42318":"")}${k(mbM(paidW),"Paid this week","#157f3b")}</div>
+ <div class="card"><h2>Orders to fill</h2>${ord.length?ord.map(i=>{const late=i.deliver_on&&i.deliver_on<td,tod=!i.deliver_on||i.deliver_on==td;return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${esc(mbAcc(i.account_id).name)}</b><small>${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${i.source=="text"?" · by text":""}</small></span><span>${late?mbTag("Late "+mbFD(i.deliver_on),"#b42318"):tod?mbTag("Today","#b54708"):mbTag(mbFD(i.deliver_on),"#1d5fd1")}</span></button>`}).join(""):`<p class="note">No open orders. Press <b>+ New order</b> to start one.</p>`}</div>
+ <div class="card"><h2>Who owes</h2>${owe.length?owe.slice(0,12).map(x=>`<button class="mbrow" onclick="mbGo('one',${x.a.id})"><span><b>${esc(x.a.name)}</b></span><b style="color:#b42318">${mbM(x.b)}</b></button>`).join(""):`<p class="note">Nobody owes anything.</p>`}</div>
+ <div class="card"><h2>Last invoices</h2>${recent.length?recent.map(i=>{const s=mbState(i);return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>#${esc(i.inv_no)} · ${esc(mbAcc(i.account_id).name)}</b><small>${mbFD(i.inv_date)}</small></span><span style="text-align:right">${mbM(i.total)}<br>${mbTag(s[0],s[1])}</span></button>`}).join(""):`<p class="note">No invoices yet.</p>`}</div>`}
+
+function mbVAcc(){
+ const q=MB.q.trim().toLowerCase(),L=MB.acc.filter(a=>!q||[a.name,a.phone,a.sms_phone,a.addr,a.email].join(" ").toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
+ return `<div class="card"><div class="mbbar"><input id="mb_q" placeholder="Search accounts" value="${esc(MB.q)}" oninput="MB.q=this.value;render()"><button class="pri" onclick="mbAccEdit(null)">+ Account</button></div>
+ ${L.length?L.map(a=>{const b=mbBal(a.id);return `<button class="mbrow" style="${a.active?"":"opacity:.55"}" onclick="mbGo('one',${a.id})"><span><b>${esc(a.name)}</b><small>${esc([mbPh(a.sms_phone||a.phone),a.addr].filter(Boolean).join(" · "))}${a.active?"":" · turned off"}</small></span><b style="color:${b>0.004?"#b42318":b<-0.004?"#157f3b":"var(--mut)"}">${b<-0.004?"Credit "+mbM(-b):mbM(b)}</b></button>`}).join(""):`<p class="note">${MB.acc.length?"No account matches.":"No accounts yet. Press <b>+ Account</b>, or send me the list and I will load it."}</p>`}</div>`}
+
+function mbVOne(id){
+ const a=MB.acc.find(x=>x.id==id);if(!a)return `<div class="card"><p class="note">Account not found.</p></div>`;
+ const b=mbBal(a.id),inv=MB.inv.filter(i=>i.account_id==a.id).sort((x,y)=>(x.status=="order"?0:1)-(y.status=="order"?0:1)||String(y.inv_date||y.deliver_on||"").localeCompare(String(x.inv_date||x.deliver_on||""))||y.id-x.id),pay=MB.pay.filter(p=>p.account_id==a.id).sort((x,y)=>String(y.paid_on).localeCompare(String(x.paid_on))||y.id-x.id);
+ const sp=MB.price.filter(x=>x.account_id==a.id&&x.price_lb!=null).length;
+ return `<div class="card"><button onclick="mbGo('acc')">‹ Accounts</button>
+ <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-top:12px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(a.name)}${a.active?"":" "+mbTag("Off","#667085")}</h2>
+ <div class="note" style="white-space:pre-line;margin-top:4px">${esc([[a.addr,a.apt].filter(Boolean).join(", "),a.phone?"Phone "+mbPh(a.phone):"",a.sms_phone?"Texts "+mbPh(a.sms_phone):"",a.email?"Email "+a.email+(a.cc?" (cc "+a.cc+")":""):"No email yet",a.notes].filter(Boolean).join("\n"))}</div></div>
+ <div style="text-align:right"><div class="note">Balance</div><b style="font-size:24px;color:${b>0.004?"#b42318":"#157f3b"}">${b<-0.004?"Credit "+mbM(-b):mbM(b)}</b></div></div>
+ <div class="mbgrid"><button class="pri" onclick="mbEdit(null,${a.id})">+ New order</button><button onclick="mbPay(${a.id})">+ Payment</button><button onclick="mbSpec(${a.id})">Special prices${sp?" ("+sp+")":""}</button><button onclick="mbAccEdit(${a.id})">Edit info</button><button onclick="mbStmt(${a.id})">Statement</button></div></div>
+ <div class="card"><h2>Orders and invoices</h2>${inv.length?inv.map(i=>{const s=mbState(i),l=i.status=="sent"&&!i.voided?mbLeft(i):0;return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${i.status=="sent"?"#"+esc(i.inv_no):"Order"}</b><small>${i.status=="sent"?mbFD(i.inv_date):"for "+(mbFD(i.deliver_on)||"today")}${l>0.004&&l<Number(i.total)-0.004?" · left "+mbM(l):""}${i.sent_at?" · emailed":""}</small></span><span style="text-align:right">${mbM(i.status=="sent"?i.total:mbTotal(i.lines))}<br>${mbTag(s[0],s[1])}</span></button>`}).join(""):`<p class="note">No orders yet.</p>`}</div>
+ <div class="card"><h2>Payments</h2>${pay.length?pay.map(p=>{const ap=Object.keys(p.applied||{}).map(k=>MB.inv.find(i=>i.id==k)).filter(Boolean),used=mbR(Object.values(p.applied||{}).reduce((t,v)=>t+(Number(v)||0),0));return `<button class="mbrow" style="${p.voided?"opacity:.5;text-decoration:line-through":""}" onclick="mbPay(${a.id},${p.id})"><span><b>${mbFD(p.paid_on)} · ${esc(p.ptype)}${p.ref?" "+esc(p.ref):""}</b><small>${ap.length?"for #"+ap.map(i=>esc(i.inv_no)).join(", #"):"not applied"}${p.amount-used>0.004&&!p.voided?" · "+mbM(p.amount-used)+" credit":""}${p.voided?" · void":""}</small></span><b>${mbM(p.amount)}</b></button>`}).join(""):`<p class="note">No payments yet.</p>`}</div>`}
+
+function mbVProd(){
+ const q=MB.pq.trim().toLowerCase(),L=MB.prod.filter(p=>!q||(p.code+" "+p.name).toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
+ return `<div class="card"><div class="mbbar"><input id="mb_pq" placeholder="Search code or name" value="${esc(MB.pq)}" oninput="MB.pq=this.value;render()"><button class="pri" onclick="mbProdEdit(null)">+ Product</button></div>
+ ${L.length?L.map(p=>`<button class="mbrow" style="${p.active?"":"opacity:.55"}" onclick="mbProdEdit(${p.id})"><span><b>${esc(p.code)} · ${esc(p.name)}</b>${p.active?"":"<small>turned off</small>"}</span><b>${p.price_lb==null?"no price":mbM(p.price_lb)+" / LB"}</b></button>`).join(""):`<p class="note">${MB.prod.length?"No product matches.":"No products yet. Press <b>+ Product</b>."}</p>`}</div>`}
+
+/* ---- small modal helper ---- */
+function mbModal(html,wide){const d=document.createElement("div");d.className="ov mbov";d.innerHTML=`<div class="mod mbmod" style="max-width:${wide?760:480}px">${html}</div>`;d.onclick=e=>{if(e.target==d||e.target.dataset.x)d.remove()};document.body.appendChild(d);return d}
+const mbV=id=>{const e=document.getElementById(id);return e?e.value:""};
+function mbMsg(id,t,bad){const e=document.getElementById(id);if(e){e.textContent=t;e.style.color=bad?"#b42318":"var(--ok)"}}
+
+function mbAccEdit(id){
+ const a=id?MB.acc.find(x=>x.id==id):{name:"",addr:"",apt:"",phone:"",sms_phone:"",email:"",cc:"",notes:"",active:true};
+ const d=mbModal(`<b style="font-size:18px">${id?"Edit account":"New account"}</b>
+ <div class="mbf"><label>Name<input id="ma_nm" value="${esc(a.name)}"></label>
+ <label>Delivery address<input id="ma_ad" value="${esc(a.addr)}" placeholder="for example 94 Penn St" autocomplete="off"></label>
+ <label>Apt / floor<input id="ma_ap" value="${esc(a.apt)}"></label>
+ <label>Phone<input id="ma_ph" type="tel" inputmode="tel" value="${esc(a.phone)}"></label>
+ <label>Phone for texts<input id="ma_sm" type="tel" inputmode="tel" value="${esc(a.sms_phone)}" placeholder="orders by text come from this number"></label>
+ <label>Email (invoices go here)<input id="ma_em" type="email" autocapitalize="off" spellcheck="false" value="${esc(a.email)}" placeholder="name@mail.com, other@mail.com"></label>
+ <label>CC (optional)<input id="ma_cc" type="email" autocapitalize="off" spellcheck="false" value="${esc(a.cc)}"></label>
+ <label>Notes<textarea id="ma_no" rows="3">${esc(a.notes)}</textarea></label>
+ ${id?`<label style="flex-direction:row;align-items:center;gap:8px"><input id="ma_on" type="checkbox" style="width:auto" ${a.active?"checked":""}> Account is on</label>`:""}</div>
+ <div class="mbgrid"><button class="pri" id="ma_sv">Save</button><button data-x="1">Close</button></div><p id="ma_msg" class="note"></p>`);
+ const ad=document.getElementById("ma_ad");ad.addEventListener("blur",()=>{const v=ad.value.trim();if(!v||/,/.test(v))return;try{const o=parseAddrSmart(v);if(o.street){ad.value=addrFmtLine(o);const ap=document.getElementById("ma_ap");if(o.apt&&!ap.value)ap.value=o.apt}}catch(e){}});
+ document.getElementById("ma_sv").onclick=async()=>{
+  const r={name:mbV("ma_nm").trim(),addr:mbV("ma_ad").trim(),apt:mbV("ma_ap").trim(),phone:mbPh(mbV("ma_ph")),sms_phone:mbPh(mbV("ma_sm")),email:mbV("ma_em").trim(),cc:mbV("ma_cc").trim(),notes:mbV("ma_no").trim(),updated_at:new Date().toISOString()};
+  if(id)r.active=document.getElementById("ma_on").checked;
+  if(!r.name){mbMsg("ma_msg","Type the name.",true);return}
+  const bad=inMail(r.email).concat(inMail(r.cc)).filter(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));if(bad.length){mbMsg("ma_msg","This does not look like an email: "+bad.join(", "),true);return}
+  const smd=cleanPhones(r.sms_phone)[0];if(smd){const o=MB.acc.find(x=>x.id!=id&&cleanPhones(x.sms_phone)[0]==smd);if(o){mbMsg("ma_msg","This phone for texts is already on "+o.name+". One number can belong to one account only.",true);return}}
+  try{mbMsg("ma_msg","Saving…");const q=id?await sb.from("meat_accounts").update(r).eq("id",id).select().single():await sb.from("meat_accounts").insert(r).select().single();if(q.error)throw q.error;
+   const i=MB.acc.findIndex(x=>x.id==q.data.id);if(i>=0)MB.acc[i]=q.data;else MB.acc.push(q.data);d.remove();if(!id){MB.tab="one";MB.sel=q.data.id}render()}
+  catch(e){mbMsg("ma_msg","Not saved: "+dberr(e),true)}}}
+
+function mbProdEdit(id){
+ const p=id?mbProd(id):{code:"",name:"",price_lb:null,active:true};
+ const d=mbModal(`<b style="font-size:18px">${id?"Edit product":"New product"}</b>
+ <div class="mbf"><label>Item code<input id="mp_cd" value="${esc(p.code)}" inputmode="numeric" autocomplete="off"></label><label>Name<input id="mp_nm" value="${esc(p.name)}"></label>
+ <label>Price per LB ($)<input id="mp_pr" inputmode="decimal" value="${p.price_lb==null?"":esc(p.price_lb)}" placeholder="for example 8.99"></label>
+ ${id?`<label style="flex-direction:row;align-items:center;gap:8px"><input id="mp_on" type="checkbox" style="width:auto" ${p.active?"checked":""}> Product is on</label>`:""}</div>
+ <p class="note">A new price is used on new orders. Invoices already made keep their price.</p>
+ <div class="mbgrid"><button class="pri" id="mp_sv">Save</button><button data-x="1">Close</button></div><p id="mp_msg" class="note"></p>`);
+ document.getElementById("mp_sv").onclick=async()=>{
+  const pr=mbV("mp_pr").replace(/[$,\s]/g,""),r={code:mbV("mp_cd").trim(),name:mbV("mp_nm").trim(),price_lb:pr===""?null:Number(pr),updated_at:new Date().toISOString()};
+  if(id)r.active=document.getElementById("mp_on").checked;
+  if(!r.code||!r.name){mbMsg("mp_msg","Type the code and the name.",true);return}
+  if(r.price_lb!=null&&!(r.price_lb>=0)){mbMsg("mp_msg","Check the price.",true);return}
+  if(MB.prod.some(x=>x.id!=id&&String(x.code).toLowerCase()==r.code.toLowerCase())){mbMsg("mp_msg","Code "+r.code+" is already used.",true);return}
+  try{mbMsg("mp_msg","Saving…");const q=id?await sb.from("meat_products").update(r).eq("id",id).select().single():await sb.from("meat_products").insert(r).select().single();if(q.error)throw q.error;
+   const i=MB.prod.findIndex(x=>x.id==q.data.id);if(i>=0)MB.prod[i]=q.data;else MB.prod.push(q.data);d.remove();render();if(window._mbAfterProd){const f=window._mbAfterProd;window._mbAfterProd=null;f(q.data)}}
+  catch(e){mbMsg("mp_msg","Not saved: "+dberr(e),true)}}}
+
+function mbSpec(aid){
+ const a=mbAcc(aid),P=MB.prod.filter(p=>p.active||mbSpecial(aid,p.id)!=null).sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));
+ const d=mbModal(`<b style="font-size:18px">Special prices · ${esc(a.name)}</b><p class="note">Type a price only where this customer pays a different price. Leave empty to use the regular price.</p>
+ <input id="ms_q" placeholder="Search code or name" style="width:100%;margin-bottom:8px">
+ <div id="ms_l">${P.map(p=>{const s=mbSpecial(aid,p.id);return `<div class="mbsp" data-k="${esc((p.code+" "+p.name).toLowerCase())}"><span><b>${esc(p.code)} · ${esc(p.name)}</b><small>regular ${p.price_lb==null?"—":mbM(p.price_lb)}</small></span><input data-p="${p.id}" inputmode="decimal" value="${s==null?"":s}" placeholder="regular"></div>`}).join("")||`<p class="note">Add products first.</p>`}</div>
+ <div class="mbgrid"><button class="pri" id="ms_sv">Save</button><button data-x="1">Close</button></div><p id="ms_msg" class="note"></p>`,true);
+ document.getElementById("ms_q").oninput=e=>{const q=e.target.value.trim().toLowerCase();d.querySelectorAll(".mbsp").forEach(r=>r.style.display=!q||r.dataset.k.indexOf(q)>=0?"":"none")};
+ document.getElementById("ms_sv").onclick=async()=>{
+  const ch=[];for(const el of d.querySelectorAll("input[data-p]")){const pid=Number(el.dataset.p),v=el.value.replace(/[$,\s]/g,""),nv=v===""?null:Number(v),ov=mbSpecial(aid,pid);if(nv!=null&&!(nv>=0)){mbMsg("ms_msg","Check the price of "+mbProd(pid).name,true);return}if(nv===ov||(nv==null&&ov==null))continue;if(nv==null&&!MB.price.some(x=>x.account_id==aid&&x.product_id==pid))continue;ch.push({account_id:aid,product_id:pid,price_lb:nv,updated_at:new Date().toISOString()})}
+  if(!ch.length){d.remove();return}
+  try{mbMsg("ms_msg","Saving…");const {data,error}=await sb.from("meat_prices").upsert(ch,{onConflict:"account_id,product_id"}).select();if(error)throw error;(data||[]).forEach(r=>{const i=MB.price.findIndex(x=>x.account_id==r.account_id&&x.product_id==r.product_id);if(i>=0)MB.price[i]=r;else MB.price.push(r)});d.remove();render()}
+  catch(e){mbMsg("ms_msg","Not saved: "+dberr(e),true)}}}
+
+/* ---- order / invoice editor (one screen, phone first) ---- */
+function mbEdit(iid,aid){
+ const src=iid?MB.inv.find(i=>i.id==iid):null;
+ const E=src?{id:src.id,account_id:src.account_id,status:src.status,inv_no:src.inv_no,deliver_on:src.deliver_on||mbToday(),note:src.note||"",lines:JSON.parse(JSON.stringify(src.lines||[])),voided:src.voided,source:src.source}:{id:null,account_id:aid||null,status:"order",deliver_on:mbToday(),note:"",lines:[],voided:false,source:"office"};
+ const d=mbModal(`<div id="me_b"></div>`,true);d.onclick=e=>{if(e.target.dataset.x)d.remove()};
+ const ro=E.voided,sent=E.status=="sent";
+ const draw=()=>{
+  const a=E.account_id?mbAcc(E.account_id):null,tot=mbTotal(E.lines);
+  document.getElementById("me_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">${sent?"Invoice #"+esc(E.inv_no):E.id?"Order":"New order"}${ro?" "+mbTag("Void","#667085"):""}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>
+  ${a?`<div class="mbacc"><b>${esc(a.name)}</b><small>${esc([[a.addr,a.apt].filter(Boolean).join(", "),mbPh(a.phone)].filter(Boolean).join(" · "))}</small>${E.id?"":`<button id="me_ch">Change</button>`}</div>`:`<div class="mbf"><label>Account<input id="me_aq" placeholder="Type the customer name" autocomplete="off"></label></div><div id="me_al"></div>`}
+  <div class="mbf mb2"><label>Delivery date<input id="me_dd" type="date" value="${esc(E.deliver_on||"")}" ${ro?"disabled":""}></label><label>Note on slip<input id="me_nt" value="${esc(E.note)}" placeholder="optional" ${ro?"disabled":""}></label></div>
+  <div id="me_ls">${E.lines.map((l,i)=>`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">×</button>`}</div>
+   <div class="mblf"><label>Order<input data-f="ord" data-i="${i}" value="${esc(l.ord||"")}" placeholder="e.g. 10 pcs" ${ro?"disabled":""}></label><label>LB<input data-f="lb" data-i="${i}" inputmode="decimal" value="${l.lb==null?"":esc(l.lb)}" placeholder="weight" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}></label><label>$ / LB<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbM(mbLineAmt(l))}</output></label></div></div>`).join("")}</div>
+  ${ro?"":`<div class="mbf"><label>Add item<input id="me_iq" placeholder="Type item code or name" autocomplete="off" ${a?"":"disabled"}></label></div><div id="me_il"></div>`}
+  <div class="mbtot"><span>Total</span><b id="me_tot">${mbM(tot)}</b></div>
+  <div class="mbgrid">${ro?"":sent?`<button class="pri" id="me_sv">Save changes</button>`:`<button class="pri" id="me_dn">Done · invoice &amp; send</button><button id="me_sv">Save order</button>`}
+  <button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
+  <p id="me_msg" class="note"></p>`;
+  const G=x=>document.getElementById(x);
+  if(G("me_ch"))G("me_ch").onclick=()=>{E.account_id=null;draw()};
+  if(G("me_aq")){const q=G("me_aq");q.focus();q.oninput=()=>{const t=q.value.trim().toLowerCase(),L=MB.acc.filter(x=>x.active&&(!t||x.name.toLowerCase().indexOf(t)>=0)).slice(0,8);G("me_al").innerHTML=L.map(x=>`<button class="mbrow" data-a="${x.id}"><span><b>${esc(x.name)}</b><small>${esc(x.addr)}</small></span></button>`).join("")+(t&&!L.length?`<p class="note">No account found. Add it in Accounts first.</p>`:"")};q.oninput();G("me_al").onclick=e=>{const b=e.target.closest("[data-a]");if(b){E.account_id=Number(b.dataset.a);E.lines.forEach(l=>{if(l.pid){const p=mbPriceFor(E.account_id,l.pid);if(p!=null)l.price=p}});draw()}}}
+  if(G("me_dd"))G("me_dd").onchange=e=>E.deliver_on=e.target.value;
+  if(G("me_nt"))G("me_nt").oninput=e=>E.note=e.target.value;
+  G("me_ls").oninput=e=>{const el=e.target,i=Number(el.dataset.i),f=el.dataset.f;if(!f)return;const l=E.lines[i];if(f=="ord")l.ord=el.value;else{const v=el.value.replace(/[$,\s]/g,"");l[f]=v===""?null:Number(v)}G("me_am"+i).textContent=mbM(mbLineAmt(l));G("me_tot").textContent=mbM(mbTotal(E.lines))};
+  G("me_ls").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){E.lines.splice(Number(b.dataset.rm),1);draw()}};
+  if(G("me_iq")){const q=G("me_iq"),box=G("me_il");q.oninput=()=>{const t=q.value.trim().toLowerCase();if(!t){box.innerHTML="";return}const ex=MB.prod.filter(p=>p.active&&String(p.code).toLowerCase()==t),L=ex.concat(MB.prod.filter(p=>p.active&&ex.indexOf(p)<0&&(String(p.code).toLowerCase().indexOf(t)==0||p.name.toLowerCase().indexOf(t)>=0))).slice(0,8);
+    box.innerHTML=L.map(p=>{const pr=mbPriceFor(E.account_id,p.id),sp=mbSpecial(E.account_id,p.id)!=null;return `<button class="mbrow" data-p="${p.id}"><span><b>${esc(p.code)} · ${esc(p.name)}</b></span><span>${pr==null?"no price":mbM(pr)+"/LB"}${sp?"<br><small>special</small>":""}</span></button>`}).join("")||`<p class="note">No item found. <button id="me_np">+ Add new product</button></p>`;
+    const np=G("me_np");if(np)np.onclick=()=>{window._mbAfterProd=p=>{addP(p)};mbProdEdit(null);setTimeout(()=>{const c=document.getElementById("mp_cd"),n=document.getElementById("mp_nm");if(/^\d+$/.test(q.value.trim()))c.value=q.value.trim();else if(n)n.value=q.value.trim()},0)}};
+   q.onkeydown=e=>{if(e.key=="Enter"){const f=box.querySelector("[data-p]");if(f){e.preventDefault();f.click()}}};
+   box.onclick=e=>{const b=e.target.closest("[data-p]");if(b)addP(mbProd(Number(b.dataset.p)))}}
+  const addP=p=>{if(!p)return;E.lines.push({pid:p.id,code:p.code,name:p.name,ord:"",lb:null,price:mbPriceFor(E.account_id,p.id)});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="ord"]');if(ins.length)ins[ins.length-1].focus()},0)};
+  if(G("me_sv"))G("me_sv").onclick=()=>save(false);
+  if(G("me_dn"))G("me_dn").onclick=()=>save(true);
+  G("me_sl").onclick=()=>mbSlip(Object.assign({},src||{},E,{lines:E.lines}));
+  if(G("me_pdf"))G("me_pdf").onclick=async()=>{try{const iv=MB.inv.find(x=>x.id==E.id);mbMsg("me_msg","Making the PDF…");await mbSharePdf(await mbInvPdf(iv),mbInvFile(iv));mbMsg("me_msg","")}catch(e){mbMsg("me_msg",String(e.message||e),true)}};
+  if(G("me_rs"))G("me_rs").onclick=async()=>{const iv=MB.inv.find(x=>x.id==E.id);if(!await uiConfirm("Email invoice #"+iv.inv_no+" again to "+(mbAcc(iv.account_id).email||"(no email)")+"?"))return;const r=await mbSend(iv);mbMsg("me_msg",r.ok?"Sent ✓":r.error,!r.ok)};
+  if(G("me_vd"))G("me_vd").onclick=async()=>{if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance.":"Cancel this order?\nIt stays in History."))return;
+   try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
+ };
+ const check=(full)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";if(full){const m=E.lines.filter(l=>!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
+ const save=async(done)=>{
+  const er=check(done||sent);if(er){mbMsg("me_msg",er,true);return}
+  const a=mbAcc(E.account_id),tot=mbTotal(E.lines),L=E.lines.map(l=>({pid:l.pid,code:l.code,name:l.name,ord:l.ord||"",lb:l.lb==null?null:Number(l.lb),price:l.price==null?null:Number(l.price)}));
+  if(done&&!await uiConfirm("Make the invoice for "+a.name+"?\nTotal "+mbM(tot)+(a.email?"\nIt is emailed to "+a.email+(a.cc?" (cc "+a.cc+")":""):"\nThis account has no email, so it is not emailed."),{danger:false}))return;
+  const row={account_id:E.account_id,deliver_on:E.deliver_on||null,note:E.note||"",lines:L,total:tot,updated_at:new Date().toISOString()};
+  const btns=d.querySelectorAll(".mbgrid button");btns.forEach(b=>b.disabled=true);
+  try{
+   if(done){mbMsg("me_msg","Taking the next invoice number…");const nr=await sb.rpc("meat_next_inv_no");if(nr.error)throw nr.error;Object.assign(row,{status:"sent",inv_no:String(nr.data),inv_date:mbToday()})}
+   mbMsg("me_msg","Saving…");
+   const q=E.id?await sb.from("meat_invoices").update(row).eq("id",E.id).select().single():await sb.from("meat_invoices").insert(Object.assign(row,{source:E.source||"office"})).select().single();
+   if(q.error){if(done)throw new Error(dberr(q.error)+" · Invoice number "+row.inv_no+" was taken; tell the office so QuickBooks skips it.");throw q.error}
+   mbPut(q.data);
+   if(done){d.remove();render();mbAfter(q.data);return}
+   if(sent){render();if(await uiConfirm("Saved ✓\nEmail the corrected invoice #"+q.data.inv_no+" again?",{danger:false})){const r=await mbSend(q.data);mbMsg("me_msg",r.ok?"Saved and sent ✓":r.error,!r.ok)}else mbMsg("me_msg","Saved ✓");btns.forEach(b=>b.disabled=false);return}
+   d.remove();render()}
+  catch(e){btns.forEach(b=>b.disabled=false);mbMsg("me_msg","Not saved: "+(e.message&&!e.code?e.message:dberr(e)),true)}};
+ draw()}
+function mbPut(r){const i=MB.inv.findIndex(x=>x.id==r.id);if(i>=0)MB.inv[i]=r;else MB.inv.push(r)}
+
+/* after Done: email it, then big buttons to print the slip / share the PDF */
+async function mbAfter(iv){
+ const a=mbAcc(iv.account_id);
+ const d=mbModal(`<b style="font-size:20px">Invoice #${esc(iv.inv_no)} made ✓</b><p>${esc(a.name)} · <b>${mbM(iv.total)}</b></p><p id="ma_st" class="note">${a.email?"Emailing it…":"Not emailed: this account has no email. Add it under Edit info, then press Email again on the invoice."}</p>
+ <div class="mbgrid"><button class="pri" id="ma_sl">Print delivery slip</button><button id="ma_sp">Share slip (PDF)</button><button id="ma_pdf">Invoice PDF</button><button data-x="1">Close</button></div>`);
+ document.getElementById("ma_sl").onclick=()=>mbSlip(iv);
+ document.getElementById("ma_sp").onclick=async()=>{try{await mbSharePdf(await mbSlipPdf(iv),"Delivery slip "+iv.inv_no+".pdf")}catch(e){alert(String(e.message||e))}};
+ document.getElementById("ma_pdf").onclick=async()=>{try{await mbSharePdf(await mbInvPdf(iv),mbInvFile(iv))}catch(e){alert(String(e.message||e))}};
+ if(a.email){const r=await mbSend(iv),s=document.getElementById("ma_st");if(s){s.textContent=r.ok?"Emailed ✓ to "+[a.email,a.cc].filter(Boolean).join(", "):r.error;s.style.color=r.ok?"var(--ok)":"#b42318"}}}
+
+async function mbSend(iv){
+ try{const a=mbAcc(iv.account_id),to=inMail(a.email),cc=inMail(a.cc);if(!to.length)return {ok:false,error:"This account has no email. Add it under Edit info."};
+  const doc=await mbInvPdf(iv),pdf=doc.output("datauristring").split(",")[1];
+  const items=(iv.lines||[]).map(l=>`<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(l.name)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${inM2(l.lb)} LB</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">$${inM2(mbLineAmt(l))}</td></tr>`).join("");
+  const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Attached is invoice <b>#${esc(iv.inv_no)}</b> from ${mbFD(iv.inv_date)}. Total: <b>$${inM2(iv.total)}</b>.</p><table style="border-collapse:collapse;width:100%;font-size:13px">${items}</table><p>Thank you,<br>Satmar Meats</p></div>`;
+  const text="Hello "+a.name+",\n\nAttached is invoice #"+iv.inv_no+" from "+mbFD(iv.inv_date)+". Total: $"+inM2(iv.total)+".\n\nThank you,\nSatmar Meats";
+  const go=async()=>{const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token;return fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"sendmeat",invoice_id:iv.id,inv_no:iv.inv_no,to,cc,subject:"Invoice #"+iv.inv_no+" · Satmar Meats",html,text,pdf_b64:pdf,filename:mbInvFile(iv)})})};
+  let res=await go();if(res.status==403){try{await sb.auth.refreshSession()}catch(e){}res=await go()}
+  const j=await res.json().catch(()=>({}));if(!j.ok)return {ok:false,error:res.status==403?"Your sign-in has expired. Refresh the page and try again.":(j.error||"Not sent ("+res.status+")")};
+  iv.sent_at=new Date().toISOString();iv.sent_to=to.concat(cc).join(", ");return {ok:true}}
+ catch(e){return {ok:false,error:"Not sent: "+String(e.message||e)}}}
+
+const mbInvFile=iv=>"Invoice "+iv.inv_no+" - "+mbAcc(iv.account_id).name.replace(/[^A-Za-z0-9 ]/g,"")+".pdf";
+async function mbSharePdf(doc,name){const blob=doc.output("blob"),f=new File([blob],name,{type:"application/pdf"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){try{await navigator.share({files:[f],title:name});return}catch(e){if(e&&e.name=="AbortError")return}}
+ doc.save(name)}
+async function mbHead(doc,title,no,date){const lg=await invLogoData();let hx=40;if(lg.u){const h=54,w=h*lg.w/lg.h;try{doc.addImage(lg.u,"PNG",40,36,w,h);hx=40+w+12}catch(e){}}
+ doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text(title,hx,62);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(100);doc.text((no?"No. "+no+"   ":"")+"Date: "+date,hx,78);
+ const BR=brandOf("");doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(BR.name,572,50,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(9);BR.lines.forEach((t,i)=>doc.text(t,572,63+i*12,{align:"right"}))}
+function mbTo(doc,a,y,lbl){doc.setTextColor(100);doc.setFontSize(8.5);doc.text(lbl,40,y);doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(a.name,40,y+17);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=[[a.addr,a.apt].filter(Boolean).join(", "),a.phone?mbPh(a.phone):""].filter(Boolean);L.forEach((t,i)=>doc.text(t,40,y+31+i*13));return y+31+L.length*13}
+async function mbInvPdf(iv){
+ await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
+ await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo(doc,a,122,"Bill to")+20;
+ const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
+ doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","LB","$ / LB","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
+ (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([(l.code?l.code+" · ":"")+l.name+(l.ord?"  ("+l.ord+")":""),inM2(l.lb),"$"+inM2(l.price),"$"+inM2(mbLineAmt(l))],y+16);y+=24;doc.line(40,y,572,y)});
+ doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text("Total",48,y);doc.text("$"+inM2(iv.total),564,y,{align:"right"});
+ const BR=brandOf("");doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Thank you · "+BR.name+" · "+BR.phone,40,y+40);return doc}
+async function mbSlipPdf(iv){
+ await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
+ await mbHead(doc,"Delivery slip",iv.inv_no,mbFD(iv.deliver_on||iv.inv_date||mbToday()));let y=mbTo(doc,a,122,"Deliver to")+8;
+ if(iv.note||a.notes){doc.setFontSize(10);doc.setTextColor(180,35,24);doc.splitTextToSize("Note: "+[iv.note,a.notes].filter(Boolean).join(" · "),530).forEach(t=>{y+=13;doc.text(t,40,y)});doc.setTextColor(17)}
+ y+=18;doc.setFillColor("#f6f6f6");doc.rect(40,y,532,24,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(85);doc.text("ITEM",46,y+16);doc.text("ORDER",380,y+16);doc.text("LB",564,y+16,{align:"right"});y+=24;
+ doc.setTextColor(17);doc.setFontSize(13);doc.setDrawColor(200);(iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}doc.setFont("helvetica","bold");doc.text((l.code?l.code+" · ":"")+l.name,46,y+19);doc.setFont("helvetica","normal");doc.text(String(l.ord||""),380,y+19);doc.text(l.lb==null?"":inM2(l.lb),564,y+19,{align:"right"});y+=30;doc.line(40,y,572,y)});
+ y+=50;doc.setFontSize(10);doc.line(40,y,300,y);doc.text("Received by",40,y+14);return doc}
+function mbSlipHtml(iv){
+ const a=mbAcc(iv.account_id),E=esc,nt=[iv.note,a.notes].filter(Boolean).join(" · ");
+ return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery slip ${E(iv.inv_no||"")}</title><style>body{font:16px Arial,sans-serif;color:#111;margin:24px;max-width:720px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px}.hd img{height:56px}.hd h1{margin:0;font-size:26px}.mut{color:#666;font-size:13px}.to{margin:16px 0}.to b{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}th{text-align:left;font-size:12px;color:#555;border-bottom:2px solid #111;padding:8px}td{padding:12px 8px;border-bottom:1px solid #ccc;font-size:18px}td.r,th.r{text-align:right}.nt{color:#b42318;font-weight:700;margin:8px 0}.sig{margin-top:56px;border-top:1px solid #111;width:280px;padding-top:4px;font-size:13px}.bar{margin:0 0 16px}.bar button{font:16px Arial;padding:12px 22px;border-radius:10px;border:1px solid #888;background:#fff}@media print{.bar{display:none}body{margin:0}}</style></head><body>
+ <div class="bar"><button onclick="print()">Print</button></div>
+ <div class="hd"><img src="${E(LOGO)}" alt=""><div><h1>Delivery slip</h1><div class="mut">${iv.inv_no?"No. "+E(iv.inv_no)+" · ":""}${E(mbFD(iv.deliver_on||iv.inv_date||mbToday()))}</div></div></div>
+ <div class="to"><div class="mut">Deliver to</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div>${nt?`<div class="nt">Note: ${E(nt)}</div>`:""}</div>
+ <table><tr><th>Item</th><th>Order</th><th class="r">LB</th></tr>${(iv.lines||[]).map(l=>`<tr><td><b>${E((l.code?l.code+" · ":"")+l.name)}</b></td><td>${E(l.ord||"")}</td><td class="r">${l.lb==null?"":E(inM2(l.lb))}</td></tr>`).join("")}</table>
+ <div class="sig">Received by</div><script>addEventListener("load",function(){setTimeout(function(){try{print()}catch(e){}},400)})<\/script></body></html>`}
+function mbSlip(iv){const w=window.open("","_blank");if(!w){alert("Allow pop-ups for this site to print the slip, or use Share slip (PDF).");return}w.document.open();w.document.write(mbSlipHtml(iv));w.document.close()}
+
+/* ---- payments: applied to invoices like QuickBooks (tick Full or Part), leftover stays as credit ---- */
+function mbPay(aid,pid){
+ const a=mbAcc(aid),P=pid?MB.pay.find(p=>p.id==pid):null,ap=P?Object.assign({},P.applied||{}):{};
+ const open=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)&&(mbLeft(i,pid)>0.004||ap[i.id])).sort((x,y)=>String(x.inv_date).localeCompare(String(y.inv_date))||x.id-y.id);
+ const d=mbModal(`<b style="font-size:18px">${P?"Payment":"New payment"} · ${esc(a.name)}</b>${P&&P.voided?" "+mbTag("Void","#667085"):""}
+ <div class="mbf mb2"><label>Amount ($)<input id="my_am" inputmode="decimal" value="${P?esc(P.amount):""}"></label><label>Date<input id="my_dt" type="date" value="${esc(P?P.paid_on:mbToday())}"></label>
+ <label>Type<select id="my_tp">${["check","cash","zelle","card","ach","other"].map(t=>`<option ${P&&P.ptype==t?"selected":""}>${t}</option>`).join("")}</select></label><label>Check # / ref<input id="my_rf" value="${P?esc(P.ref):""}"></label></div>
+ <b>Pay these invoices</b><p class="note">Tick an invoice to pay it in full, or change the amount to pay part of it.</p>
+ <div id="my_l">${open.map(i=>{const l=mbLeft(i,pid),v=ap[i.id];return `<div class="mbsp"><label style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" data-i="${i.id}" style="width:22px;height:22px" ${v?"checked":""}><span><b>#${esc(i.inv_no)}</b> · ${mbFD(i.inv_date)}<small>open ${mbM(l)} of ${mbM(i.total)}</small></span></label><input data-a="${i.id}" data-left="${l}" inputmode="decimal" value="${v?esc(v):""}" placeholder="${inM2(l)}"></div>`}).join("")||`<p class="note">No open invoices. The whole payment stays as credit.</p>`}</div>
+ <div class="mbtot"><span>Applied</span><b id="my_ap">$0.00</b></div><p id="my_lo" class="note"></p>
+ <div class="mbgrid">${P&&P.voided?"":`<button class="pri" id="my_sv">Save payment</button>`}${P&&!P.voided?`<button id="my_vd" style="color:#b42318">Void payment</button>`:""}<button data-x="1">Close</button></div><p id="my_msg" class="note"></p>`,true);
+ const G=x=>document.getElementById(x),sum=()=>{let t=0;d.querySelectorAll("input[data-a]").forEach(el=>{const cb=d.querySelector(`input[data-i="${el.dataset.a}"]`);if(cb.checked)t+=Number(el.value.replace(/[$,\s]/g,""))||0});t=mbR(t);G("my_ap").textContent=mbM(t);const am=Number(G("my_am").value.replace(/[$,\s]/g,""))||0;G("my_lo").textContent=am?(am-t>0.004?mbM(am-t)+" not applied stays as credit on the account.":am-t<-0.004?"The ticked invoices are more than the payment.":""):"";G("my_lo").style.color=am-t<-0.004?"#b42318":"";return t};
+ G("my_l").onchange=e=>{const cb=e.target.closest("input[data-i]");if(!cb)return;const el=d.querySelector(`input[data-a="${cb.dataset.i}"]`);if(!cb.checked){el.value="";sum();return}el.value="";const am=Number(G("my_am").value.replace(/[$,\s]/g,""))||0,left=Number(el.dataset.left),rest=mbR(am-sum());el.value=String(am>0?Math.max(0,Math.min(left,rest)):left);if(!(Number(el.value)>0)){el.value="";cb.checked=false}sum()};
+ G("my_l").oninput=e=>{const el=e.target.closest("input[data-a]");if(!el)return;d.querySelector(`input[data-i="${el.dataset.a}"]`).checked=!!el.value.trim();sum()};
+ G("my_am").oninput=sum;sum();
+ if(G("my_vd"))G("my_vd").onclick=async()=>{if(!await uiConfirm("Void this payment of "+mbM(P.amount)+"?\nIt stays in the list as Void and the invoices it paid become open again."))return;try{const {data,error}=await sb.from("meat_payments").update({voided:true,updated_at:new Date().toISOString()}).eq("id",P.id).select().single();if(error)throw error;MB.pay[MB.pay.findIndex(x=>x.id==P.id)]=data;d.remove();render()}catch(e){mbMsg("my_msg","Not saved: "+dberr(e),true)}};
+ if(G("my_sv"))G("my_sv").onclick=async()=>{
+  const am=mbR(Number(G("my_am").value.replace(/[$,\s]/g,""))),A={};let bad="";
+  d.querySelectorAll("input[data-a]").forEach(el=>{const id=el.dataset.a;if(!d.querySelector(`input[data-i="${id}"]`).checked)return;const v=mbR(Number(el.value.replace(/[$,\s]/g,"")));if(!(v>0))return;if(v>Number(el.dataset.left)+0.004)bad="#"+MB.inv.find(i=>i.id==id).inv_no+" is only "+mbM(el.dataset.left)+" open.";A[id]=v});
+  if(!(am>0)){mbMsg("my_msg","Type the amount.",true);return}if(bad){mbMsg("my_msg",bad,true);return}
+  if(Object.values(A).reduce((t,v)=>t+v,0)>am+0.004){mbMsg("my_msg","The ticked invoices are more than the payment.",true);return}
+  const row={account_id:aid,amount:am,paid_on:G("my_dt").value||mbToday(),ptype:G("my_tp").value,ref:G("my_rf").value.trim(),applied:A,updated_at:new Date().toISOString()};
+  try{mbMsg("my_msg","Saving…");const q=P?await sb.from("meat_payments").update(row).eq("id",P.id).select().single():await sb.from("meat_payments").insert(row).select().single();if(q.error)throw q.error;const i=MB.pay.findIndex(x=>x.id==q.data.id);if(i>=0)MB.pay[i]=q.data;else MB.pay.push(q.data);d.remove();render()}
+  catch(e){mbMsg("my_msg","Not saved: "+dberr(e),true)}}}
+
+/* ---- statement: every invoice and payment with the running balance ---- */
+function mbStmt(aid){
+ const a=mbAcc(aid),R=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).map(i=>({d:i.inv_date,t:"Invoice #"+i.inv_no,c:Number(i.total),p:0})).concat(MB.pay.filter(p=>p.account_id==aid&&!p.voided).map(p=>({d:p.paid_on,t:"Payment · "+p.ptype+(p.ref?" "+p.ref:""),c:0,p:Number(p.amount)}))).sort((x,y)=>String(x.d).localeCompare(String(y.d)));
+ let b=0;R.forEach(r=>{b=mbR(b+r.c-r.p);r.b=b});
+ mbModal(`<div class="mbhd"><b style="font-size:18px">Statement · ${esc(a.name)}</b><button data-x="1" style="font-size:20px;padding:2px 12px">×</button></div>
+ <div class="wrap"><table><tr><th>Date</th><th>What</th><th style="text-align:right">Charge</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th></tr>${R.map(r=>`<tr><td>${mbFD(r.d)}</td><td>${esc(r.t)}</td><td style="text-align:right">${r.c?mbM(r.c):""}</td><td style="text-align:right">${r.p?mbM(r.p):""}</td><td style="text-align:right"><b>${mbM(r.b)}</b></td></tr>`).join("")||`<tr><td colspan="5" class="note">Nothing yet.</td></tr>`}</table></div>
+ <div class="mbtot"><span>Balance now</span><b>${mbM(mbBal(aid))}</b></div>`,true)}
 
 render();
 boot();
