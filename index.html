@@ -180,7 +180,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b806">
+<meta name="build" content="b807">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -585,7 +585,7 @@ function nlSplitBuild(D){const m={};if(!D)return m;
  return m}
 async function nlSplitSave(D){try{const v={w:D.label||"",m:nlSplitBuild(D)};const r=await sb.from("app_settings").upsert({key:"bill_split",value:v,updated_at:new Date().toISOString()});if(!r.error)S.bsplit=v}catch(e){}}
 function billLines(c,enh){const sp=S.bsplit&&S.bsplit.m&&S.bsplit.m[c.agency+"|"+c.ref];if(!Array.isArray(sp)||sp.length<2)return [{agency_ref:c.ref,name:c.name,base:c.base,food:c.food,hh:c.hh,enh:enh==null?(c.enh||0):enh,kbox:KBOX[c.agency]?(+c.boxK||0):0}];
- return sp.map((q,j)=>({agency_ref:q.ref||(j?c.ref+" ("+(j+1)+")":c.ref),name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0}))}
+ return sp.map((q,j)=>({agency_ref:q.ref||(j?c.ref+" ("+(j+1)+")":c.ref),name:q.n||c.name,base:q.base,food:q.food,hh:q.hh,enh:enh==null?(q.enh||0):0,kbox:KBOX[c.agency]?(+q.kbox||0):0}))}
 async function billFreeze(){
  if(!S.real||!sb||!S.user||S.user.role!="owner")return;
  const u=upKey(),prev=new Date(u.getTime()-7*864e5);prev.setHours(0,0,0,0);const t=prev.getTime(),wk=isoD(prev);
