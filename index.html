@@ -180,7 +180,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b802">
+<meta name="build" content="b803">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4194,15 +4194,17 @@ const rwCnOf=wid=>{if(!rwHasCn())return null;const w=RW.weeks.find(x=>x.id==wid)
 async function rwHistLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","box_hist").maybeSingle();RW.hist=(r.data&&r.data.value)||{}}catch(e){RW.hist=RW.hist||{}}
  /* weeks that ended and have no history yet: built from that week's delivery files (from 11/16, the first week sent from the site) */
  const todo=RW.weeks.filter(w=>rwPast(w)&&String(w.week_date).slice(0,10)>="2026-11-16"&&!RW.hist[String(w.week_date).slice(0,10)]).map(w=>String(w.week_date).slice(0,10)).filter((d,i,a)=>a.indexOf(d)==i);
- if(!todo.length||!S.user||!(S.user.role=="owner"||S.user.role=="admin"))return;
+ if(!todo.length||!S.user||!(S.user.role=="owner"||S.user.role=="admin")||!(S.real&&cust.length))return;
  try{for(const d of todo){const cn=await rwHistBuild(d);if(cn)RW.hist[d]=cn}
   const v=Object.assign({},RW.hist);const u=await sb.from("app_settings").upsert({key:"box_hist",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;render()}catch(e){console.warn("box history",e)}}
+/* the customer's Area (as on his card) decides Lee or Bedford, the same as the live counts; the address only when the customer is not found */
+const rwHistBy=()=>{if(!rwHistBy.m||rwHistBy.n!==cust.length){rwHistBy.n=cust.length;rwHistBy.m={};cust.forEach(c=>{if(c.uuid)rwHistBy.m[c.uuid]=c})}return rwHistBy.m};
 async function rwHistBuild(mon){const a=new Date(mon+"T12:00:00"),b=new Date(a.getTime()+6*864e5),rows=[];
  for(let f=0;;f+=1000){const r=await sb.from("delivery_sends").select("customer_id,line").gte("delivery_date",mon).lte("delivery_date",isoD(b)).order("id").range(f,f+999);if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<1000)break}
  if(!rows.length)return null;const cn={__dx:{}},seen={};
- rows.forEach(x=>{const l=x.line||{},toks=String(l["case description"]||"").split(/[,\s]+/).filter(Boolean);let ar=detectArea({st:l["Street Address"]||"",city:l["City"]||"",zip:l["Zip"]||""});if(ar=="Middleton"||ar=="?"||!ar)ar="Lee";
+ rows.forEach(x=>{const l=x.line||{},toks=String(l["case description"]||"").split(/[,\s]+/).filter(Boolean);const cu=rwHistBy()[x.customer_id];let ar=cu&&cu.area?cu.area:detectArea({st:l["Street Address"]||"",city:l["City"]||"",zip:l["Zip"]||""});if(ar=="Middleton"||ar=="?"||!ar)ar="Lee";
   toks.forEach(t=>{const k=t+"|"+x.customer_id;if(seen[k])return;seen[k]=1;cn[t]=cn[t]||{};cn[t][ar]=(cn[t][ar]||0)+1})});return cn}
-function rwBoxFor(w){if(rwPast(w))return (RW.hist||{})[String(w.week_date).slice(0,10)]||{__dx:{}};
+function rwBoxFor(w){if(rwPast(w)&&!RW.histTry&&S.real&&cust.length){RW.histTry=1;rwHistLoad()}if(rwPast(w))return (RW.hist||{})[String(w.week_date).slice(0,10)]||{__dx:{}};
  if(!rwIsNext(w)||!(S.real&&cust.length))return rwBoxNow();
  const now=Date.now();if(RW.nxC&&now-RW.nxC.t<2500)return RW.nxC.cn;
  try{nlSumLoad();const lab=nxLabel(),v=S.nlS,ts=NXT(),pub=!ts&&v&&v.lab==lab,X=pub?v:nxCalc(ts),cn={},tot={};
