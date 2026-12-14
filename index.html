@@ -178,7 +178,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b795">
+<meta name="build" content="b796">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3580,12 +3580,28 @@ function vSettings(){
 const AGI={rows:null,msg:"",err:""};
 const AGI_SEED=[["UJO","UJO","718-831-2422","4000","ujoscn@unitedjewish.org"],["CCS","CCS - Comprehensive Care Solutions","718-514-6300","","BlumN@comcs.org"],["RY","Ry Events","718-650-6444","","Dloffler@ryeventsusa.com"],["LH","LH - Unlimited Heights","718-814-5657","","miri@unlimitedheighsny.com"],["LT","LT - Light House","212.258.1009","","rachels@lighthouseny.com"],["PT","PT - Pesach Tikvah","929-605-0038","","","Sheet also says: 718-875 6900b ext 5 and then 3"],["","Greenfield Wavily - manager","347-675-5291","","",""],["","BP or Monsey/Monroe delivery","347-646-1032","","",""]];
 const agiRows=()=>AGI.rows||AGI_SEED.map(x=>({code:x[0],name:x[1],phone:x[2],ext:x[3],email:x[4],note:x[5]||""}));
+const agiCan=()=>!!(S.user&&(S.user.role=="owner"||S.user.role=="admin"));
+/* b796 (owner): the pop-up is editable by the owner and Admins: Edit → every field is a box, + Add, ✕, Save */
+function agiPopEdit(R0){const old=document.getElementById("agipop");if(old)old.remove();const R=(R0||agiRows()).map(x=>Object.assign({},x));
+ const o=document.createElement("div");o.id="agipop";o.className="ov";o.style.zIndex=60;
+ const inp=(i,k,w,ph)=>`<input data-i="${i}" data-k="${k}" class="agp" value="${esc(R[i][k]||"")}" placeholder="${ph||""}" style="width:${w};margin:0">`,td="padding:5px 4px;border-top:1px solid var(--ln);vertical-align:top";
+ o.innerHTML=`<div class="mod" style="max-width:1000px;width:96vw;padding:18px;max-height:92vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:18px">Agencies · edit</b><span style="display:flex;gap:6px"><button onclick="agiPop()">Cancel</button><button class="pri" id="agp_save" onclick="agiPopSave()">Save</button></span></div>
+ <p class="err" id="agp_err" style="display:none"></p>
+ <div class="wrap"><table style="min-width:860px"><tr><th>Short name</th><th>Full name</th><th>Phone</th><th>Ext</th><th>Email</th><th>Note</th><th></th></tr>
+ ${R.map((r,i)=>`<tr><td style="${td}">${inp(i,"code","80px","PT")}</td><td style="${td}">${inp(i,"name","210px","Pesach Tikvah")}</td><td style="${td}">${inp(i,"phone","130px")}</td><td style="${td}">${inp(i,"ext","60px")}</td><td style="${td}">${inp(i,"email","220px")}</td><td style="${td}">${inp(i,"note","170px")}</td><td style="${td}"><button title="Remove this line" onclick="agiPopEdit(agiPopRead().filter((x,j)=>j!=${i}))">✕</button></td></tr>`).join("")}</table></div>
+ <div class="bar" style="margin-top:10px"><button onclick="const a=agiPopRead();a.push({code:'',name:'',phone:'',ext:'',email:'',note:''});agiPopEdit(a)">+ Add</button><span class="note">Lines are only removed or added once you press Save.</span></div></div>`;
+ document.body.appendChild(o)}
+function agiPopRead(){const n=document.querySelectorAll(".agp").length?Math.max(...[...document.querySelectorAll(".agp")].map(e=>+e.dataset.i))+1:0,R=[...Array(n)].map(()=>({code:"",name:"",phone:"",ext:"",email:"",note:""}));document.querySelectorAll(".agp").forEach(e=>{R[+e.dataset.i][e.dataset.k]=e.value.trim()});return R}
+async function agiPopSave(){if(!agiCan())return;const R=agiPopRead().filter(r=>r.code||r.name||r.phone||r.ext||r.email||r.note),b=document.getElementById("agp_save"),er=document.getElementById("agp_err");b.disabled=true;b.textContent="Saving…";
+ const {error}=await sb.from("app_settings").upsert({key:"agency_info",value:R,updated_at:new Date().toISOString()});
+ if(error){er.style.display="";er.textContent="Not saved: "+dberr(error);b.disabled=false;b.textContent="Save";return}
+ AGI.rows=R;try{LG("Agencies","Contact list saved (pop-up)","",R.length+" lines")}catch(e){}agiPop()}
 function agiPop(){const old=document.getElementById("agipop");if(old)old.remove();
- const R=(AGI.rows||(S.user&&S.user.role=="owner"?agiRows():[])).filter(r=>r.name||r.code),cp=(t,b)=>`<button type="button" style="padding:2px 8px;min-height:26px;font-size:12px" onclick="agiCopy(this,decodeURIComponent('${encodeURIComponent(t)}'))">${b}</button>`,td="padding:7px 8px;border-top:1px solid var(--ln);vertical-align:top";
+ const R=(AGI.rows||(agiCan()?agiRows():[])).filter(r=>r.name||r.code),cp=(t,b)=>`<button type="button" style="padding:2px 8px;min-height:26px;font-size:12px" onclick="agiCopy(this,decodeURIComponent('${encodeURIComponent(t)}'))">${b}</button>`,td="padding:7px 8px;border-top:1px solid var(--ln);vertical-align:top";
  const o=document.createElement("div");o.id="agipop";o.className="ov";o.style.zIndex=60;o.onclick=e=>{if(e.target==o)o.remove()};
- o.innerHTML=`<div class="mod" style="max-width:820px;width:96vw;padding:18px;max-height:92vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">Agencies</b><button onclick="document.getElementById('agipop').remove()">Close</button></div>
+ o.innerHTML=`<div class="mod" style="max-width:820px;width:96vw;padding:18px;max-height:92vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">Agencies</b><span style="display:flex;gap:6px">${agiCan()?`<button onclick="agiPopEdit()">Edit</button>`:""}<button onclick="document.getElementById('agipop').remove()">Close</button></span></div>
  ${R.length?`<div class="wrap"><table><tr><th>Agency</th><th>Phone</th><th>Email</th></tr>${R.map(r=>`<tr><td style="${td}"><b>${esc(r.name||r.code)}</b>${r.note?`<div class="note">${esc(r.note)}</div>`:""}</td><td style="${td};white-space:nowrap">${r.phone?esc(r.phone)+(r.ext?" ext "+esc(r.ext):"")+" "+cp(r.phone,"Copy"):""}</td><td style="${td}">${r.email?esc(r.email)+" "+cp(r.email,"Copy"):""}</td></tr>`).join("")}</table></div>`:`<p class="note">No agency details yet.</p>`}
- ${S.user&&S.user.role=="owner"?`<p class="note" style="margin-top:8px">To change this list: Settings → Agencies.</p>`:""}</div>`;
+ </div>`;
  document.body.appendChild(o)}
 function agiCopy(b,t){const done=()=>{b.textContent="Copied";setTimeout(()=>{b.textContent="Copy"},1500)};try{navigator.clipboard.writeText(t).then(done,()=>{b.textContent="Select + copy"})}catch(e){b.textContent="Select + copy"}}
 /* ===== b794 Settings > Text AI: Dataphone SMS AI agent. Customers text; the AI answers from the website and saves next-week changes.
