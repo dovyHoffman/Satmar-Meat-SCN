@@ -109,7 +109,7 @@ async function foodChoices(c: any) {
   if (c.base === "box") return ["raw", "rawnb"];
   return ["meals", "supper"].concat(hh >= 2 ? ["shabbos"] : []).concat(raw); // Shabbos only for 2+ people
 }
-const foodLabel = (c: any) => c.middleton ? "Middleton" : (c.base === "box" ? (c.raw_pick ? F[c.food] : (c.food === "rawnb" ? "Box - No Beef" : "Box")) : F[c.food] || c.food);
+const foodLabel = (c: any) => (c.base === "box" ? (c.raw_pick ? F[c.food] : (c.food === "rawnb" ? "Box - No Beef" : "Box")) : F[c.food] || c.food);
 async function tooManyTries(ph: string) {
   const since = new Date(Date.now() - 3600e3).toISOString();
   const { data } = await sb.from("sms_tries").select("ok").eq("phone", ph).gte("at", since);
@@ -328,7 +328,7 @@ async function agent(q: URLSearchParams) {
     return {
       status: "ok", first_name: firstName(c.name), agency: c.agency, agency_customer_id: c.agency_ref, agency_contact: ag,
       type: c.base === "box" ? "Box" : "Meals", food: foodLabel(c), household: c.hh,
-      my_menu: c.middleton ? "Middleton" : c.base === "box" ? (c.food === "rawnb" ? "Raw - No Beef" : "Raw") : c.food === "meals" ? "Suppers" : F[c.food] || c.food, // plain Meals = Suppers
+      my_menu: c.base === "box" ? (c.food === "rawnb" ? "Raw - No Beef" : "Raw") : c.food === "meals" ? "Suppers" : F[c.food] || c.food, // plain Meals = Suppers
       address: [c.street, c.apt, c.city, c.state, c.zip].filter(Boolean).join(", "), area: AREA_LBL[c.area] || c.area,
       phone: c.phone || "", cell: c.cell || "", delivery_notes: c.notes_labels || "",
       this_week_delivery: d0 ? { delivered: true, at: new Date(d0.delivered_at).toLocaleString("en-US", { timeZone: "America/New_York" }), proof: d0.receipt_url || (d0.photo_urls || [])[0] || "" } : { delivered: false },
