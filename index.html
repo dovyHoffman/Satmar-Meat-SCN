@@ -180,7 +180,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b812">
+<meta name="build" content="b813">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4923,10 +4923,10 @@ function dvRows(){
   const was=dvLetters(c).length>0&&dvLeftN(c,d).length==0;
   if(was){out.sent++;if(!DV.showSent)return}
   out.rows.push({c:c,d:d,was:was})});
- /* b794 (owner): New delivery list and file sorted by street name, then house number, then case description */
+ /* b813 (owner): New delivery list and file sorted by case description first, then street name and house number */
  {const key=r=>{const o=dvLine(r.c,r.d),st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\bsouth\b/g,"s").replace(/\bnorth\b/g,"n").replace(/\beast\b/g,"e").replace(/\bwest\b/g,"w").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",cd:String(o["case description"]||"")}};
   const K=new Map();out.rows.forEach(r=>K.set(r,key(r)));
-  out.rows.sort((a,b)=>{const p=K.get(a),q=K.get(b);return p.s.localeCompare(q.s,undefined,{numeric:true})||p.n-q.n||p.x.localeCompare(q.x)||p.cd.localeCompare(q.cd,undefined,{numeric:true})})}
+  out.rows.sort((a,b)=>{const p=K.get(a),q=K.get(b);return p.cd.localeCompare(q.cd,undefined,{numeric:true})||p.s.localeCompare(q.s,undefined,{numeric:true})||p.n-q.n||p.x.localeCompare(q.x)})}
  return out}
 function dvLine(c,d){
  const L=dvLeft(c,d),a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip}),a={state:A.state,zip:A.zip},PH=cleanPhones(c.phone,c.cell),st=String(A.street||"").toUpperCase(),apt=String(A.apt||"").toUpperCase(),city=A.city||"",
