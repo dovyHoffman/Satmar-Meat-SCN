@@ -79,19 +79,20 @@ const AREA_LBL: Record<string, string> = { lee: "Lee", bedford: "Bedford", bp: "
 // ---- customers ----
 const CCOLS = "id,agency,agency_ref,id_norm,name,phone,cell,street,apt,city,state,zip,notes_labels,hh,base,food,area,middleton,active,email,dob,raw_pick";
 async function byPhone(ph: string): Promise<any[]> {
-  const out: any[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from("customers").select(CCOLS).range(from, from + 999);
-    if (error) throw error;
-    for (const c of data || []) if (p10(c.phone) === ph || p10(c.cell) === ph) out.push(c);
-    if (!data || data.length < 1000) break;
-  }
-  return out;
+  if (!ph || ph.length !== 10) return [];
+  // fast: let the database narrow by the last 4 digits, then match all 10 digits here
+  const pat = "%" + ph.slice(6, 8) + "%" + ph.slice(8);
+  const { data, error } = await sb.from("customers").select(CCOLS).or(`phone.ilike.${pat},cell.ilike.${pat}`).limit(500);
+  if (error) throw error;
+  return (data || []).filter((c: any) => p10(c.phone) === ph || p10(c.cell) === ph);
 }
 function pickOne(list: any[], name: string) {
   if (list.length <= 1) return list[0] || null;
+  const act = list.filter((c) => c.active); if (act.length === 1) return act[0]; // only one active: that is the one
   const n = String(name || "").toLowerCase().trim(); if (!n) return null;
-  const m = list.filter((c) => String(c.name || "").toLowerCase().split(/\s+/).some((w: string) => w && n.split(/\s+/).includes(w)));
+  const words = (x: string) => x.toLowerCase().split(/[^a-z\u0590-\u05ff]+/).filter((w) => w.length >= 2);
+  const said = words(n), pool = act.length ? act : list;
+  const m = pool.filter((c) => words(String(c.name || "")).some((w) => said.some((x) => x === w || (x.length >= 3 && w.length >= 3 && (x.startsWith(w.slice(0, 4)) || w.startsWith(x.slice(0, 4)))))));
   return m.length === 1 ? m[0] : null;
 }
 async function agencyContact(code: string) {
@@ -202,6 +203,9 @@ async function whoSent(lastText: string) {
     const since = Date.now() - 3 * 60e3;
     const recent = ((await r.json()).data || []).filter((c: any) => c.type !== "group" && c.last_message_time && Date.parse(c.last_message_time) >= since);
     const hits: string[] = [];
+    // quick path: the conversation list already shows each one's newest text
+    const quick = recent.filter((c: any) => c.last_message_direction === "inbound" && norm(c.last_message) === want).map((c: any) => p10((c.participants || [])[0])).filter(Boolean);
+    if (new Set(quick).size === 1) return { ok: true, phone: quick[0] };
     for (const c of recent) {
       const m = await fetch(`https://api.dataphone.cloud/messages/sms/messages?did=${D}&conversation_id=${c.id}&limit=6`, { headers: h });
       if (!m.ok) continue;
