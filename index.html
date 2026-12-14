@@ -180,7 +180,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b801">
+<meta name="build" content="b802">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4147,7 +4147,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view=="
 async function rwLoad(force){
  if(!sb||RW.loading||(RW.ok&&!force))return;RW.loading=true;RW.err="";
  try{const [w,t,l,i,c]=await Promise.all([fetchAll("raw_weeks","*",q=>q.order("week_date",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_box_types","*",q=>q.order("sort").order("code")),fetchAll("raw_items","*",q=>q.order("last_used",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_week_items","*",q=>q.order("id")),fetchAll("raw_week_counts","*",q=>q.order("week_id").order("code"))]);
-  RW.weeks=w;RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}try{RW.vend=await fetchAll("raw_vendors","*",q=>q.order("name"));RW.vendOk=true}catch(e){RW.vend=[];RW.vendOk=false}RW.ok=true;rwLoadBc();rwApprLoad()}
+  RW.weeks=w;RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}try{RW.vend=await fetchAll("raw_vendors","*",q=>q.order("name"));RW.vendOk=true}catch(e){RW.vend=[];RW.vendOk=false}RW.ok=true;rwLoadBc();rwApprLoad();rwHistLoad()}
  catch(e){RW.err="Could not load the Raw Menu ("+dberr(e)+")."}
  RW.loading=false;render()}
 /* Boxes to make of a size: what was typed for the week; if nothing is typed, the count from the dashboard (today's active customers) */
@@ -4187,7 +4187,23 @@ rwNameOf=it=>{const l=rwLibOf(it);return l&&l.name&&String(it.name).trim()==Stri
 function rwHasCn(){return !!((S.real&&cust.length)||RW.bcn)}
 function rwIsNext(w){try{const s=wkKey(new Date()),n=new Date(s.getFullYear(),s.getMonth(),s.getDate()+7,12);return !!(w&&w.week_date&&String(w.week_date)>=isoD(n))}catch(e){return false}}
 /* boxes for a Raw week: the current week uses today's active customers; next week (and later) uses the New list numbers, the same as the Dashboard "Boxes to make" */
-function rwBoxFor(w){if(!rwIsNext(w)||!(S.real&&cust.length))return rwBoxNow();
+/* b802 (owner): a week that is over never uses live numbers: its box counts (and Lee / Bedford) come from what was really sent that week
+   (the delivery files), saved once in app_settings "box_hist". A past week with no history = 0. Saved (typed) counts still come first. */
+const rwPast=w=>!!(w&&w.week_date&&String(w.week_date).slice(0,10)<rwCurMon());
+const rwCnOf=wid=>{if(!rwHasCn())return null;const w=RW.weeks.find(x=>x.id==wid);return w?rwBoxFor(w):rwBoxNow()};
+async function rwHistLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","box_hist").maybeSingle();RW.hist=(r.data&&r.data.value)||{}}catch(e){RW.hist=RW.hist||{}}
+ /* weeks that ended and have no history yet: built from that week's delivery files (from 11/16, the first week sent from the site) */
+ const todo=RW.weeks.filter(w=>rwPast(w)&&String(w.week_date).slice(0,10)>="2026-11-16"&&!RW.hist[String(w.week_date).slice(0,10)]).map(w=>String(w.week_date).slice(0,10)).filter((d,i,a)=>a.indexOf(d)==i);
+ if(!todo.length||!S.user||!(S.user.role=="owner"||S.user.role=="admin"))return;
+ try{for(const d of todo){const cn=await rwHistBuild(d);if(cn)RW.hist[d]=cn}
+  const v=Object.assign({},RW.hist);const u=await sb.from("app_settings").upsert({key:"box_hist",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;render()}catch(e){console.warn("box history",e)}}
+async function rwHistBuild(mon){const a=new Date(mon+"T12:00:00"),b=new Date(a.getTime()+6*864e5),rows=[];
+ for(let f=0;;f+=1000){const r=await sb.from("delivery_sends").select("customer_id,line").gte("delivery_date",mon).lte("delivery_date",isoD(b)).order("id").range(f,f+999);if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<1000)break}
+ if(!rows.length)return null;const cn={__dx:{}},seen={};
+ rows.forEach(x=>{const l=x.line||{},toks=String(l["case description"]||"").split(/[,\s]+/).filter(Boolean);let ar=detectArea({st:l["Street Address"]||"",city:l["City"]||"",zip:l["Zip"]||""});if(ar=="Middleton"||ar=="?"||!ar)ar="Lee";
+  toks.forEach(t=>{const k=t+"|"+x.customer_id;if(seen[k])return;seen[k]=1;cn[t]=cn[t]||{};cn[t][ar]=(cn[t][ar]||0)+1})});return cn}
+function rwBoxFor(w){if(rwPast(w))return (RW.hist||{})[String(w.week_date).slice(0,10)]||{__dx:{}};
+ if(!rwIsNext(w)||!(S.real&&cust.length))return rwBoxNow();
  const now=Date.now();if(RW.nxC&&now-RW.nxC.t<2500)return RW.nxC.cn;
  try{nlSumLoad();const lab=nxLabel(),v=S.nlS,ts=NXT(),pub=!ts&&v&&v.lab==lab,X=pub?v:nxCalc(ts),cn={},tot={};
   (X.L||[]).forEach(x=>{tot[x[0]]=+x[1]||0;cn[x[0]]={}});Object.defineProperty(cn,"__tot",{value:tot,enumerable:false});RW.nxC={t:now,cn:cn};return cn}catch(e){return rwBoxNow()}}
@@ -4503,7 +4519,7 @@ function rwAddPanel(wid,section){
  ${RW.addq.trim()?`<button class="rwbig" onclick="rwAddItem(${wid},null,'${section}',RW.addq)">+ Create new item “${esc(RW.addq.trim())}”</button>`:""}
  ${res.map(x=>`<button class="rwres1" onclick="rwAddItem(${wid},${x.id},'${section}')"><b>${x.code?`<span class="tag">${esc(x.code)}</span> `:""}${esc(x.name)}</b><span class="note">${esc(x.vendor||"")} · ${x.case_price!=null?rwMoney(x.case_price)+" / "+(x.units_per_case||"?")+" per case":"no price"} · last used ${x.last_used?usD(x.last_used):"never"}${x.section=="meat"&&section!="meat"?" · from the meat library":""}${have.has(x.id)?" · already in this week":""}</span></button>`).join("")}</div>`}
 
-function rwLU(r){const L=rwHasCn()?rwBoxNow():null;if(!L)return null;let le=0,be=0;const q=r.it.qty||{};Object.keys(q).forEach(k=>{const n=+q[k];if(n>0){const l=rwLoc(L,k);if(l){le+=n*l.lee;be+=n*l.bed}}});return {lee:le,bed:be}}
+function rwLU(r){const L=rwCnOf(r.it.week_id);if(!L)return null;let le=0,be=0;const q=r.it.qty||{};Object.keys(q).forEach(k=>{const n=+q[k];if(n>0){const l=rwLoc(L,k);if(l){le+=n*l.lee;be+=n*l.bed}}});return {lee:le,bed:be}}
 function rwTblCells(r,w){const it=r.it,lb=(r.meat||it.section=="meat")?rwLU(r):null;return {lee:lb?rwN(lb.lee,0):"",bed:lb?rwN(lb.bed,0):"",need:rwN(r.need,0),cn:r.meat?"":(r.upc?rwN(r.cn,2):"?"),cost:rwMoney(r.cost),left:r.meat||r.co==null||!r.upc?"":(r.left<0?"short "+rwN(-r.left,0):"+"+rwN(r.left,0))}}
 function rwVenList(cur){const v=new Set();RW.lib.forEach(x=>{if(x.vendor&&String(x.vendor).trim())v.add(String(x.vendor).trim())});RW.wi.forEach(x=>{if(x.vendor&&String(x.vendor).trim())v.add(String(x.vendor).trim())});if(cur)v.add(String(cur).trim());return [...v].sort((a,b)=>a.localeCompare(b))}
 function rwVenSel(it){const cur=String(it.vendor||"").trim();return `<select class="rwti rwven" style="width:130px" onchange="rwVenPick(${it.id},this)"><option value=""${cur?"":" selected"}>— vendor —</option>${rwVenList(cur).map(v=>`<option value="${esc(v)}"${v==cur?" selected":""}>${esc(v)}</option>`).join("")}<option value="__new">+ New vendor…</option></select>`}
@@ -4536,9 +4552,9 @@ function rwTable(w,c,rows,codes,meat){
  if(!rows.length&&!meat)return "";
  /* b734: the item name box is as wide as the longest name (so the whole name shows, also on a phone) */
  const nmW=Math.min(42,Math.max(14,rows.reduce((m,r)=>Math.max(m,String(rwNameOf(r.it)||"").length),0)+3));
- if(meat){const LCx=rwHasCn()?rwBoxNow():null;codes=codes.filter(k=>rows.some(r=>+((r.it.qty||{})[k])>0)||(LCx&&((rwLoc(LCx,k)||{}).tot>0)))}
+ if(meat){const LCx=rwHasCn()?rwBoxFor(w):null;codes=codes.filter(k=>rows.some(r=>+((r.it.qty||{})[k])>0)||(LCx&&((rwLoc(LCx,k)||{}).tot>0)))}
  const inp=(id,f,v,wd)=>`<input class="rwti" style="width:${wd||70}px" type="number" inputmode="decimal" step="any" value="${v==null?"":v}" onchange="rwTblSet(${id},'${f}',this.value)">`;
- const LC2=(meat&&rwHasCn())?rwBoxNow():null,lh=k=>{const l=LC2&&rwLoc(LC2,k);return l?`<small>Lee ${rwN(l.lee,0)} · Bed ${rwN(l.bed,0)}</small>`:""};
+ const LC2=(meat&&rwHasCn())?rwBoxFor(w):null,lh=k=>{const l=LC2&&rwLoc(LC2,k);return l?`<small>Lee ${rwN(l.lee,0)} · Bed ${rwN(l.bed,0)}</small>`:""};
  const dl=meat?`<datalist id="rw_dl">${RW.lib.filter(x=>x.section=="meat").map(x=>`<option value="${esc(x.code||x.name)}" label="${esc(x.name)}"></option>`).join("")}</datalist>`:"";
  const addRow="";
  const c0=meat?rwCalc(w.id):null;
@@ -4578,7 +4594,7 @@ ${L.map(r=>`<tr><td class="it">${E(r.it.name)}</td><td class="bx">${E(bxs(r))}</
  const d=f.contentWindow.document;d.open();d.write(html);d.close();
  const go=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){RW.err="Could not open the print window.";render()}setTimeout(()=>{try{f.remove()}catch(e){}},60000)};
  let done=false;const once=()=>{if(done)return;done=true;setTimeout(go,150)};const im=d.getElementById("lg");if(im&&!im.complete){im.onload=once;im.onerror=once;setTimeout(once,2500)}else once()}
-function rwLB(it){const cn=rwHasCn()?rwBoxNow():null;let L=0,B=0;Object.keys(it.qty||{}).forEach(k=>{const l=cn&&rwLoc(cn,k);if(l){L+=(+it.qty[k]||0)*l.lee;B+=(+it.qty[k]||0)*l.bed}});
+function rwLB(it){const cn=rwCnOf(it.week_id);let L=0,B=0;Object.keys(it.qty||{}).forEach(k=>{const l=cn&&rwLoc(cn,k);if(l){L+=(+it.qty[k]||0)*l.lee;B+=(+it.qty[k]||0)*l.bed}});
  return `<div class="rwlb"><span><small>Lee</small> <b>${rwN(L,0)}</b></span><span><small>Bedford</small> <b>${rwN(B,0)}</b></span></div>`}
 function rwMeat(w,c){
  const mcodes=rwMeatCodes(c);
