@@ -196,7 +196,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b818">
+<meta name="build" content="b819">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2020,8 +2020,14 @@ async function loadDet(tab){
 /* ================= LIVE DATABASE (Supabase) ================= */
 const INVITED=/type=(invite|recovery)/.test(String(location.hash)+String(location.search));
 const FROMLINK=/access_token=|type=(magiclink|invite|recovery|email|signup)|[?&]code=/.test(String(location.hash)+String(location.search));
-function devTrusted(em){em=String(em||"").toLowerCase();try{if(sessionStorage.getItem("sm_ok")==em)return true}catch(e){}try{const t=JSON.parse(localStorage.getItem("sm_trust")||"{}");const x=t[em];return !!(x&&x>Date.now())}catch(e){return false}}
-function devTrust(em,remember){em=String(em||"").toLowerCase();try{sessionStorage.setItem("sm_ok",em)}catch(e){}if(remember){try{const t=JSON.parse(localStorage.getItem("sm_trust")||"{}");t[em]=Date.now()+30*864e5;localStorage.setItem("sm_trust",JSON.stringify(t))}catch(e){}}}
+/* b819 (owner): a device stays signed in for good while it is used; a device not used for 10 days signs out by itself.
+   sm_use = last day the site was used on this device, per email. Devices of the old 30-day rule (sm_trust) are kept and moved over. */
+const DEV_IDLE=10*864e5;
+function devTrusted(em){em=String(em||"").toLowerCase();try{if(sessionStorage.getItem("sm_ok")==em)return true}catch(e){}
+ try{const u=JSON.parse(localStorage.getItem("sm_use")||"{}");if(u[em])return Date.now()-u[em]<DEV_IDLE}catch(e){}
+ try{const t=JSON.parse(localStorage.getItem("sm_trust")||"{}");if(t[em]){devTrust(em);return true}}catch(e){}return false}
+function devTrust(em){em=String(em||"").toLowerCase();if(!em)return;try{sessionStorage.setItem("sm_ok",em)}catch(e){}try{const u=JSON.parse(localStorage.getItem("sm_use")||"{}");u[em]=Date.now();localStorage.setItem("sm_use",JSON.stringify(u))}catch(e){}}
+setInterval(()=>{try{if(S&&S.user&&S.user.email)devTrust(S.user.email)}catch(e){}},36e5);
 const SB_URL="https://znszotxuhkxgbszhyqcp.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpuc3pvdHh1aGt4Z2Jzemh5cWNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NDYzMTUsImV4cCI6MjEwOTIyMjMxNX0.UUZAT5wU8iR9lXia_AQRo_kICaNrWbz_67bnH8Aw_38";
 let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
 const AREAS=["Lee","Monsey","Monroe","Monsey/Monroe","Bedford","BP"],AREA_KEY={"Lee":"lee","Monsey":"monsey","Monroe":"monroe","Monsey/Monroe":"monsey_monroe","Bedford":"bedford","BP":"bp"};
@@ -2037,7 +2043,7 @@ function vLogin(){
  if(L.step=="code")return `<div class="card" style="max-width:380px;margin:40px auto"><div style="text-align:center;margin-bottom:6px"><img src="logo.png" alt="Satmar Meats" style="height:110px;width:auto"></div><h2>Sign in</h2>
  <p class="note">We sent an email to <b>${esc(L.email)}</b>. Type the <b>6-digit code</b> from that email below.</p>
  <label>6-digit code<input id="lg_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" onkeydown="if(event.key=='Enter')checkCode()"></label>
- <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="lg_rem" checked style="width:auto"> Remember this device for 30 days (no code needed)</label>
+ <p class="note" style="margin-top:10px">This device stays signed in. If it is not used for 10 days, it signs out by itself.</p>
  <div class="bar"><button class="pri" onclick="checkCode()" ${L.busy?"disabled":""}>${L.busy?"Checking…":"Sign in"}</button><button onclick="S.lg.step='email';S.lg.need=false;S.err='';try{sb.auth.signOut()}catch(e){}render()">Back</button></div><div style="margin-top:12px"><button onclick="resendCode()" ${L.busy?"disabled":""} style="width:100%">${L.sent?"✓ New code sent. Check your email":"Send me a new code"}</button></div>${err}</div>`;
  if(L.mode=="link")return `<div class="card" style="max-width:380px;margin:40px auto"><div style="text-align:center;margin-bottom:6px"><img src="logo.png" alt="Satmar Meats" style="height:110px;width:auto"></div><h2>Sign in</h2>
  <label>Email<input id="lg_em" type="email" autocomplete="email" value="${esc(L.email)}" onkeydown="if(event.key=='Enter')sendCode()"></label>
@@ -2169,19 +2175,21 @@ async function resendCode(){
  const {error}=await sb.auth.signInWithOtp({email:S.lg.email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+BASE}});
  S.lg.busy=false;if(error)S.err=dberr(error);else S.lg.sent=true;render();const i=document.getElementById("lg_code");if(i){i.value="";i.focus()}}
 async function checkCode(){
- const t=(document.getElementById("lg_code").value||"").trim();{const c=document.getElementById("lg_rem");S.lg.rem=!c||c.checked}if(!t){S.err="Enter the code from the email.";render();return}
+ const t=(document.getElementById("lg_code").value||"").trim();if(!t){S.err="Enter the code from the email.";render();return}
  S.lg.busy=true;S.lg.sent=false;S.err="";render();
  const {error}=await sb.auth.verifyOtp({email:S.lg.email,token:t,type:"email"});
  S.lg.busy=false;if(error){S.err=dberr(error);render();return}
- const rm=document.getElementById("lg_rem");devTrust(S.lg.email,S.lg.rem!==false);S.lg.need=false;
+ const rm=document.getElementById("lg_rem");devTrust(S.lg.email);S.lg.need=false;
  S.lg.step="email";await afterLogin();render()}
-async function afterLogin(){
+async function afterLogin(){try{const ss=await sb.auth.getSession();const em=ss.data&&ss.data.session&&ss.data.session.user.email;if(em)devTrust(em)}catch(e){}
  let au=null;try{const {data:sd}=await sb.auth.getSession();au=sd&&sd.session&&sd.session.user}catch(e){}
  if(!au){const {data:ud}=await sb.auth.getUser();au=ud&&ud.user}
  if(!au){S.user=null;return}
  let {data:p,error}=await sb.from("profiles").select("id,email,name,role,pages,active,prefs").eq("id",au.id).maybeSingle();
  if(error){const r2=await sb.from("profiles").select("id,email,name,role,pages,active").eq("id",au.id).maybeSingle();p=r2.data;error=r2.error}
- if(error||!p){S.user=null;S.err="No profile was found for this email. Ask the owner.";await sb.auth.signOut();return}
+ /* b819: a database error (slow or busy) never signs anyone out: the sign-in is kept, try again */
+ if(error){S.user=null;S.err="The website could not reach the database right now. Your sign-in is kept: refresh the page in a minute.";return}
+ if(!p){S.user=null;S.err="No profile was found for this email. Ask the owner.";await sb.auth.signOut();return}
  if(!p.active){S.user=null;S.err="This account is turned off. Ask the owner.";await sb.auth.signOut();return}
  S.user={id:p.id,name:p.name||p.email,email:p.email,role:p.role,pages:p.pages||[]};S.err="";
  if(p.prefs)S.user.prefs=p.prefs
@@ -2202,7 +2210,7 @@ S.firstLoad=true;let pDB=null;if(S.user.role=="owner"||pg.some(x=>["customers","
 async function boot(){
  if(!sb){render();return}
  S.boot=true;render();
- try{const {data}=await sb.auth.getSession();if(data&&data.session&&FROMLINK)devTrust(data.session.user.email,false);if(data&&data.session&&!devTrusted(data.session.user.email)){try{await sb.auth.signOut()}catch(x){}data.session=null}if(data&&data.session){if(INVITED)setTimeout(()=>{if(!document.querySelector(".ov .mod"))openPw(true)},300);await afterLogin()}
+ try{const {data}=await sb.auth.getSession();if(data&&data.session&&FROMLINK)devTrust(data.session.user.email);if(data&&data.session&&!devTrusted(data.session.user.email)){try{await sb.auth.signOut()}catch(x){}data.session=null}if(data&&data.session){if(INVITED)setTimeout(()=>{if(!document.querySelector(".ov .mod"))openPw(true)},300);await afterLogin()}
   else if(/error_code=|error=access_denied/.test(String(location.hash)+String(location.search)))S.err="This invitation link has expired or was already used. Use \"Email me a sign-in link\" below, or ask the owner to send a new invitation."}catch(e){S.err=dberr(e)}
  S.boot=false;render();
  sb.auth.onAuthStateChange(ev=>{if(ev=="SIGNED_OUT"&&S.user){ccClear();S.user=null;cust.length=0;render()}})}
