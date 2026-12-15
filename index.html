@@ -196,7 +196,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b819">
+<meta name="build" content="b820">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2255,6 +2255,36 @@ async function custRows(){
  try{rows=await fetchAllPar("customers",CC_COLS+",updated_at",q=>q.order("name").order("id"));save(rows,maxT(rows)||"");S.ccNote="full load"}
  catch(e){rows=await fetchAllPar("customers",CC_COLS,q=>q.order("name").order("id"));S.ccNote="full load"}
  return rows}
+function custFrom(c,i){const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
+   return ({id:i,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,rawPick:!!c.raw_pick,noSmsC:!!c.no_sms_cell,cin:c.cin||"",dob:c.dob||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
+    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})}
+  function custClean(c){const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}}
+function podFrom(d){return {oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.snap||(d.sb_boxes!=null||d.sb_letters!=null?{boxes:d.sb_boxes,letters:d.sb_letters}:null)}}
+/* b820 (owner): screens update by themselves with only what changed (customers, changes for next week, deliveries/PODs).
+   Every minute (Settings > Timings), never 2:00-8:30 at night, never while someone is typing. Nothing is reloaded in full. */
+const LV={ct:"",dt:"",rq:"",busy:false,last:0,n:0};
+function lvNight(){const u=TM.upd||{},n=nyNow(),t=n.h+n.m/60;return u.nf<u.nt?(t>=u.nf&&t<u.nt):(t>=u.nf||t<u.nt)}
+function lvTyping(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||!!document.querySelector(".ov .mod")}
+async function liveTick(force){if(!sb||!S.user||!S.real||LV.busy)return;const u=TM.upd||{};
+ if(!force){if(!u.on||document.hidden||lvNight()||lvTyping())return;if(Date.now()-LV.last<(u.sec||60)*1000)return}
+ LV.busy=true;LV.last=Date.now();let ch=0,nc=0,nd=0;
+ try{const byU={};cust.forEach(c=>byU[c.uuid]=c);
+  if(LV.ct){const r=await sb.from("customers").select(CC_COLS+",updated_at").gt("updated_at",LV.ct).order("updated_at").limit(500);if(r.error)throw r.error;const rows=r.data||[];
+   if(rows.length){zipIdxBuild();try{rows.forEach(c=>{const o=byU[c.id];const n=custFrom(c,o?o.id:cust.length+1);custClean(n);if(o){const keep={id:o.id,pods:o.pods,weeks:o.weeks,next:o.next,delivered:o.delivered};Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,n,keep)}else{cust.push(n);byU[n.uuid]=n}})}finally{ZI=null}
+    LV.ct=rows[rows.length-1].updated_at;nc=rows.length;ch=1;try{ccClear()}catch(e){}}}
+  {const r=await sb.from("change_requests").select("requested_at",{count:"exact"}).eq("status","pending").order("requested_at",{ascending:false}).limit(1);
+   const sig=r.error?LV.rq:(r.count+"|"+((r.data||[])[0]||{}).requested_at);
+   if(LV.rq&&sig!==LV.rq){const rq=await fetchAllPar("change_requests","id,customer_id,payload,requested_at,effective_week",q=>q.eq("status","pending"));cust.forEach(c=>{delete c.next});rq.forEach(x=>{const c=byU[x.customer_id];if(c)c.next=Object.assign({},x.payload,{rid:x.id,ew:x.effective_week,at:new Date(x.requested_at).toLocaleDateString()})});ch=1}
+   LV.rq=sig}
+  if(LV.dt&&S.dSince){const dcols="order_id,customer_id,week_label,driver,delivered_at,changed_at,receipt_url,photo_urls,photo_paths,sb_boxes:snap->boxes,sb_letters:snap->letters";
+   const r=await sb.from("deliveries").select(dcols).gt("changed_at",LV.dt).order("changed_at").limit(1000);if(r.error)throw r.error;const ds=(r.data||[]).filter(d=>!d.delivered_at||d.delivered_at>=S.dSince);
+   if((r.data||[]).length)LV.dt=r.data[r.data.length-1].changed_at;
+   ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;const p=podFrom(d),i=(c.pods||[]).findIndex(x=>x.oid==p.oid);if(i>=0)c.pods[i]=p;else(c.pods=c.pods||[]).push(p);c.weeks=c.pods.map(q=>({w:q.k,on:true,got:"",req:"",pod:false,real:true,_p:q}))});
+   nd=ds.length;if(nd)ch=1}
+  LV.rows=(LV.rows||0)+nc+nd;
+  if(ch){try{billRelist()}catch(e){}LV.n++;LV.info=(nc?nc+" customer"+(nc==1?"":"s"):"")+(nc&&nd?", ":"")+(nd?nd+" deliver"+(nd==1?"y":"ies"):"");if(force||!lvTyping())render();else LV.pend=1}}
+ catch(e){LV.err=dberr(e)}finally{LV.busy=false;LV.at=Date.now()}}
+setInterval(()=>{liveTick(false);if(LV.pend&&!lvTyping()){LV.pend=0;render()}},10000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)liveTick(false)});
 async function loadDB(){
  S.loading=true;S.rerr="";render();
   try{
@@ -2262,14 +2292,11 @@ async function loadDB(){
   const rows=await custRows();
  
   cust.length=0;
-  rows.forEach((c,i)=>{const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
-   cust.push({id:i+1,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,rawPick:!!c.raw_pick,noSmsC:!!c.no_sms_cell,cin:c.cin||"",dob:c.dob||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
-    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})});
+  rows.forEach((c,i)=>cust.push(custFrom(c,i+1)));LV.ct=rows.reduce((m,c)=>c.updated_at&&c.updated_at>m?c.updated_at:m,"");
   const byU={};cust.forEach(c=>byU[c.uuid]=c);
   try{const {data}=await pSet;(data||[]).forEach(r=>{if(r.key=="timings")tmLoad(r.value);if(r.key=="box_settings"&&r.value&&typeof r.value=="object"){for(let n=1;n<=10;n++)if(Array.isArray(r.value[n])&&(r.value[n].length>=4&&r.value[n].length<=6)){const d5=SET[n][5];SET[n]=r.value[n].map(String);if(SET[n].length<5)SET[n][4]=SET[n][1];if(SET[n].length<6)SET[n][5]=d5}}if(r.key=="box_extra"&&r.value&&typeof r.value=="object")EXTRA=r.value;if(r.key=="allow_middleton")S.allowMid=r.value===true;if(r.key=="agency_info"&&Array.isArray(r.value))AGI.rows=r.value.map(x=>({code:String(x.code||""),name:String(x.name||""),phone:String(x.phone||""),ext:String(x.ext||""),email:String(x.email||""),note:String(x.note||"")}));if(r.key=="ccs_raw")S.ccsRaw=r.value!==false;if(r.key=="sms_ai_on")S.smsAi=r.value!==false;if(r.key=="ry_addr")S.ryAddr=r.value===true;if(r.key=="bill_split")S.bsplit=r.value||null;if(r.key=="cutoff_passed")S.cut=r.value===true;if(r.key=="next_week"&&typeof r.value=="string")S.nextWk=r.value})}catch(e){}
   try{const rq=await pReq;rq.forEach(r=>{const c=byU[r.customer_id];if(c)c.next=Object.assign({},r.payload,{rid:r.id,ew:r.effective_week,at:new Date(r.requested_at).toLocaleDateString()})})}catch(e){}
-  zipIdxBuild();try{
-  cust.forEach(c=>{const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}})}finally{ZI=null}
+  zipIdxBuild();try{cust.forEach(custClean)}finally{ZI=null}
   S.real=true;
  /* b675: start reading what was already sent as soon as the customers are in (S.real must be true first, or the read does nothing) (it used to wait until the dashboard was drawn) */
  try{const up=upages(S.user)||[];if(S.user&&(S.user.role=="owner"||up.indexOf("delivery")>=0||up.indexOf("delivery_prev")>=0)&&!DV.loaded&&!DV.ld){DV.ld=1;Promise.resolve().then(()=>loadSends()).then(()=>{if(S.view=="delivery"||S.view=="delivery_prev"||S.view=="dashboard")render()},e=>{DV.ld=0;DV.err="Could not start reading what was already sent ("+((e&&e.message)||e)+")";window.__lsErr=String(e&&e.stack||e)})}}catch(e){window.__lsErr0=String(e&&e.stack||e)}
@@ -2282,9 +2309,9 @@ async function loadDB(){
      Now: only this week + last week, without the copy, one page at a time. A card loads its own customer's deliveries (with copy)
      when opened; the customer-list week filter loads an older week only when it is picked. */
   try{const since=new Date(weekStart()-7*864e5).toISOString();S.dSince=since;S.dOld={};
-   const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,receipt_url,photo_urls,photo_paths,sb_boxes:snap->boxes,sb_letters:snap->letters",dord=q=>q.gte("delivered_at",since).order("delivered_at",{ascending:false,nullsFirst:false}).order("order_id",{ascending:true});let ds=await fetchAll("deliveries",dcols,dord);
+   const dcols="order_id,customer_id,week_label,driver,delivered_at,created_at:synced_at,changed_at,receipt_url,photo_urls,photo_paths,sb_boxes:snap->boxes,sb_letters:snap->letters",dord=q=>q.gte("delivered_at",since).order("delivered_at",{ascending:false,nullsFirst:false}).order("order_id",{ascending:true});let ds=await fetchAll("deliveries",dcols,dord);
    try{const dn=q=>q.is("delivered_at",null).gte("synced_at",since).order("order_id",{ascending:true});const d2=await fetchAll("deliveries",dcols,dn);ds=ds.concat(d2||[])}catch(e){}
-   ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;c.pods.push({oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.snap||(d.sb_boxes!=null||d.sb_letters!=null?{boxes:d.sb_boxes,letters:d.sb_letters}:null)})});cust.forEach(c=>{c.weeks=c.pods.map(p=>({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p}))});S.podsLoaded=true}catch(e){S.podsLoaded=false;S.podsErr="could not be read ("+dberr(e)+")."}
+   LV.dt=ds.reduce((m,d)=>d.changed_at&&d.changed_at>m?d.changed_at:m,"")||new Date().toISOString();ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;c.pods.push(podFrom(d))});cust.forEach(c=>{c.weeks=c.pods.map(p=>({w:p.k,on:true,got:"",req:"",pod:false,real:true,_p:p}))});S.podsLoaded=true}catch(e){S.podsLoaded=false;S.podsErr="could not be read ("+dberr(e)+")."}
  render()}}
 function banner(){
  if(!S.user)return "";
@@ -3780,6 +3807,7 @@ function tmSum(k,t){t=t||TM;
  if(k=="cut")return "Sunday "+tmH(t.cut.h);
  if(k=="dvsw")return TM_DAYS[t.dvsw.d]+" "+tmH(t.dvsw.h);
  if(k=="live")return t.live.on?TM_DAYS[t.live.d]+" "+tmH(t.live.h):"Manual (you approve it)";
+ if(k=="upd"){const u=t.upd,hm=x=>tmH(Math.floor(x)).replace(/ (am|pm)$/,(Math.round((x%1)*60)?":"+String(Math.round((x%1)*60)).padStart(2,"0"):"")+" $1");return u.on?"Every "+(u.sec<60?u.sec+" seconds":u.sec==60?"minute":(u.sec/60)+" minutes")+", not "+hm(u.nf)+"–"+hm(u.nt):"Off (refresh the page to see changes)"}
  if(k=="sms")return t.sms.on?TM_DAYS[t.sms.d]+" "+tmH(t.sms.h):"Manual (you press Send)";
  return ""}
 const TM_ROWS=[
@@ -3790,6 +3818,7 @@ const TM_ROWS=[
  ["cut","Change cut-off","Changes before it start the coming week, after it one week later.",()=>"Now: changes made before it start "+esc(nwk())+"."],
  ["dvsw","Delivery status switches to next week's list","Until then the Delivery status shows this week's list.",()=>""],
  ["live","New list goes live","Today you approve it and it goes live. A time here is saved only.",()=>TM.live.on?"Saved only: it will start working when the background job is built.":""],
+ ["upd","Screens update by themselves","Customers, changes for next week and PODs show on everyone's screen without refreshing. Only what changed is read.",()=>`${LV.at?"Last check on this screen: "+new Date(LV.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+(LV.info?" · last update: "+esc(LV.info):"")+(LV.err?" · problem: "+esc(LV.err):""):"Not checked yet on this screen."}<br><button style="margin-top:6px" onclick="event.stopPropagation();liveTick(true)">↻ Check now</button>`],
  ["sms","Sunday household text (Dataphone)","Today it goes out when you press Send. A time here is saved only.",()=>TM.sms.on?"Saved only: nothing is sent by itself yet. It will start working when the background job is built.":""]];
 function vTimings(){
  if(S.user.role!="owner")return `<div class="card"><p class="err">Only the owner can open this page.</p></div>`;
@@ -3825,6 +3854,8 @@ function tmPop(k){tmPopClose();const r=TM_ROWS.find(x=>x[0]==k);if(!r)return;let
  else if(k=="fx")b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${TM.fx.on?"checked":""}> <b>On</b></label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">From ${tmDaySel("tp_d",TM.fx.sd,1,6)} ${tmHourSel("tp_h",TM.fx.sh)} until the change cut-off (Sunday ${tmH(TM.cut.h)})</div>`;
  else if(k=="cut")b=`<div style="display:flex;gap:6px;align-items:center">Sunday ${tmHourSel("tp_h",TM.cut.h)}</div><p class="note">It decides which week a customer's change starts on. You will be asked to confirm.</p>`;
  else if(k=="dvsw")b=`<div style="display:flex;gap:6px;align-items:center">${tmDaySel("tp_d",TM.dvsw.d,0,6)} ${tmHourSel("tp_h",TM.dvsw.h)}</div><p class="note">You will be asked to confirm.</p>`;
+ else if(k=="upd"){const hh=(id,v)=>`<select id="${id}" style="width:auto;margin:0">${[...Array(48)].map((_,i)=>{const x=i/2;return `<option value="${x}"${x==v?" selected":""}>${tmH(Math.floor(x)).replace(/ (am|pm)$/,(i%2?":30":"")+" $1")}</option>`}).join("")}</select>`;
+  b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${TM.upd.on?"checked":""}> <b>On</b></label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">Every <select id="tp_s" style="width:auto;margin:0">${[[30,"30 seconds"],[60,"minute"],[120,"2 minutes"],[300,"5 minutes"]].map(o=>`<option value="${o[0]}"${o[0]==TM.upd.sec?" selected":""}>${o[1]}</option>`).join("")}</select></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Not at night: from ${hh("tp_nf",TM.upd.nf)} to ${hh("tp_nt",TM.upd.nt)}</div><p class="note">It never interrupts typing. Only what changed is read from the database.</p>`}
  else b=`<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="tp_on" style="width:auto" ${TM[k].on?"checked":""}> <b>Set a time</b></label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${tmDaySel("tp_d",TM[k].d,0,6)} ${tmHourSel("tp_h",TM[k].h)}</div><p class="note">Saved only. It does not run by itself yet; it will start working when the background job is built. Until then you do it by hand.</p>`;
  const o=document.createElement("div");o.id="tmpop";o.className="ov";o.onclick=e=>{if(e.target==o)tmPopClose()};
  o.innerHTML=`<div class="mod" style="max-width:560px;max-height:92vh;overflow:auto"><b style="font-size:17px">${r[1]}</b><p class="note">${r[2]}</p>${b}<p id="tp_err" class="err" style="display:none"></p><div class="bar" style="margin-top:12px"><button class="pri" onclick="tmPopSave('${k}')">Save</button><button onclick="tmPopClose()">Cancel</button></div></div>`;
@@ -3837,6 +3868,7 @@ async function tmPopSave(k){const g=id=>document.getElementById(id),n=id=>Number
  else if(k=="fx"){v.fx.on=g("tp_on").checked;v.fx.sd=n("tp_d");v.fx.sh=n("tp_h")}
  else if(k=="cut")v.cut.h=n("tp_h");
  else if(k=="dvsw"){v.dvsw.d=n("tp_d");v.dvsw.h=n("tp_h")}
+ else if(k=="upd"){v.upd={on:g("tp_on").checked,sec:n("tp_s"),nf:n("tp_nf"),nt:n("tp_nt")}}
  else{v[k].on=g("tp_on").checked;v[k].d=n("tp_d");v[k].h=n("tp_h")}
  const ch=[];if(k=="cut"&&v.cut.h!==TM.cut.h)ch.push("Change cut-off: "+tmSum("cut")+" → "+tmSum("cut",v)+". It decides which week a customer's change starts on.");
  if(k=="dvsw"&&(v.dvsw.d!==TM.dvsw.d||v.dvsw.h!==TM.dvsw.h))ch.push("Delivery status switches to next week's list: "+tmSum("dvsw")+" → "+tmSum("dvsw",v)+".");
@@ -3845,7 +3877,7 @@ async function tmPopSave(k){const g=id=>document.getElementById(id),n=id=>Number
 async function tmWrite(v,msg,only){S.tmMsg="";S.tmErr="";const old=JSON.parse(JSON.stringify(TM));
  const {error}=await sb.from("app_settings").upsert({key:"timings",value:v,updated_at:new Date().toISOString()});
  if(error){S.tmErr="Not saved: "+dberr(error);render();return}
- tmLoad(v);const LB={sync:"Delivery check (Scanovator)",bp:"BP check (OptimoRoute)",up:"Upstate check (OptimoRoute)",fx:"Apply waiting changes",cut:"Change cut-off",dvsw:"Delivery status switch",live:"New list goes live",sms:"Sunday household text"};
+ tmLoad(v);const LB={upd:"Screens update by themselves",sync:"Delivery check (Scanovator)",bp:"BP check (OptimoRoute)",up:"Upstate check (OptimoRoute)",fx:"Apply waiting changes",cut:"Change cut-off",dvsw:"Delivery status switch",live:"New list goes live",sms:"Sunday household text"};
  Object.keys(LB).forEach(k=>{const a=tmSum(k,old),b=tmSum(k,TM);if(a!==b)LG("Timings",LB[k],a,b)});
  S.tmMsg=msg||"Saved. The new times apply now, for everyone.";render()}
 async function tmReset(){if(!await uiConfirm("Put every time back to the usual ones (Scanovator hourly 9 am–9 pm Mon–Fri, BP and upstate hourly 1–9 pm Mon–Fri, waiting changes Friday 12 pm to the cut-off, cut-off Sunday 7 pm, delivery switch Friday 5 pm, New list and Sunday text manual)?"))return;await tmWrite(JSON.parse(JSON.stringify(TM_DEF)),"Back to the usual times.")}
@@ -5388,12 +5420,13 @@ const doSc=only?only=="sc":(!auto||tmDue("sync"));
  S.syncing=false;S.syncMsg="";if(auto){S.autoAt=Date.now()}else render()}
 /* ---- automatic delivery sync: Mon-Fri every hour from 9am to 9pm New York (OptimoRoute / BP only from 1pm), owner signed in, this week only ---- */
 /* ---- automatic timings (Settings > Timings): saved once in app_settings key "timings", same for everyone ---- */
-const TM_DEF={sync:{on:true,d:{1:{from:9,to:21,every:1},2:{from:9,to:21,every:1},3:{from:9,to:21,every:1},4:{from:9,to:21,every:1},5:{from:9,to:21,every:1}}},bp:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},up:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},fx:{on:true,sd:5,sh:12},cut:{h:19},dvsw:{d:5,h:17},live:{on:false,d:5,h:9},sms:{on:false,d:0,h:10}};
+const TM_DEF={sync:{on:true,d:{1:{from:9,to:21,every:1},2:{from:9,to:21,every:1},3:{from:9,to:21,every:1},4:{from:9,to:21,every:1},5:{from:9,to:21,every:1}}},bp:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},up:{on:true,d:{1:{from:13,to:21,every:1},2:{from:13,to:21,every:1},3:{from:13,to:21,every:1},4:{from:13,to:21,every:1},5:{from:13,to:21,every:1}}},fx:{on:true,sd:5,sh:12},cut:{h:19},dvsw:{d:5,h:17},live:{on:false,d:5,h:9},sms:{on:false,d:0,h:10},upd:{on:true,sec:60,nf:2,nt:8.5}};
 let TM=JSON.parse(JSON.stringify(TM_DEF));
 function tmLoad(v){try{if(!v||typeof v!="object")return;const n=JSON.parse(JSON.stringify(TM_DEF)),I=(x,a,b,d)=>{x=Number(x);return Number.isInteger(x)&&x>=a&&x<=b?x:d};
  for(const k of ["sync","bp","up"]){const x=v[k];if(x&&typeof x=="object"&&x.d&&typeof x.d=="object"){n[k].on=x.on!==false;n[k].d={};for(const d in x.d){const di=Number(d),z=x.d[d];if(Number.isInteger(di)&&di>=0&&di<=6&&z)n[k].d[di]={from:I(z.from,0,23,9),to:I(z.to,0,23,21),every:([0.25,0.5,0.75].indexOf(Number(z.every))>=0?Number(z.every):I(z.every,1,12,1))}}}}
  if(v.fx){n.fx.on=v.fx.on!==false;n.fx.sd=I(v.fx.sd,1,6,5);n.fx.sh=I(v.fx.sh,0,23,12)}
  if(v.cut)n.cut.h=I(v.cut.h,0,23,19);if(v.dvsw){n.dvsw.d=I(v.dvsw.d,0,6,5);n.dvsw.h=I(v.dvsw.h,0,23,17)}
+ if(v.upd){const u=v.upd,H=x=>{x=Number(x);return x>=0&&x<24&&Math.round(x*2)==x*2?x:null};n.upd.on=u.on!==false;n.upd.sec=[30,60,120,300].indexOf(Number(u.sec))>=0?Number(u.sec):60;n.upd.nf=H(u.nf)!=null?H(u.nf):2;n.upd.nt=H(u.nt)!=null?H(u.nt):8.5}
  for(const k of ["live","sms"])if(v[k]){n[k].on=v[k].on===true;n[k].d=I(v[k].d,0,6,n[k].d);n[k].h=I(v[k].h,0,23,n[k].h)}
  TM=n}catch(e){}}
 const TM_DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],tmH=h=>(h%12||12)+(h<12?" am":" pm");
