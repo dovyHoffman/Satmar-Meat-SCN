@@ -196,7 +196,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b822">
+<meta name="build" content="b823">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -1045,12 +1045,15 @@ function saveBoxSettings(){
   if(!v||v.split(" ").some(t=>!OKT.has(t)&&!(ci==5&&MNOK.has(t)))){bad="Household "+n+", "+FCOL[ci][1]+": use only A B C D E F G H 3 5 S M L"+(ci==5?" or MN1 MN2 MN3+":"")+" separated by spaces.";}
   nw[n].push(v)}}
  if(bad){S.err=bad;S.msg="";render();return}
+ bsCommit(nw)}
+/* b823: shared by Save box settings and "Make it real" (test box settings); resolves true when saved */
+function bsCommit(nw){return new Promise(done=>{
  S.bsD=null;
  const old0={};for(let n=1;n<=10;n++)old0[n]=SET[n].slice();
  let ch=0;for(let n=1;n<=10;n++)for(let ci=0;ci<6;ci++)if(SET[n][ci]!=nw[n][ci]){log.unshift({at:new Date().toLocaleString(),user:S.user.name,who:"Box settings",field:"Household "+n+" · "+FCOL[ci][1],o:SET[n][ci],n:nw[n][ci]});SET[n][ci]=nw[n][ci];ch++}
  if(ch&&sb){(async()=>{try{const ed={};for(let n=1;n<=10;n++)for(let ci=0;ci<6;ci++)if(old0[n][ci]!=SET[n][ci])ed[n+"_"+ci]=SET[n][ci];const g=await sb.from("app_settings").select("value").eq("key","box_settings").maybeSingle();const o={};for(let n=1;n<=10;n++){const sv=g&&g.data&&g.data.value&&Array.isArray(g.data.value[n])&&g.data.value[n].length>=4?g.data.value[n].map(String):old0[n].slice();while(sv.length<6)sv.push(old0[n][sv.length]);o[n]=sv}
-  Object.keys(ed).forEach(k=>{const p=k.split("_");o[p[0]][+p[1]]=ed[k]});const r=await sb.from("app_settings").upsert({key:"box_settings",value:o,updated_at:new Date().toISOString()});if(r.error)throw r.error;for(let n=1;n<=10;n++)SET[n]=o[n].slice();S.bsAt=Date.now();render()}catch(e){S.err="Box settings were changed here but NOT saved on the server: "+dberr(e);S.msg="";render()}})()}
- S.msg=ch?"Box settings saved ("+ch+" changed). The totals are updated.":"Nothing changed.";S.err="";render()}
+  Object.keys(ed).forEach(k=>{const p=k.split("_");o[p[0]][+p[1]]=ed[k]});const r=await sb.from("app_settings").upsert({key:"box_settings",value:o,updated_at:new Date().toISOString()});if(r.error)throw r.error;for(let n=1;n<=10;n++)SET[n]=o[n].slice();S.bsAt=Date.now();render();done(true)}catch(e){S.err="Box settings were changed here but NOT saved on the server: "+dberr(e);S.msg="";render();done(false)}})()}else done(true);
+ S.msg=ch?"Box settings saved ("+ch+" changed). The totals are updated.":"Nothing changed.";S.err="";render()})}
 function bgDef(){return BG.map(g=>({t:g[0],l:g[1].slice(),s:g[2]?1:0}))}
 function bgLay(){try{const l=JSON.parse(localStorage.getItem("sm_box_layout")||"null");if(Array.isArray(l)&&l.length){const all=new Set(LET),seen=new Set(),out=l.map(g=>({t:String(g.t),s:g.s?1:0,l:(g.l||[]).filter(x=>all.has(x)&&!seen.has(x)&&seen.add(x))}));
   LET.forEach(x=>{if(!seen.has(x)){if(!out.length)out.push({t:"Other",s:0,l:[]});out[out.length-1].l.push(x)}});return out}}catch(e){}return bgDef()}
@@ -2281,6 +2284,7 @@ async function liveTick(force){if(!sb||!S.user||!S.real||LV.busy)return;const u=
    if((r.data||[]).length)LV.dt=r.data[r.data.length-1].changed_at;
    ds.forEach(d=>{const c=byU[d.customer_id];if(!c)return;const p=podFrom(d),i=(c.pods||[]).findIndex(x=>x.oid==p.oid);if(i>=0)c.pods[i]=p;else(c.pods=c.pods||[]).push(p);c.weeks=c.pods.map(q=>({w:q.k,on:true,got:"",req:"",pod:false,real:true,_p:q}))});
    nd=ds.length;if(nd)ch=1}
+  if(NX.ld){try{if(await nxLoad(false))ch=1}catch(e){}}
   LV.rows=(LV.rows||0)+nc+nd;
   if(ch){try{billRelist()}catch(e){}LV.n++;LV.info=(nc?nc+" customer"+(nc==1?"":"s"):"")+(nc&&nd?", ":"")+(nd?nd+" deliver"+(nd==1?"y":"ies"):"");if(force||!lvTyping())render();else LV.pend=1}}
  catch(e){LV.err=dberr(e)}finally{LV.busy=false;LV.at=Date.now()}}
@@ -3255,7 +3259,18 @@ function nlPubSched(o){const j=JSON.stringify(o);if(j===NL.pubLast)return;NL.pub
 function nlSumLoad(){if(!S.real||!sb||S.nlS!==undefined)return;S.nlS=null;sb.from("app_settings").select("value").eq("key","newlist_summary").limit(1).then(r=>{S.nlS=(r.data&&r.data[0]&&r.data[0].value)||false;if(S.view=="dashboard"||S.view=="raw"){RW.nxC=null;render()}},()=>{S.nlS=false})}
 /* Dashboard card "New list · next week": worked out live (customers + pending Changes-page requests for next week). Box-settings popup = in-house testing only, kept in this browser, never saved to live data. */
 const nxLabel=()=>nwDate().toLocaleDateString("en-US",{month:"short",day:"numeric"});
-function NXT(){try{const t=JSON.parse(localStorage.getItem("nx_test")||"null");return t&&t[1]?t:null}catch(e){return null}}
+/* b823 (owner): one shared test for everyone (app_settings nx_test = {s:{1..10:[6]},by,at,base}); s=null = no test. Other screens get it within a minute (liveTick). */
+const NX={ld:0,s:null,by:"",at:"",base:null,u:""};try{localStorage.removeItem("nx_test")}catch(e){}
+function NXT(){if(!NX.ld&&sb&&S.user){NX.ld=1;nxLoad(true)}return NX.s&&NX.s[1]?NX.s:null}
+async function nxLoad(first){try{const r=await sb.from("app_settings").select("value,updated_at").eq("key","nx_test").maybeSingle();if(r.error)throw r.error;const u=r.data&&r.data.updated_at||"";if(!first&&u==NX.u)return false;NX.u=u;const v=r.data&&r.data.value||{};NX.s=v.s&&v.s[1]?v.s:null;NX.by=v.by||"";NX.at=v.at||"";NX.base=v.base||null;RW.nxC=null;render();return true}catch(e){return false}}
+async function nxPut(sv){const v={s:sv,by:S.user.name,at:new Date().toISOString(),base:sv?JSON.parse(JSON.stringify(SET)):null};const r=await sb.from("app_settings").upsert({key:"nx_test",value:v,updated_at:new Date().toISOString()});if(r.error)throw r.error;NX.s=sv;NX.by=v.by;NX.at=v.at;NX.base=v.base;RW.nxC=null;await nxLoad(true)}
+function nxDiff(t){const d=[];for(let n=1;n<=10;n++)for(const ci of [4,1,0,2,3,5])if(t[n]&&String(t[n][ci])!=String(SET[n][ci]))d.push("Household "+n+" · "+FCOL[ci][1]+": "+SET[n][ci]+" → "+t[n][ci]);return d}
+async function nxReal(){
+ if(!S.user||!/^(owner|admin)$/.test(S.user.role))return;const t=NXT();if(!t)return;const d=nxDiff(t);if(!d.length){S.msg="The test is the same as the real Box settings.";render();return}
+ let chg=false;if(NX.base)for(let n=1;n<=10;n++)if(NX.base[n]&&NX.base[n].join("|")!=SET[n].join("|"))chg=true;
+ if(!await uiConfirm("Change the real Box settings?\n\n"+d.join("\n")+"\n\nThis changes the boxes for all families from now on: box counts, box codes, labels and delivery files."+(chg?"\n\nNote: the real Box settings were changed after this test was made.":""),{ok:"Make it real",danger:true}))return;
+ const nw={};for(let n=1;n<=10;n++)nw[n]=t[n].map(String);
+ const ok=await bsCommit(nw);if(!ok)return;try{await nxPut(null)}catch(e){}S.nxPop=false;S.msg="The real Box settings were changed ("+d.length+" change"+(d.length==1?"":"s")+") and the test was cleared for everyone.";S.err="";render()}
 function nxCalc(ts){
  const keep={};for(let n=1;n<=10;n++)keep[n]=SET[n].slice();
  try{if(ts)for(let n=1;n<=10;n++)SET[n]=ts[n].slice();
@@ -3276,22 +3291,21 @@ const nxIdx=l=>{for(let g=0;g<NXO.length;g++){const i=NXO[g].indexOf(String(l));
 const nxSort=L=>L.slice().sort((a,b)=>{const x=nxIdx(a[0]),y=nxIdx(b[0]);return x[0]-y[0]||x[1]-y[1]});
 function nxOpen(){S.nxPop=true;render()}
 function nxClose(){S.nxPop=false;render()}
-function nxReset(){try{localStorage.removeItem("nx_test")}catch(e){}S.nxPop=false;S.nxErr="";render()}
+async function nxReset(){try{await nxPut(null);S.nxPop=false;S.nxErr=""}catch(e){S.nxErr="Not saved: "+dberr(e)}render()}
 function nxSave(){
  const nw={};let bad="";
  for(let n=1;n<=10;n++){nw[n]=[];for(let ci=0;ci<6;ci++){const v=document.getElementById("nx_"+n+"_"+ci).value.trim().replace(/\s+/g," ").toUpperCase();
   if(!v||v.split(" ").some(t=>!OKT.has(t)&&!(ci==5&&MNOK.has(t)))){bad="Household "+n+", "+FCOL[ci][1]+": use only A B C D E F G H 3 5 S M L"+(ci==5?" or MN1 MN2 MN3+":"")+" separated by spaces."}nw[n].push(v)}}
  if(bad){S.nxErr=bad;render();return}
  let same=true;for(let n=1;n<=10;n++)if(nw[n].join("|")!=SET[n].join("|"))same=false;
- try{if(same)localStorage.removeItem("nx_test");else localStorage.setItem("nx_test",JSON.stringify(nw))}catch(e){}
- S.nxErr="";S.nxPop=false;render()}
+ (async()=>{try{await nxPut(same?null:nw);S.nxErr="";S.nxPop=false}catch(e){S.nxErr="Not saved: "+dberr(e)}render()})()}
 function nxPopup(){
  const cur=NXT()||SET,rows=[1,2,3,4,5,6,7,8,9,10].map(n=>`<tr><td><b>${n}</b></td>${[4,1,0,2,3,5].map(ci=>`<td><input id="nx_${n}_${ci}" value="${esc(cur[n][ci])}" style="width:64px;font-size:11px;padding:2px 3px;font-weight:700;text-align:center"></td>`).join("")}</tr>`).join("");
  return `<div class="ov" style="z-index:60" onclick="if(event.target==this)nxClose()"><div class="mod" style="max-width:600px;width:96vw;padding:18px;max-height:92vh;overflow:auto"><div style="font-size:17px;font-weight:700">Box settings · test only</div>
- <p class="note">For in-house testing. What you type here only changes the numbers on this card, in this browser. It is never saved to the live box settings and changes no customer, label, delivery or billing.</p>
+ <p class="note">For testing. The test is shared: everyone sees these numbers on this card${NX.s?` (last saved by <b>${esc(NX.by)}</b>, ${esc(new Date(NX.at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}))})`:""}. It does not change the real Box settings, customers, labels, delivery or billing${S.user&&/^(owner|admin)$/.test(S.user.role)?" until you press <b>Make it real</b>":""}.</p>
  <div class="wrap"><table style="font-size:11px"><tr><th>HH</th>${[4,1,0,2,3,5].map(ci=>`<th>${FCOL[ci][1]}</th>`).join("")}</tr>${rows}</table></div>
  ${S.nxErr?`<p class="err">${esc(S.nxErr)}</p>`:""}
- <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="pri" onclick="nxSave()">Show these numbers</button><button onclick="nxReset()">Reset to live settings</button><button onclick="nxClose()">Close</button></div></div></div>`}
+ <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="pri" onclick="nxSave()">Show these numbers</button><button onclick="nxReset()">Reset to live settings</button>${NX.s&&S.user&&/^(owner|admin)$/.test(S.user.role)?`<button onclick="nxReal()" style="color:#b42318">Make it real</button>`:""}<button onclick="nxClose()">Close</button></div></div></div>`}
 /* b710: the dashboard works out next week's counts itself (saved draft + customer changes, company by company) - no need to open New list first */
 function nlDashSum(){
  const J=nlProj(!!(NL.W&&NL.W.next)),now=cust.filter(c=>c.active),list=[...J.P.values()],cn={},cx={};LET.forEach(l=>{cn[l]={};cx[l]={}});
@@ -3314,7 +3328,7 @@ function vNl(){if(!S.user||!/^(owner|admin|manager)$/.test(S.user.role)||!S.real
  const dl=(a,b)=>{const d=a-b;return d?`<span class="note" style="color:${d>0?"#067647":"#b42318"}">${d>0?"+":""}${d} vs now (${b.toLocaleString()})</span>`:""},kp=(l,x)=>`<div class="kpi"><span class="note">${l}</span><b>${x[0].toLocaleString()}</b>${dl(x[0],x[1])}</div>`;
  const at=LV?"live":pub0&&v.at?new Date(v.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"",cn=X.cnt||{},parts=[cn.food?cn.food+" food/type":"",cn.area?cn.area+" area":"",cn.mid?cn.mid+" Middleton":"",cn.addr?cn.addr+" new address":""].filter(Boolean);
  const chg=pub?"":`<p style="margin:8px 0 0"><a href="#" onclick="go('changes');return false" style="font-weight:600">${X.nreq?X.nreq+" change"+(X.nreq==1?"":"s")+" from the Changes page (since Sunday 7 pm)":"No changes from the Changes page yet"}</a>${parts.length?` <span class="note">· ${parts.join(" · ")}</span>`:""}</p>`;
- return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><h2>New list · next week (${esc(lab)})</h2>${S.user.role=="manager"?"":`<button onclick="nxOpen()" style="padding:4px 10px;font-size:12px;min-height:30px">Box settings (test)</button>`}</div>${ts?`<p style="margin:4px 0"><span class="tag" style="background:#fff4e5;color:#b54708;border:1px solid #f7c98b">Using your test box settings</span> <button onclick="nxReset()" style="padding:2px 8px;font-size:12px;min-height:26px">Reset</button></p>`:""}${mg?(pub?`<p class="note" style="color:#067647;font-weight:600">✓ Includes the new list from the owner${at?" (updated "+esc(at)+")":""}. Box counts only.</p>`:`<p class="note" style="color:#b42318;font-weight:600">The new list is NOT in these numbers yet (the owner has not published it). These are today's customers plus requested changes.</p>`):`<p class="note">Read only. ${pub?"Numbers from the list the owner is preparing"+(at?" (updated "+esc(at)+")":""):"Live numbers: today's customers plus the changes on the Changes page for next week"}. Nothing here changes customers or billing.</p><div class="kpis">${kp("Families",X.fam)}${kp("People",X.ppl)}${kp("Box",X.box)}${kp("Meals",X.meals)}</div>${chg}`}${(X.L||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${nxSort(X.L).map((x,i,A)=>{const g=nxGrp(x[0]),nw=i&&nxIdx(A[i-1][0])[0]!=nxIdx(x[0])[0];return `<div style="border:1px solid ${g};background:color-mix(in srgb,${g} 16%,transparent);border-radius:10px;padding:5px 12px;text-align:center;min-width:56px"><div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">${esc(x[0])}</div><div style="font-size:19px;font-weight:700;line-height:1.15">${(+x[1]).toLocaleString()}</div>${x[1]!==x[2]?`<div style="font-size:11px;color:${x[1]>x[2]?"#067647":"#b42318"}">${x[1]>x[2]?"+":""}${x[1]-x[2]}</div>`:""}</div>`}).join("")}</div>`:""}${S.nxPop?nxPopup():""}</div>`}
+ return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><h2>New list · next week (${esc(lab)})</h2>${S.user.role=="manager"?"":`<button onclick="nxOpen()" style="padding:4px 10px;font-size:12px;min-height:30px">Box settings (test)</button>`}</div>${ts?`<p style="margin:4px 0"><span class="tag" style="background:#fff4e5;color:#b54708;border:1px solid #f7c98b">Using test box settings${NX.by?" (by "+esc(NX.by)+", "+esc(new Date(NX.at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}))+")":""}</span> <button onclick="nxReset()" style="padding:2px 8px;font-size:12px;min-height:26px">Reset</button>${S.user&&/^(owner|admin)$/.test(S.user.role)?` <button onclick="nxReal()" style="padding:2px 8px;font-size:12px;min-height:26px;color:#b42318">Make it real</button>`:""}</p>`:""}${mg?(pub?`<p class="note" style="color:#067647;font-weight:600">✓ Includes the new list from the owner${at?" (updated "+esc(at)+")":""}. Box counts only.</p>`:`<p class="note" style="color:#b42318;font-weight:600">The new list is NOT in these numbers yet (the owner has not published it). These are today's customers plus requested changes.</p>`):`<p class="note">Read only. ${pub?"Numbers from the list the owner is preparing"+(at?" (updated "+esc(at)+")":""):"Live numbers: today's customers plus the changes on the Changes page for next week"}. Nothing here changes customers or billing.</p><div class="kpis">${kp("Families",X.fam)}${kp("People",X.ppl)}${kp("Box",X.box)}${kp("Meals",X.meals)}</div>${chg}`}${(X.L||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${nxSort(X.L).map((x,i,A)=>{const g=nxGrp(x[0]),nw=i&&nxIdx(A[i-1][0])[0]!=nxIdx(x[0])[0];return `<div style="border:1px solid ${g};background:color-mix(in srgb,${g} 16%,transparent);border-radius:10px;padding:5px 12px;text-align:center;min-width:56px"><div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">${esc(x[0])}</div><div style="font-size:19px;font-weight:700;line-height:1.15">${(+x[1]).toLocaleString()}</div>${x[1]!==x[2]?`<div style="font-size:11px;color:${x[1]>x[2]?"#067647":"#b42318"}">${x[1]>x[2]?"+":""}${x[1]-x[2]}</div>`:""}</div>`}).join("")}</div>`:""}${S.nxPop?nxPopup():""}</div>`}
 function nlProdView(){
  const H=esc,useDraft=NL.useDraft!==false&&!!nlDD(),J=nlProj(useDraft),now=cust.filter(c=>c.active),list=[...J.P.values()];
  const cn={},cx={};LET.forEach(l=>{cn[l]={};cx[l]={}});
