@@ -1083,13 +1083,14 @@ function dstart(e,id){S.dragId=id;try{e.dataTransfer.setData("text/plain",id);e.
 function ddrop(e,id){e.preventDefault();const from=S.dragId;S.dragId=null;if(!from||from==id)return;const o=dcur(),i=o.indexOf(from);o.splice(i,1);o.splice(o.indexOf(id)+(i<o.indexOf(id)?1:0),0,from);const l=dlay();l.order=o;dsave(l);render()}
 function dreset(){try{localStorage.removeItem("sm_dash_layout")}catch(e){}render()}
 function dashCost(){
+ if(KC.v==null){KC.v={};kcLoad()}
  if(!RW.ok){rwLoad();return `<div class="card"><h2>Box cost</h2><p class="note">Loading…</p></div>`}
  /* b797 (owner): every box has a Budget per box, editable here by the owner and Admins (kept for the next weeks, in the box types).
     Cost per box = the priced items when the box has them, otherwise the budget. Middleton boxes added. Grand total for the week. */
  const m0=RW.mode,ed=!!(S.user&&(S.user.role=="owner"||S.user.role=="admin"));let out="",gN=0,gT=0;
  const GR=[["raw","Raw / grocery",["A","B","C","D","Bc"]],["raw","Meals",["H","F","E","3"]],["raw","Middleton",["MN1","MN2","MN3+"]],["meat","Meat",["S","M","L","Sc","Mc","Lc"]]];
  try{GR.forEach(g=>{RW.mode=g[0];const w=rwCurrent();if(!w)return;const c=rwCalc(w.id);
-  let nb=0,tc=0,any=0;const rows=g[2].filter(k=>c.eff(k)>0).map(k=>{any=1;const n=c.eff(k),pb=c.perBox[k]||0,x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+(RW.types[k]||{}).budget:null),cost=pb||bud||0;nb+=n;tc+=n*cost;
+  let nb=0,tc=0,any=0;const rows=g[2].filter(k=>c.eff(k)>0).map(k=>{any=1;const n=c.eff(k),kcv=(KC_BOX.includes(k)&&KC.v)?kcGet(w,k):null,pb=(c.perBox[k]||0)+(kcv||0),x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+(RW.types[k]||{}).budget:null),cost=pb||bud||0;nb+=n;tc+=n*cost;
    const bcell=ed?`<input id="dcb_${esc(k).replace(/\W/g,"_")}" data-keepv="1" inputmode="decimal" value="${bud==null?"":bud}" placeholder="$" style="width:72px;margin:0;text-align:right;padding:4px 6px" onchange="dcBud('${esc(k)}',this.value,${w.id})">`:(bud==null?`<span class="note">–</span>`:rwMoney(bud));
    const ccell=pb?rwMoney(pb)+(bud!=null?` <span title="${pb>bud?"over budget":"under budget"}" style="color:${pb>bud?"var(--bad,#b42318)":"var(--ok,#067647)"}">${pb>bud?"▲":"▼"}</span>`:""):bud!=null?`${rwMoney(bud)} <span class="note">bdg</span>`:`<span class="note" style="color:var(--bad,#b42318)">no price</span>`;
    return `<tr><td><span class="tag">${esc(k)}</span></td><td style="text-align:right">${rwN(n,0)}</td><td style="text-align:right">${bcell}</td><td style="text-align:right">${ccell}</td><td style="text-align:right"><b>${rwMoney(n*cost)}</b></td></tr>`}).join("");
@@ -4438,7 +4439,34 @@ async function rwLibSave(id){
  Object.assign(li,p);RW.msg="Saved "+li.name+".";RW.err="";RW.err="";render()}
 /* ---------- screens ---------- */
 const mTabs=(ex)=>{const t=mTabsFor(S.user);return t.length>1?`<div class="bar" style="margin-bottom:8px;align-items:center">${t.map(x=>`<button class="${S.view==x[0]?"pri":""}" onclick="go('${x[0]}')">${x[1]}</button>`).join("")}${ex?`<span style="margin-left:auto">${ex}</span>`:""}</div>`:(ex?`<div class="bar" style="margin-bottom:8px;justify-content:flex-end">${ex}</div>`:"")};
-const vKitchen=()=>`<div class="card"><h2>Kitchen menu</h2><p class="note">Coming soon. The kitchen menu will be built here.</p></div>`;
+/* b814 (owner): Kitchen page = the cost of the kitchen boxes (H, F, E, 3) per week. Kitchen cost is typed per week (app_settings "kitchen_cost");
+   F and E also carry their grocery items, priced in the Raw menu. Cost / box = grocery part + kitchen cost. The Dashboard Box cost uses it. */
+const KC={wid:null,v:null,busy:false};const KC_BOX=["H","F","E","3"];
+async function kcLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","kitchen_cost").maybeSingle();KC.v=(r.data&&r.data.value)||{}}catch(e){KC.v=KC.v||{}}render()}
+const kcWk=w=>w&&w.week_date?String(w.week_date).slice(0,10):"";
+const kcGet=(w,k)=>{const o=KC.v&&KC.v[kcWk(w)];return o&&o[k]!=null&&o[k]!==""?+o[k]:null};
+function kcPrev(w,k){const ws=RW.weeks.filter(x=>x.week_date&&kcWk(x)<kcWk(w)).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)));for(const x of ws){const v=kcGet(x,k);if(v!=null)return v}return null}
+async function kcSet(wid,k,val){const w=RW.weeks.find(x=>x.id==wid);if(!w||KC.busy)return;const v=String(val).trim()===""?null:rwNum(val);KC.busy=true;
+ try{const r0=await sb.from("app_settings").select("value").eq("key","kitchen_cost").maybeSingle();const all=(r0.data&&r0.data.value)||{},d=kcWk(w);all[d]=all[d]||{};if(v==null)delete all[d][k];else all[d][k]=v;
+  const u=await sb.from("app_settings").upsert({key:"kitchen_cost",value:all,updated_at:new Date().toISOString()});if(u.error)throw u.error;KC.v=all;try{LG("Kitchen cost","Box "+k+" · week "+esc(w.label),"",v==null?"none":"$"+v)}catch(e){}}
+ catch(e){S.err="Kitchen cost not saved: "+dberr(e)}KC.busy=false;render()}
+function kcRows(w){const m0=RW.mode;RW.mode="raw";let c;try{c=rwCalc(w.id)}finally{RW.mode=m0}
+ return KC_BOX.map(k=>{const n=c.eff(k)||0,gp=c.perBox[k]||0,kc=kcGet(w,k),x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+(RW.types[k]||{}).budget:null);return {k,n,gp,kc,cost:(kc!=null||gp)?(gp+(kc||0)):null,bud}})}
+function vKitchen(){if(!RW.ok){rwLoad();return `<div class="card"><h2>Kitchen</h2><p class="note">Loading…</p></div>`}if(KC.v==null){KC.v={};kcLoad()}
+ const ed=!!(S.user&&(S.user.role=="owner"||S.user.role=="admin")),m0=RW.mode;RW.mode="raw";const cur=rwCurrent();RW.mode=m0;
+ const ws=RW.weeks.filter(w=>w.week_date&&/^\d/.test(w.label||"")).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)));if(!KC.wid&&cur)KC.wid=cur.id;const w=ws.find(x=>x.id==KC.wid)||cur||ws[0];
+ if(!w)return `<div class="card"><h2>Kitchen</h2><p class="note">No week yet.</p></div>`;
+ const R=kcRows(w),past=rwPast(w);let nb=0,tot=0;
+ const rows=R.map(x=>{nb+=x.n;tot+=x.n*(x.cost||x.bud||0);const hint=x.kc==null?kcPrev(w,x.k):null;
+  const kin=ed?`<input id="kc_${x.k}" data-keepv="1" inputmode="decimal" value="${x.kc==null?"":x.kc}" placeholder="${hint!=null?"last "+hint:"$"}" style="width:90px;margin:0;text-align:right;padding:5px 7px" onchange="kcSet(${w.id},'${x.k}',this.value)">${hint!=null&&x.kc==null?` <button style="padding:3px 8px;font-size:12px" title="Use last week's cost" onclick="kcSet(${w.id},'${x.k}',${hint})">use ${rwMoney(hint)}</button>`:""}`:(x.kc==null?`<span class="note">–</span>`:rwMoney(x.kc));
+  const bin=ed?`<input id="kcb_${x.k}" data-keepv="1" inputmode="decimal" value="${x.bud==null?"":x.bud}" placeholder="$" style="width:72px;margin:0;text-align:right;padding:5px 7px" onchange="dcBud('${x.k}',this.value,${w.id})">`:(x.bud==null?"–":rwMoney(x.bud));
+  const cc=x.cost!=null?rwMoney(x.cost)+(x.bud!=null?` <span title="${x.cost>x.bud?"over budget":"under budget"}" style="color:${x.cost>x.bud?"var(--bad,#b42318)":"var(--ok,#067647)"}">${x.cost>x.bud?"▲":"▼"}</span>`:""):`<span class="note" style="color:var(--bad,#b42318)">no cost yet</span>`;
+  return `<tr><td><span class="tag">${x.k}</span></td><td style="text-align:right">${rwN(x.n,0)}</td><td style="text-align:right">${x.gp?rwMoney(x.gp):`<span class="note">–</span>`}</td><td style="text-align:right;white-space:nowrap">${kin}</td><td style="text-align:right"><b>${cc}</b></td><td style="text-align:right">${bin}</td><td style="text-align:right"><b>${rwMoney(x.n*(x.cost||0))}</b></td></tr>`}).join("");
+ return `<div class="card dccard"><div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Kitchen box cost</h2><select onchange="KC.wid=+this.value;render()" style="max-width:220px;margin:0">${ws.map(x=>`<option value="${x.id}"${x.id==w.id?" selected":""}>Week ${esc(x.label)}${cur&&x.id==cur.id?" (this week)":""}</option>`).join("")}</select></div>
+ <p class="note">Type what the <b>kitchen</b> part of one box costs this week. F and E also have grocery items: their price comes from the Raw menu by itself. Cost / box = grocery part + kitchen cost. ${past?"<b>This week is over</b>: what you saved stays.":""}</p>
+ <div class="wrap dcw"><table class="dct"><tr><th>Box</th><th style="text-align:right">Boxes</th><th style="text-align:right">Grocery part</th><th style="text-align:right">Kitchen cost</th><th style="text-align:right">Cost/box</th><th style="text-align:right">Budget</th><th style="text-align:right">Total</th></tr>${rows}
+ <tr><td><b>Total</b></td><td style="text-align:right"><b>${rwN(nb,0)}</b></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${rwMoney(R.reduce((t,x)=>t+x.n*(x.cost||0),0))}</b></td></tr></table></div>
+ <p class="note">The Dashboard's Box cost card uses these costs for H, F, E and 3. ▼ under budget · ▲ over budget.</p></div>`}
 function vRawM(m){RW.mode=m;return vRaw()}
 function vRaw(){
  if(!sb||!S.user)return `<div class="card"><h2>Raw Menu</h2><p class="note">Sign in to use the Raw Menu.</p></div>`;
