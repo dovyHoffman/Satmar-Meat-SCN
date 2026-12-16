@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b834">
+<meta name="build" content="b835">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2368,7 +2368,12 @@ function delTag(c,off){const w=weekDel(c,off);
 function combos(a,k){if(k<=0)return [[]];if(a.length<k)return [];const h=a[0],t=a.slice(1);return combos(t,k-1).map(x=>[h].concat(x)).concat(combos(t,k))}
 function codeOf(c,p){const sn=p.snap;return String(sn&&sn.food?codesFor(sn.food,sn.hh||c.hh,AREAL[sn.area]||"Lee",sn.mid,sn.base||c.base):cdOf(c)).trim()}
 function weekList(c,p){const k=+wkStartOf(podTime(p));return (c.pods||[]).filter(x=>podTime(x)&&+wkStartOf(podTime(x))==k).sort((a,b)=>podTime(a)-podTime(b))}
+/* b835 (owner): BP / upstate deliveries (OptimoRoute) come without box letters: take them from that week's delivery file (Previous deliveries) */
+function sendLetters(c,p){const A=c&&c.uuid&&CSND[c.uuid];if(!A||!A.length||!p)return "";const t=podTime(p);if(!t)return "";const w=+wkStartOf(t);
+ const L=A.filter(x=>{const m=String(x.delivery_date).split("-");return +wkStartOf(new Date(+m[0],+m[1]-1,+m[2],12))==w}).map(x=>({t:String(x.line&&x.line["case description"]||"").split(/[,\s]+/).filter(Boolean),at:String(x.created_at||"")})).filter(x=>x.t.length);
+ if(!L.length)return "";const b=p.snap&&p.snap.boxes>0?+p.snap.boxes:0;L.sort((a,z)=>((b&&z.t.length==b)-(b&&a.t.length==b))||z.at.localeCompare(a.at));return L[0].t.join(" ")}
 function lettersOf(c,p){
+ if(p&&!(p.snap&&p.snap.letters)){const sl=sendLetters(c,p);if(sl)return {t:sl,sure:true}}
  const list=weekList(c,p),toks=codeOf(c,p).split(/\s+/).filter(Boolean),pool=toks.slice(),out={};
  list.forEach(x=>{const l=x.snap&&x.snap.letters;if(l){out[x.oid]={t:l,sure:true};l.split(/\s+/).forEach(z=>{const i=pool.indexOf(z);if(i>=0)pool.splice(i,1)})}});
  list.forEach(x=>{if(out[x.oid])return;const b=x.snap&&x.snap.boxes>0?x.snap.boxes:Math.max(1,Math.floor(toks.length/list.length));
@@ -5515,7 +5520,7 @@ setInterval(()=>{try{if(!S.user||S.user.role!="owner"||S.syncing||!autoOn()||!au
 /* ---- deliveries shown from the database ---- */
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}   // last Monday 00:00 (the delivery week is Monday to Friday)
 function dlv(c){
- const w=weekDel(c),ps=w.ps.slice().sort((a,b)=>a.ts-b.ts);
+ csndLoad(c);const w=weekDel(c),ps=w.ps.slice().sort((a,b)=>a.ts-b.ts);
  if(!ps.length)return `<div class="dlvrow"><div class="dlvh"><b>Delivery this week</b><span class="ctag t-no">${c.active===false?"Not active · not on this week's list":"Not yet"}</span></div></div>`;
  const head=w.state=="part"?`<span class="ctag t-part">${w.got} of ${w.need} boxes delivered</span>`:`<span class="ctag t-ok">${w.need>1?"All "+w.need+" boxes delivered":"Delivered"}</span>`;
  return `<div class="dlvrow ${w.state=="part"?"part":""}"><div class="dlvh"><b>Delivery this week${ps.length>1?" ("+ps.length+")":""}</b>${head}</div>`+ps.map(p=>{const has=p.links.length||(p.paths||[]).some(x=>x&&x!="-");
