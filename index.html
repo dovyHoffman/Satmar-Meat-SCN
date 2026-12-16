@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b843">
+<meta name="build" content="b844">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2128,6 +2128,14 @@ function openPw(first){
   if(error){btn.disabled=false;er.textContent=dberr(error);return}
   d.remove();S.msg=first?"Your password was saved. Next time sign in with your email "+em+" and this password.":"Your password was saved.";S.err="";render()}}
 const WN=[
+["dn16","Dec 16","Customers → Changes: new Driver notes tab. Every delivery note the driver wrote in Scanovator, with the customer. Click a line to fix the customer in a pop-up, then press Fixed / updated."],
+["dnc16","Dec 16","Customer card: the driver's note from Scanovator shows in Delivery this week (on the right) and in Past weeks, only when there is one."],
+["es16","Dec 16","Lee and Bedford: the delivery notes are translated to Spanish (shown right under Delivery notes, can be corrected). The labels for Lee and Bedford print the notes in Spanish."],
+["pw16","Dec 16","Customer card, Past weeks: the menu, type and household of each week come from that week's delivery files (Previous deliveries). Only deliveries on those files are shown."],
+["bp16","Dec 16","BP and upstate deliveries now show which boxes were delivered (D A L, C …)."],
+["rc16","Dec 16","Receipt is now a button with a receipt icon, next to View photo."],
+["sv16","Dec 16","Save changes for next week shows a short green message: Updated to … · updated for next week."],
+["mbs16","Dec 16","Meat Billing → Accounts: search by invoice number too."],
 ["mpdf","Dec 14","Menu print: a ⬇ PDF button to save the menu as a file, and a Boxes to prepare line at the bottom."],
 ["tcs","Nov 29","New list: two-case families now have their own Two cases box (ticked by default), so Approve sets their household and type from the list. A red warning shows when any two-case family differs from the list."],
 ["rcv","Nov 29","Raw · Items: a Received checkbox on every item, and Print on the Order tab is now a dropdown with a vendor search."],
