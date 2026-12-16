@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
           const delivered = nyIso(o.actually_delivered) || ((o.photos || []).length && o.createdAtIso ? new Date(o.createdAtIso).toISOString() : null);
           rows.push({
             order_id: String(o.order_id), customer_id: c.id, week_label: label(delivered || o.createdAtIso), driver: String(o.driver_name || o.driver_string || ""),
-            delivered_at: delivered, route_started: nyIso(o.route_started), receipt_url: o.receipt_url ? https(o.receipt_url) : "",
+            delivered_at: delivered, route_started: nyIso(o.route_started), receipt_url: o.receipt_url ? https(o.receipt_url) : "", driver_note: String(o.driver_notes || "").trim().slice(0, 500),
             photo_urls: (o.photos || []).map(String).filter(Boolean).map(https), synced_at: new Date().toISOString(),
             snap: { food: c.food, hh: c.hh, area: c.area, mid: c.middleton, base: c.base, boxes: letters ? letters.split(" ").length : (Number(o.total_boxes) || 0), ...(letters ? { letters } : {}) },
           });
@@ -255,7 +255,7 @@ Deno.serve(async (req) => {
         const delivered = nyIso(o.actually_delivered) || ((o.photos || []).length && o.createdAtIso ? new Date(o.createdAtIso).toISOString() : null);
         rows.push({
           order_id: String(o.order_id), customer_id: c.id, week_label: label(delivered || o.createdAtIso), driver: String(o.driver_name || o.driver_string || ""),
-          delivered_at: delivered, route_started: nyIso(o.route_started), receipt_url: o.receipt_url ? https(o.receipt_url) : "",
+          delivered_at: delivered, route_started: nyIso(o.route_started), receipt_url: o.receipt_url ? https(o.receipt_url) : "", driver_note: String(o.driver_notes || "").trim().slice(0, 500),
           photo_urls: (o.photos || []).map(String).filter(Boolean).map(https), synced_at: new Date().toISOString(),
           snap: { food: c.food, hh: c.hh, area: c.area, mid: c.middleton, base: c.base, boxes: letters ? letters.split(" ").length : (Number(o.total_boxes) || 0), ...(letters ? { letters } : {}) },
         });
@@ -825,7 +825,7 @@ Deno.serve(async (req) => {
             const row: any = {
               order_id: oid, customer_id: c.id, week_label: label(delivered),
               driver: String(o.driver_name || o.driver_string || ""), delivered_at: delivered, route_started: nyIso(o.route_started),
-              receipt_url: o.receipt_url ? https(o.receipt_url) : "", photo_urls: urls, synced_at: new Date().toISOString(),
+              receipt_url: o.receipt_url ? https(o.receipt_url) : "", driver_note: String(o.driver_notes || "").trim().slice(0, 500), photo_urls: urls, synced_at: new Date().toISOString(),
               photo_paths: ((h && h.photo_paths) || []).slice(0, urls.length),
               snap: h && h.snap ? h.snap : { food: c.food, hh: c.hh, area: c.area, mid: c.middleton, base: c.base, boxes: letters ? letters.split(" ").length : (Number(o.total_boxes) || 0), ...(letters ? { letters } : {}) },
             };
@@ -963,7 +963,7 @@ Deno.serve(async (req) => {
             week_label: label(delivered || o.createdAtIso),
             driver: String(o.driver_name || o.driver_string || ""),
             delivered_at: delivered, route_started: nyIso(o.route_started),
-            receipt_url: o.receipt_url ? https(o.receipt_url) : "",
+            receipt_url: o.receipt_url ? https(o.receipt_url) : "", driver_note: String(o.driver_notes || "").trim().slice(0, 500),
             photo_urls: (o.photos || []).map(String).filter(Boolean).map(https), synced_at: new Date().toISOString(),
             snap: { food: c.food, hh: c.hh, area: c.area, mid: c.middleton, base: c.base, boxes: letters ? letters.split(" ").length : (Number(o.total_boxes) || 0), ...(letters ? { letters } : {}) },   // what the customer had when it was delivered
           });
