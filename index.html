@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b838">
+<meta name="build" content="b839">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -317,7 +317,7 @@ function rwResume(nv){const rs=JSON.parse(sessionStorage.getItem("resume")||"nul
  S.view=rs.view;S.sel=rs.sel||null;if(rs.b)S.b=rs.b;if(rs.rw)Object.assign(RW,rs.rw)}
 function rwStick(){const t=document.querySelector(".rwwrap>.rwtop");document.documentElement.style.setProperty("--rwtop",(t&&getComputedStyle(t).position=="sticky"?t.offsetHeight:0)+"px")}
 addEventListener("resize",()=>{try{rwStick()}catch(e){}});
-function render(){
+function render(){setTimeout(()=>{const P=document.getElementById("cpop"),A=document.activeElement;if(S.cardPop&&P&&!(A&&P.contains(A)&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName)))cpPaint()},0);
  const u=S.user,app=document.getElementById("app");
  let keep=null;try{const ae=document.activeElement;if(ae&&app.contains(ae)&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!="checkbox"&&ae.type!="radio"&&(ae.id||ae.placeholder))keep={id:ae.id,ph:ae.placeholder,v:S.view,s:ae.selectionStart,e:ae.selectionEnd,val:ae.value,kv:ae.dataset.keepv}}catch(e){}
  document.body.classList.toggle("anon",!u);
@@ -4206,7 +4206,32 @@ async function cancelNext(id){
  if(error){S.err="Not cancelled: "+dberr(error);S.msg="";render();return}
  c.next=null;S.msg="Cancelled.";S.err="";render()}
 S.cf=S.cf||{q:"",by:"",ty:"",fr:"",to:""};
-function vChanges(){
+/* b839 (owner): Customers > Changes > Driver notes: every delivery with a driver's note (Scanovator). Click a line = the customer card in a pop-up;
+   "Fixed / updated" marks it (shared, app_settings dn_done). */
+const DND={v:null,ld:0};
+async function dnLoad(){if(DND.ld)return;DND.ld=1;try{const r=await sb.from("app_settings").select("value").eq("key","dn_done").maybeSingle();DND.v=(r.data&&r.data.value)||{}}catch(e){DND.v={}}render()}
+function dnList(){const o=[];cust.forEach(c=>(c.pods||[]).forEach(p=>{if(p.dn)o.push({c,p})}));return o.sort((a,b)=>(b.p.ts||0)-(a.p.ts||0))}
+function dnOpenN(){const V=DND.v||{};return dnList().filter(x=>!V[x.p.oid]).length}
+async function dnMark(oid,on){if(!S.user||S.user.role=="manager")return;try{const r=await sb.from("app_settings").select("value").eq("key","dn_done").maybeSingle();const v=Object.assign({},(r.data&&r.data.value)||{});if(on)v[oid]={by:S.user.name,at:new Date().toISOString()};else delete v[oid];
+ const w=await sb.from("app_settings").upsert({key:"dn_done",value:v,updated_at:new Date().toISOString()});if(w.error)throw w.error;DND.v=v;if(on)uiToast("✓ Marked fixed / updated",false,2500)}catch(e){uiToast("Not saved: "+dberr(e),true)}render()}
+function vDnotes(){if(!DND.ld)dnLoad();const V=DND.v||{},F=S.dnf||(S.dnf={q:"",st:"open"}),q=(F.q||"").toLowerCase().trim(),qd=q.replace(/\D/g,""),mg=S.user.role=="manager";
+ const all=dnList(),rows=all.filter(x=>{const d=!!V[x.p.oid];if(F.st=="open"&&d)return false;if(F.st=="done"&&!d)return false;if(!q)return true;const c=x.c,h=(c.name+" "+c.ref+" "+(c.addr||"")+" "+(c.apt||"")+" "+x.p.dn).toLowerCase();return h.indexOf(q)>=0||(qd.length>=4&&String((c.phone||"")+(c.cell||"")).replace(/\D/g,"").indexOf(qd)>=0)});
+ rows.sort((a,b)=>(!!V[a.p.oid])-(!!V[b.p.oid])||(b.p.ts||0)-(a.p.ts||0));
+ const st=(k,l)=>`<button class="${F.st==k?"pri":""}" onclick="S.dnf.st='${k}';render()">${l}</button>`;
+ return `<div class="card"><h2>Driver notes <span class="note" style="font-weight:400">· ${all.filter(x=>!V[x.p.oid]).length} open · ${all.length} in all</span></h2>
+ <div class="bar" style="flex-wrap:wrap;gap:6px"><input placeholder="Search name, ID, address, phone or note" value="${esc(F.q||"")}" oninput="S.dnf.q=this.value;clearTimeout(S.dnT);S.dnT=setTimeout(()=>{render();const i=document.querySelector('#app input[placeholder^=\'Search name, ID, address, phone or note\']');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="flex:1;min-width:200px">${st("open","Open")}${st("done","Fixed")}${st("all","All")}</div>
+ ${DND.v===null?'<p class="note">Loading…</p>':rows.length?`<div class="wrap"><table><tr><th>Note</th><th>Customer</th><th>ID</th><th>Address</th><th>Phone</th><th></th></tr>${rows.map(x=>{const c=x.c,d=V[x.p.oid];return `<tr style="cursor:pointer${d?";opacity:.55":""}" onclick="cpShow(${c.id})"><td style="font-style:italic">📝 “${esc(x.p.dn)}”</td><td><b>${esc(c.name)}</b></td><td>${esc(c.ref)} · ${esc(c.agency)}</td><td>${esc(c.addr||"")}${c.apt?", "+esc(c.apt):""}</td><td style="white-space:nowrap">${esc(c.phone||c.cell||"")}</td><td style="white-space:nowrap" onclick="event.stopPropagation()">${d?`<span class="note">✓ ${esc(d.by)} · ${esc(new Date(d.at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}))}</span>${mg?"":` <button onclick="dnMark('${esc(x.p.oid)}',false)">Undo</button>`}`:(mg?"":`<button class="pri" onclick="dnMark('${esc(x.p.oid)}',true)">✓ Fixed / updated</button>`)}</td></tr>`}).join("")}</table></div>`:`<p class="note">${all.length?"Nothing here with these filters.":"No driver notes yet."}</p>`}</div>`}
+/* the customer card in a pop-up (used by Driver notes) */
+function cpShow(id){S.cardPop=id;cpPaint()}
+function cpClose(){S.cardPop=null;const d=document.getElementById("cpop");if(d)d.remove();render()}
+function cpPaint(){if(!S.cardPop)return;let d=document.getElementById("cpop");const st=d&&d.querySelector(".mod")?d.querySelector(".mod").scrollTop:0;
+ if(!d){d=document.createElement("div");d.id="cpop";d.className="ov";d.onclick=e=>{if(e.target==d)cpClose()};document.body.appendChild(d)}
+ const keep=S.sel;S.sel=S.cardPop;let h="";try{h=vCard()}finally{S.sel=keep}
+ d.innerHTML=`<div class="mod" style="max-width:1150px;width:96vw;max-height:92vh;overflow:auto;padding:10px 12px"><div style="display:flex;justify-content:flex-end;position:sticky;top:0;z-index:2"><button onclick="cpClose()">✕ Close</button></div>${h}</div>`;
+ const m=d.querySelector(".mod");if(m)m.scrollTop=st}
+function vChanges(){const n=(DND.ld?dnOpenN():0),t=S.chTab||"chg";if(!DND.ld)dnLoad();
+ return `<div class="bar" style="margin:0 0 10px;gap:6px"><button class="${t=="chg"?"pri":""}" onclick="S.chTab='chg';render()">Changes for next week</button><button class="${t=="dn"?"pri":""}" onclick="S.chTab='dn';render()">Driver notes${n?` <span class="ctag t-no" style="margin-left:4px">${n}</span>`:""}</button></div>`+(t=="dn"?vDnotes():vChangesMain())}
+function vChangesMain(){
  const own=S.user.role=="owner",all=cust.filter(c=>c.next),F0=S.cf,q=(F0.q||"").toLowerCase().trim(),qd=q.replace(/\D/g,"");
  const TY=[["food","Food type"],["addr","Delivery address"],["area","Area"],["phone","Phone"],["cell","Cell"],["notes","Delivery notes"],["note2","Customer notes"]];
  const bys=[...new Set(all.map(c=>c.next.by||""))].sort((a,b)=>a.localeCompare(b));
