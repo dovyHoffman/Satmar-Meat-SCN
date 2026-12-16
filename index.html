@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b833">
+<meta name="build" content="b834">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -2477,7 +2477,10 @@ function pastReal(c){
  /* b833 (owner): an order not delivered while the same boxes were delivered that week = a duplicate order in Scanovator: shown faded */
  const lt=p=>JSON.stringify((p.snap&&p.snap.letters)||"");
  const line=(p,i,L)=>{const has=p.links.length||(p.paths||[]).some(x=>x&&x!="-");const done=!!p.ts;const dup=!done&&lt(p)!='""'&&(L||[]).find(q=>q.ts&&lt(q)==lt(p));
-  if(dup)return `<div class="dlvl nd" style="opacity:.5"><span class="dlvc">${letterChip(c,p)}</span><span class="dlvt" style="flex:1">duplicate order (${esc(p.k||"")}) · the same boxes were delivered ${esc(shortAt(dup.at)||dup.at||"")}</span></div>`;
+  /* b834 (owner): an order that was not delivered shows only when it is on a delivery file of Previous deliveries (same date and boxes) */
+  if(!done&&CSND[c.uuid]&&CSND[c.uuid].length){const nk=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9+]+/g," ").trim().split(" ").sort().join(" "),pl=nk((p.snap&&p.snap.letters)||"");
+   const onFile=CSND[c.uuid].some(x=>{const m=String(x.delivery_date).split("-");return (+m[1]+"/"+(+m[2]))==String(p.k||"").trim()&&(!pl||nk(x.line&&x.line["case description"])==pl)});if(!onFile)return ""}
+  if(dup)return "";
   const bx=p.snap&&p.snap.boxes>0?`${p.snap.boxes} box${p.snap.boxes>1?"es":""}`:"";
   return `<div class="dlvl${done?"":" nd"}">${done?"":'<i class="ndot"></i>'}<span class="dlvc">${letterChip(c,p)}</span><span class="dlvw">${done?esc(p.drv||""):""}</span><span class="dlvt">${done?esc(p.at||""):esc(p.k||"")+" · not delivered yet"}</span><span class="dlvb">${bx}</span><span class="dlvx">${/^https?:\/\//i.test(p.rec)?`<button onclick="window.open('${esc(p.rec)}','_blank','noopener')" title="Open the receipt">🧾 Receipt</button>`:""}${has?`<button onclick="showPodO(${c.id},'${esc(p.oid)}')">View photo${p.links.length>1?"s ("+p.links.length+")":""}</button>`:(done?'<span class="note">no photo yet</span>':"")}</span></div>`};
  const NM={raw:"Raw",nb:"No beef",sup:"Suppers",sab:"Shabbos"},dash=v=>v&&v!="-"?esc(v):"";
