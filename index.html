@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b828">
+<meta name="build" content="b829">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -482,7 +482,8 @@ function vCard(){
  const fAddr=own?`<label class="ac">Delivery address<input id="f_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:stf&&(c.agency!="RY"||S.ryAddr)?`<label class="ac">Delivery address<input id="t_addr" autocomplete="off" value="${esc(fmtA(c.a))}"></label>`:ro("Delivery address",c.addr);
  const fArea=own?`<label>Area<select id="f_area">${areaOpts(c.area)}</select></label>`:stf?`<label>Area<select id="t_area">${AREAS.indexOf(c.area)<0?`<option selected>${esc(c.area)}</option>`:""}${areaOpts(c.area)}</select></label>`:ro("Area",c.area);
  const fApt=own?`<label>Apartment number<input id="f_apt" value="${esc(c.apt)}"></label>`:stf&&(c.agency!="RY"||S.ryAddr)?`<label>Apartment number<input id="t_apt" value="${esc(c.apt)}"></label>`:ro("Apartment number",c.apt);
- const fDN=own?`<label>Delivery notes<textarea id="f_notes" rows="1">${esc(c.notes)}</textarea></label>`:stf?`<label>Delivery notes<textarea id="t_notes" rows="1">${esc(c.notes)}</textarea></label>`:ro("Delivery notes",c.notes),fCN=own?`<label class="cn">Customer notes<textarea id="f_notes2" rows="1">${esc(c.note2)}</textarea></label>`:stf?`<label class="cn">Customer notes<textarea id="t_notes2" rows="1">${esc(c.note2)}</textarea></label>`:ro("Customer notes",c.note2,"cn");
+ const esOn=esArea(c)&&String(c.notes||"").trim(),esTxt=esOn&&esCur(c)?c.es:"",esRow=esOn?(own?`<label style="margin-top:6px">Spanish (labels)<textarea id="f_notes_es" rows="1" placeholder="Translating…">${esc(esTxt)}</textarea></label>`:`<div class="note" style="margin-top:4px"><b>Spanish:</b> ${esTxt?esc(esTxt):"translating…"}</div>`):"";
+ const fDN=own?`<label>Delivery notes<textarea id="f_notes" rows="1">${esc(c.notes)}</textarea></label>${esRow}`:stf?`<label>Delivery notes<textarea id="t_notes" rows="1">${esc(c.notes)}</textarea></label>${esRow}`:ro("Delivery notes",c.notes)+esRow,fCN=own?`<label class="cn">Customer notes<textarea id="f_notes2" rows="1">${esc(c.note2)}</textarea></label>`:stf?`<label class="cn">Customer notes<textarea id="t_notes2" rows="1">${esc(c.note2)}</textarea></label>`:ro("Customer notes",c.note2,"cn");
  const nfs=(id,l,v,ph,cid,on0,pv)=>{const on=pv!=null?!!pv:on0;return `<label>${l}<div class="inl"><input id="${id}" value="${esc(v||"")}" placeholder="${esc(ph)}" ${dis}><span class="nsm"><input type="checkbox" id="${cid}" ${on?"checked":""} ${dis} onchange="saveNext(${c.id},1)"> No SMS</span></div></label>`};
  const nf=(id,l,v,ph,l2)=>`<label>${l}<input id="${id}" ${l2||""} value="${esc(v||"")}" placeholder="${esc(ph)}" ${dis}></label>`;
  return `<div class="card cstick"><div class="chd"><button onclick="go('customers')">← Customer list</button><h2>${esc(c.name)}</h2><span class="sub">${esc(c.ref)} · ${esc(c.agency)}</span><span class="ctag ${c.active===false?"t-no":"t-ok"}" style="margin-left:auto${own&&S.real?";cursor:pointer":""}" ${own&&S.real?`onclick="toggleActive(${c.id})" title="Click to switch this customer on or off"`:""}>${c.active===false?"Not active":"Active"}${own&&S.real?" ▾":""}</span></div>${dlv(c)}</div>
@@ -2231,7 +2232,7 @@ async function fetchAllPar(table,cols,build){
   const n=Math.ceil(r0.count/1000)||1,jobs=[Promise.resolve(r0.data)];for(let i=1;i<n;i++){let q=sb.from(table).select(cols).range(i*1000,i*1000+999);if(build)q=build(q);jobs.push(q.then(r=>{if(r.error)throw r.error;return r.data}))}
   return (await Promise.all(jobs)).flat()}catch(e){return fetchAll(table,cols,build)}}
 const fdate=v=>{if(!v)return "";const t=new Date(v);return isNaN(t)?"":t.toLocaleString("en-US",{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
-const CC_COLS="dob,box_cnt,raw_pick,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code";
+const CC_COLS="dob,box_cnt,raw_pick,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code,notes_es,notes_es_src";
 const ccKey=()=>"sm_cc2_"+(S.user?S.user.id:"");
 const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const q=indexedDB.open("sm_cache",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}}))},
  async get(k){try{const d=await this.open();return await new Promise(r=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
@@ -2266,8 +2267,24 @@ async function custRows(){
  return rows}
 function custFrom(c,i){const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
    return ({id:i,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,rawPick:!!c.raw_pick,noSmsC:!!c.no_sms_cell,cin:c.cin||"",dob:c.dob||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
-    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})}
-  function custClean(c){const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}}
+    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",es:c.notes_es||"",esSrc:c.notes_es_src||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})}
+  /* b829 (owner): Spanish delivery notes for Lee and Bedford. Translated with MyMemory (free, no key) in the owner/admin browser,
+   only when the notes changed; at most ~4,000 characters a day per browser. Hand corrections on the card are kept. */
+function esArea(c){return /^(lee|bedford)$/i.test(String(c&&c.area||""))&&!c.mid}
+function esCur(c){return !!(c&&c.es&&String(c.esSrc||"").trim()==String(c.notes||"").trim())}
+let ES_BUSY=0;
+async function esFill(){if(ES_BUSY||!sb||!S.user||!/^(owner|admin)$/.test(S.user.role))return;ES_BUSY=1;
+ try{const day=new Date().toISOString().slice(0,10);let used=0;try{const u=JSON.parse(localStorage.getItem("es_used")||"{}");used=u.d==day?u.n:0}catch(e){}
+  const todo=cust.filter(c=>c.active&&esArea(c)&&String(c.notes||"").trim()&&!esCur(c));if(!todo.length)return;
+  const memo={};cust.forEach(c=>{if(esCur(c))memo[String(c.notes).trim().toLowerCase()]=c.es});let n=0;
+  for(const c of todo){const src=String(c.notes).trim(),k=src.toLowerCase();let t=memo[k];
+   if(!t){if(used+src.length>4000)break;const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(src.slice(0,480))+"&langpair=en|es");const j=await r.json();
+    if(!r.ok||j.quotaFinished||+j.responseStatus!==200)break;t=String(j.responseData&&j.responseData.translatedText||"").trim();used+=src.length;if(!t)continue;memo[k]=t}
+   const {error}=await sb.from("customers").update({notes_es:t,notes_es_src:src}).eq("id",c.uuid);if(error)break;c.es=t;c.esSrc=src;n++}
+  try{localStorage.setItem("es_used",JSON.stringify({d:day,n:used}))}catch(e){}
+  if(n&&(S.view=="card"))render()}catch(e){}finally{ES_BUSY=0}}
+setInterval(()=>{if(S&&S.real)esFill()},300000);setTimeout(()=>{if(S&&S.real)esFill()},20000);
+function custClean(c){const a0=c.a||{},A=cleanAddr({street:a0.st,apt:c.apt,city:a0.city,state:a0.state,zip:a0.zip});c._rawA=a0;c.a={st:A.street,city:A.city,state:A.state,zip:A.zip};c.apt=A.apt;c.addr=addrStr(c.a,c.apt);c.rawPhone=c.phone;const PH=cleanPhones(c.phone,c.cell);if(PH.length){c.phone=fmtPh(PH[0]);c.cell=PH[1]?fmtPh(PH[1]):(c.cell?"":"")}}
 function podFrom(d){return {oid:d.order_id,k:d.week_label,food:"",drv:d.driver||"",at:fdate(d.delivered_at),ts:d.delivered_at?Date.parse(d.delivered_at):0,rec:d.receipt_url||"",links:(d.photo_urls||[]),paths:(d.photo_paths||[]),snap:d.snap||(d.sb_boxes!=null||d.sb_letters!=null?{boxes:d.sb_boxes,letters:d.sb_letters}:null)}}
 /* b820 (owner): screens update by themselves with only what changed (customers, changes for next week, deliveries/PODs).
    Every minute (Settings > Timings), never 2:00-8:30 at night, never while someone is typing. Nothing is reloaded in full. */
@@ -4087,8 +4104,10 @@ async function saveNow(id){
  patch.hh=hh;patch.base=g("f_base").value;patch.food=g("f_food").value;
  if(patch.food=="mid"){patch.middleton=true;patch.food=c.food}else{if(c.mid)patch.middleton=false;const u=unP(patch.food);patch.food=u[0];patch.raw_pick=patch.base=="box"&&u[1]}
  if(patch.hh!==c.hh||patch.base!==c.base||patch.food!==c.food||patch.middleton===false){try{await billFreeze()}catch(e){ce.textContent="Not saved: last week could not be saved first ("+dberr(e)+")";return}}
+ {const e=g("f_notes_es"),nn=patch.notes_labels;if(e&&e.value.trim()!==(esCur(c)?c.es:"").trim()&&e.value.trim()){patch.notes_es=e.value.trim();patch.notes_es_src=nn}else if(nn!==String(c.notes||"").trim()){patch.notes_es=null;patch.notes_es_src=null}}
  const {error}=await sb.from("customers").update(patch).eq("id",c.uuid);
  if(error){ce.textContent="Not saved: "+dberr(error);return}
+ if("notes_es" in patch){c.es=patch.notes_es||"";c.esSrc=patch.notes_es_src||"";setTimeout(esFill,500)}
  const ac=addrStr({st:patch.street,city:patch.city,state:patch.state,zip:patch.zip},patch.apt)!==c.addr;
  c.phone=patch.phone;c.a={st:patch.street,city:patch.city,state:patch.state,zip:patch.zip};c.apt=patch.apt;c.addr=addrStr(c.a,c.apt);c.notes=patch.notes_labels;c.note2=patch.note2;c.area=g("f_area").value;c.cell=patch.cell;c.legal=patch.legal_address;c.noSms=patch.no_sms;c.noSmsC=patch.no_sms_cell;if(g("f_dob")){c.dob=patch.dob||"";c.cin=patch.cin}c.hh=patch.hh;c.base=patch.base;c.food=patch.food;if(patch.middleton!=null)c.mid=patch.middleton;if("raw_pick" in patch)c.rawPick=!!patch.raw_pick;
  S.msg="Saved."+(ac?" The address changed: please check that the area ("+c.area+") still matches the street.":" It is recorded in History.");S.err="";render()}
@@ -5112,7 +5131,7 @@ function dvLine(c,d){
  const nm=String(c.name||"").replace(/,+\s*$/,"").replace(/,/g," ").trim().replace(/\s+/g," "),sp=nm.indexOf(" ");
  /* RY: the label carries the full name exactly as saved on the customer (RY asked; splitting cut it). Others: first word / rest as before. */
  const ry=c.agency=="RY",full0=String(c.name||"").trim().replace(/\s+/g," ");
- return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":c.notes||"","Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref}}
+ return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":(esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||""),"Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref}}
 function dvPick(){return dvRows().rows.filter(r=>!DV.off[r.c.uuid||r.c.id])}
 async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
