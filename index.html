@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b845">
+<meta name="build" content="b846">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=BASE+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -500,7 +500,7 @@ function vCard(){
  ${c.agency=="RY"&&!S.ryAddr?`<div style="grid-column:span 3"><b>New delivery address</b><input type="hidden" id="nf_addr" value="" disabled><input type="hidden" id="nf_apt" value=""><div class="card" style="margin:6px 0 0;background:var(--bg)"><b>RY customers cannot change the delivery address here.</b><div class="note" style="margin-top:4px">Ask the agency (RY) to change it. Customer phone number to give them: <b id="ry_ph">${esc(c.phone||"")}</b> <button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('ry_ph').textContent);this.textContent='Copied'">Copy</button></div></div></div>`:`<label class="ac" style="grid-column:span 2">New delivery address<input id="nf_addr" autocomplete="off" value="${esc(n.a?fmtA(n.a):"")}" placeholder="street, city, state, zip" ${dis}><span id="nf_hint" class="note" style="display:block;margin-top:3px"></span></label>
 ${nf("nf_apt","New apartment",n.apt,"Current: "+(c.apt||"none"))}`}
 
- ${nf("nf_notes","New delivery notes (incl. door lock)",n.notes,"Current: "+(c.notes||"none"))}${nf("nf_notes2","New customer notes",stripCS(n.note2,c.note2,n.food),"Current: "+(c.note2||"none"))}
+ ${nf("nf_notes","New “label” notes",n.notes,"Current: "+(c.notes||"none"))}${nf("nf_notes2","New customer notes",stripCS(n.note2,c.note2,n.food),"Current: "+(c.note2||"none"))}
  <input type="hidden" id="nf_base" value="">
  <label>Food type<select id="nf_opt" ${dis} onchange="prevCode()"></select></label>
  <label>Box code next week<div class="ro" id="nf_code"></div></label></div>
