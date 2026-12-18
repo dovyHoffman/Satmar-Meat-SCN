@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b862">
+<meta name="build" content="b863">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -3261,7 +3261,7 @@ function prodCounts(){
  /* b748: a customer's own box letters (set on the card) count here too, same as Boxes to prepare and the dashboard */
  const addC=(m,code,area)=>String(code||"").split(" ").forEach(l=>{if(l&&m[l])m[l][area]=(m[l][area]||0)+1});
  /* b851 (owner): the kitchen email uses the same Box settings mode (Real / Test / Manual) and the same Companies checkboxes as the New list Dashboard */
- const UA=a=>String(a||"").toUpperCase(),OFF=(NL.ws=="next"&&NL.coOff)||new Set(),T=NL.ws=="next"?nlBsSet():null;
+ const UA=a=>String(a||"").toUpperCase(),OFF=NL.coOff||new Set(),T=nlBsSet();
  now.filter(c=>!OFF.has(UA(c.agency))).forEach(c=>{if(Number.isInteger(c.hh)&&c.hh>=1)addC(cx,cdOf(c),c.area)});
  const keep={};if(T)for(let n=1;n<=10;n++){keep[n]=SET[n].slice();if(T[n])SET[n]=T[n].map(String)}
  try{[...J.P.values()].filter(o=>!OFF.has(UA(o.c&&o.c.agency))).forEach(o=>{const p=o.p,c=o.c;if(!(Number.isInteger(p.hh)&&p.hh>=1))return;const same=!T&&c&&c.bc&&p.food==c.food&&p.base==c.base&&p.hh==c.hh&&!!p.mid==!!c.mid&&p.area==c.area;addC(cn,same?c.bc:codesFor(p.food,p.hh,p.area,p.mid,p.base),p.area)})}finally{if(T)for(let n=1;n<=10;n++)SET[n]=keep[n]}
@@ -3280,7 +3280,7 @@ async function prodMailOpen(g){
  <p class="note">Week of ${esc(wk)}</p>
  <div id="pm_tbl">${tblH()}</div>
  <p style="margin:8px 0 4px"><b>Also send other boxes</b> <span class="note">(tick to add them to this email)</span></p><div class="bar" id="pm_more">${LET.filter(l=>!pgRows(G).some(r=>r.indexOf(l)>=0)&&(C.sum(C.cn[l])+C.ex(l))>0).map(l=>`<label class="ck" style="border:1px solid var(--ln);border-radius:8px;padding:3px 9px"><input type="checkbox" data-more="${esc(l)}"> ${esc(l)} <span class="note">${C.sum(C.cn[l])+C.ex(l)}</span></label>`).join("")}</div>
- <p><b>Is this an estimate or the final number?</b></p>${NL.ws=="next"&&((NL.bsMode&&NL.bsMode!="real"&&nlBsSet())||(NL.coOff&&NL.coOff.size))?`<p class="note" style="color:#b54708">These numbers use ${NL.bsMode=="test"&&nlBsSet()?"the <b>Test</b> box settings":NL.bsMode=="man"&&nlBsSet()?"your <b>Manual</b> box settings":"the real box settings"}${NL.coOff&&NL.coOff.size?" and leave out: <b>"+esc([...NL.coOff].join(", "))+"</b>":""}, as chosen on the Dashboard.</p>`:""}
+ <p><b>Is this an estimate or the final number?</b></p>${((NL.bsMode&&NL.bsMode!="real"&&nlBsSet())||(NL.coOff&&NL.coOff.size))?`<p class="note" style="color:#b54708">These numbers use ${NL.bsMode=="test"&&nlBsSet()?"the <b>Test</b> box settings":NL.bsMode=="man"&&nlBsSet()?"your <b>Manual</b> box settings":"the real box settings"}${NL.coOff&&NL.coOff.size?" and leave out: <b>"+esc([...NL.coOff].join(", "))+"</b>":""}, as chosen on the Dashboard.</p>`:""}
  <div class="bar"><label style="display:flex;gap:6px;align-items:center"><input type="radio" name="pm_k" value="ESTIMATE" style="width:auto"> Estimate</label><label style="display:flex;gap:6px;align-items:center"><input type="radio" name="pm_k" value="FINAL" style="width:auto"> Final</label></div>
  <div class="rwfld"><label>Send to (emails, separated by comma)<input id="pm_to" value="${esc(cur.to||"")}" placeholder="name@company.com"></label><label>CC<input id="pm_cc" value="${esc(cur.cc||"")}" placeholder="optional"></label></div>
  <div class="bar"><button class="pri" id="pm_send">Send email</button><button data-x="1">Close</button></div><p id="pm_msg" class="note"></p></div>`;
