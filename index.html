@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b855">
+<meta name="build" content="b856">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -5167,7 +5167,7 @@ function urlSegs(){const v=S.view,E=x=>encodeURIComponent(String(x));
  if(v=="delivery")return DV.tab?[DV.tab]:[];
  if(v=="meatbill")return MB.tab=="one"&&MB.sel?["one",MB.sel]:MB.tab?[MB.tab]:[];
  return []}
-function urlSync(){if(!S.user||S.view=="card")return;const sg=urlSegs().map(x=>encodeURIComponent(String(x)).replace(/%2F/g,"/")),u=BASE+S.view+(sg.length?"/"+sg.join("/"):"")+location.search;if(location.pathname+location.search!=u)try{history.replaceState(null,"",u)}catch(e){}}
+function urlSync(){if(!S.user||!S.routed||S.view=="card")return;const sg=urlSegs().map(x=>encodeURIComponent(String(x)).replace(/%2F/g,"/")),u=BASE+S.view+(sg.length?"/"+sg.join("/"):"")+location.search;if(location.pathname+location.search!=u)try{history.replaceState(null,"",u)}catch(e){}}
 function urlApply(){const P=S.urlPend;if(!P||S.view!=P.v)return;const g=P.g.map(x=>decodeURIComponent(x));
  if(P.v=="raw"||P.v=="meat"){if(!RW.ok)return;RW.mode=P.v;const w=(RW.weeks||[]).find(x=>String(x.label||"").replace(/\//g,"-")==g[0]&&(!x.section||x.section==P.v||true));if(w){RW.open=w.id;if(g[1])RW.tab=g[1]}S.urlPend=null;render();return}
  if(P.v=="billing"){if(g[0]=="co"&&g[1]){if(!(window.BILL&&BILL.weeks&&BILL.weeks.length))return;S.urlPend=null;bgo("co",g[1]);return}if(g[0]=="wk"&&g[1]){S.b=Object.assign(S.b||{},{t:"wk",wk:g[1],q:""})}else if(g[0])S.b=Object.assign(S.b||{t:"dash",co:"",wk:"",q:""},{t:g[0]});S.urlPend=null;render();return}
@@ -5176,7 +5176,7 @@ function urlApply(){const P=S.urlPend;if(!P||S.view!=P.v)return;const g=P.g.map(
  if(P.v=="delivery"){if(g[0])DV.tab=g[0];S.urlPend=null;render();return}
  if(P.v=="meatbill"){if(g[0])MB.tab=g[0];if(g[0]=="one"&&g[1])MB.sel=+g[1];S.urlPend=null;render();return}
  S.urlPend=null}
-function routeFromHash(){let m=String(location.pathname).slice(BASE.length).match(/^([a-z]+)(?:\/(.*))?$/);if(!m){const h=String(location.hash).match(/^#\/([a-z]+)(?:\/(\d+))?/);if(h)m=[h[0],h[1],h[2]]}if(!m||!S.user)return;const nv=navFor(S.user),sg=String(m[2]||"").split("/").filter(Boolean);
+function routeFromHash(){if(S.user)setTimeout(()=>{S.routed=1},0);let m=String(location.pathname).slice(BASE.length).match(/^([a-z]+)(?:\/(.*))?$/);if(!m){const h=String(location.hash).match(/^#\/([a-z]+)(?:\/(\d+))?/);if(h)m=[h[0],h[1],h[2]]}if(!m||!S.user)return;const nv=navFor(S.user),sg=String(m[2]||"").split("/").filter(Boolean);S.routed=1;
  if(m[1]=="customer"){if(sg[0]&&nv.some(n=>n[0]=="customers"))go("card",+sg[0]);return}
  if(nv.some(n=>n[0]==m[1])||inSet(S.user,m[1])||inMenu(S.user,m[1])||(m[1]=="changes"&&upages(S.user).includes("changes"))){S.urlPend=sg.length?{v:m[1],g:sg}:null;go(m[1]);urlApply()}}
 const goOld3=go;go=function(v,id){goOld3(v,id);setHash(v,id);try{urlSync()}catch(e){}};
