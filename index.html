@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b870">
+<meta name="build" content="b871">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -742,7 +742,10 @@ const phNow=()=>new Date().toLocaleString("en-US",{timeZone:"America/New_York"})
 function phSave(k){const t=document.getElementById("ph_"+k).value;if(!phEdit())return;
  phPut(k,m=>{m.txt=t;m.status="draft";delete m.by_appr;delete m.at_appr;if(m.sent&&m.sent.length)m.stale=1;m.edited=S.user.name+" · "+phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" saved as a draft."})}
 function phAutoBack(k){if(!phEdit()||!confirm("Go back to the automatic text? Your edits to this menu are removed. The recording stays, marked as made from the older text."))return;phPut(k,m=>{delete m.txt;m.status="draft";delete m.by_appr;delete m.at_appr;delete m.edited;if(m.sent&&m.sent.length)m.stale=1})}
-function phOpt(k,f){const el=document.getElementById("pho_"+k+"_"+f);if(!el||!phEdit())return;const v=el.value.trim();phPut(k,m=>{m.opts=Object.assign({},m.opts||{});m.opts[f]=v;delete m.txt;m.status="draft";delete m.by_appr;delete m.at_appr;if(m.sent&&m.sent.length)m.stale=1})}
+/* b871 (owner, Dec 20): changing an option line never throws away edited text: the line is changed / removed / added inside the edited text */
+function phOpt(k,f){const el=document.getElementById("pho_"+k+"_"+f);if(!el||!phEdit())return;const v=el.value.trim();phPut(k,m=>{const old=String(Object.assign({},phDefOpt(k),m.opts||{})[f]||"").trim();m.opts=Object.assign({},m.opts||{});m.opts[f]=v;
+ if(m.txt!=null){let t=m.txt;if(old&&t.indexOf(old)>=0){t=v?t.replace(old,v):t.replace(old+"\n","").replace("\n"+old,"").replace(old,"")}else if(v&&t.indexOf(v)<0){const i=t.indexOf("The menu may be changed");t=i>=0?t.slice(0,i)+v+"\n"+t.slice(i):t+"\n"+v}if(t===m.txt)return;m.txt=t;m.edited=S.user.name+" · "+phNow()}
+ m.status="draft";delete m.by_appr;delete m.at_appr;if(m.sent&&m.sent.length)m.stale=1})}
 function phApprove(k){if(!phAppr())return;const t=document.getElementById("ph_"+k).value;phPut(k,m=>{m.txt=t;m.status="approved";m.by_appr=S.user.name;m.at_appr=phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" approved."})}
 function phUnappr(k){if(!phAppr())return;phPut(k,m=>{m.status="draft";delete m.by_appr;delete m.at_appr})}
 /* b741: save the menu text straight into its Dataphone template ("1. Raw Menu", "2. Supper Menu", "3. Shabbos menu"). Saving a template never sends it. */
@@ -759,7 +762,7 @@ async function phCopy(k,open){const t=document.getElementById("ph_"+k).value;let
  if(open){const w=window.open("https://elevenlabs.io/app/speech-synthesis/text-to-speech","_blank");
   await phPut(k,m=>{m.sent=(m.sent||[]).concat([{by:S.user.name,at:phNow()}]).slice(-10);delete m.stale});if(!PH.err)PH.msg=ok?"Text copied. ElevenLabs is open: paste it, choose the voice Liam, and generate.":"Could not copy automatically. Select the text in the box and copy it."}
  else{PH.msg=ok?"Text copied.":"Could not copy automatically. Select the text and copy it.";render()}}
-function phPanel(k,nm){const r=phCur(),m=(r&&r[k])||{},st=m.status=="approved"?"approved":"draft",tx=phText(k),ed=phEdit(),d=Object.assign({},phDefOpt(k),phOpts(k));
+function phPanel(k,nm){const r=phCur(),m=(r&&r[k])||{},st=m.status=="approved"?"approved":"draft",tx=phText(k),ed=phEdit(),d=Object.assign({},phDefOpt(k),phOpts(k));if(m.txt!=null)["sur","r1"].forEach(f=>{if(!(m.opts&&f in m.opts)&&d[f]&&m.txt.indexOf(d[f])<0)d[f]=""});
  const txt=m.txt!=null?m.txt:null,dirty=PH.ed[k]!=null&&PH.ed[k]!=(txt!=null?txt:phAuto(k));
  return `${(m.sent&&m.sent.length&&!PH.audio[k]&&PH.el&&PH.el.hasKey)?(setTimeout(()=>phAudGet(k),0),""):""}<div class="phc"><div class="pht"><b>${esc(nm)}</b><span class="phs ${st}">${st=="approved"?"Approved":"Draft"}</span></div>
  <div class="note" style="margin:2px 0 6px">${m.txt!=null?"Edited text":"Automatic text"}${m.edited?" · "+esc(m.edited):""}${st=="approved"?" · approved by "+esc(m.by_appr||"")+" "+esc(m.at_appr||""):""}</div>
