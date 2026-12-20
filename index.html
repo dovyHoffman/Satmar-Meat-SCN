@@ -201,7 +201,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b867">
+<meta name="build" content="b868">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -4603,7 +4603,7 @@ async function rwCreateWeek(){
    if(src.length){const {data,error:e2}=await sb.from("raw_week_items").insert(src).select();if(e2)throw e2;RW.wi.push(...data)}
    const cs=RW.cnt.filter(x=>x.week_id==from&&rwKeep(x.code)).map(x=>({week_id:w.id,code:x.code,ordered:x.ordered,counted:null,budget:x.budget}));
    if(cs.length){const {error:e3}=await sb.from("raw_week_counts").insert(cs);if(e3)throw e3;RW.cnt.push(...cs)}}
-  RW.open=w.id;RW.tab=rwMM()?"meat":"boxes";RW.nw=false;RW.err="";RW.msg="Week "+lab+" created"+(from?" from the earlier week.":".")}
+  RW.open=w.id;RW.tab=rwMM()?"meat":"items";RW.nw=false;RW.err="";RW.msg="Week "+lab+" created"+(from?" from the earlier week.":".")}
  catch(e){RW.err="Not created: "+dberr(e)}
  RW.busy=false;render()}
 function rwSug(id){const w=rwCalc(RW.wi.find(x=>x.id==id).week_id),r=w.rows.find(x=>x.it.id==id);if(r&&r.sug)rwItemPatch(id,{cases_ordered:r.sug})}
@@ -4711,7 +4711,7 @@ function rwWeeksView(msg){
  msg=rwAlert()+(msg||"");
  const M=rwMM(),wl=RW.weeks.filter(w=>rwHas(w)||!RW.wi.some(x=>x.week_id==w.id)),curW=rwCurrent(),stOf=w=>w.status=="live"?(curW&&curW.id==w.id?"live":"done"):"draft";
  const cards=wl.map(w=>{const c=rwCalc(w.id),n=RW.wi.filter(x=>x.week_id==w.id&&((x.section=="meat")==M)).length,ks=c.codes.filter(k=>c.eff(k)>0),boxes=ks.reduce((t,k)=>t+c.eff(k),0);
-  return `<button class="rwwk" onclick="RW.open=${w.id};RW.tab='${rbOnly()?"bill":n?(M?"meat":"order"):"boxes"}';${!M&&rbSt(w).bad?"RW.bf='bad';":""}RW.msg='';RW.err='';render();rwSoft()"><div><b>Week ${esc(w.label)}</b><span class="ctag" style="--c:${({live:"#2a9d5c",done:"#3b5bdb",draft:"#98a2b3"})[stOf(w)]}">${stOf(w)}</span>${M?"":rbTag(w)}</div><div class="note">${n} items · ${rwN(boxes,0)} boxes</div>${M&&ks.length?`<div class="note">${ks.map(k=>esc(k)+" "+rwN(c.eff(k),0)).join(" · ")}</div>`:""}<div class="rwamt">${rwTot(c)?rwMoney(rwTot(c)):"—"}</div></button>`}).join("");
+  return `<button class="rwwk" onclick="RW.open=${w.id};RW.tab='${rbOnly()?"bill":M?(n?"meat":"boxes"):"items"}';${!M&&rbSt(w).bad?"RW.bf='bad';":""}RW.msg='';RW.err='';render();rwSoft()"><div><b>Week ${esc(w.label)}</b><span class="ctag" style="--c:${({live:"#2a9d5c",done:"#3b5bdb",draft:"#98a2b3"})[stOf(w)]}">${stOf(w)}</span>${M?"":rbTag(w)}</div><div class="note">${n} items · ${rwN(boxes,0)} boxes</div>${M&&ks.length?`<div class="note">${ks.map(k=>esc(k)+" "+rwN(c.eff(k),0)).join(" · ")}</div>`:""}<div class="rwamt">${rwTot(c)?rwMoney(rwTot(c)):"—"}</div></button>`}).join("");
  const last=RW.weeks.find(rwHas);
  const nxt=(()=>{const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7||7));return d})();
  return `<div class="card rwhome"><h2 style="margin:0">${rwMM()?"Meat Menu":"Raw Menu"}</h2><p class="note" style="margin:4px 0 0">${rwMM()?"Plan each week's meat boxes and items. Past weeks below are the meat history with box counts and totals. Tap a week to open it.":"Plan each week's grocery boxes and items. Tap a week to open it."}</p>${msg}
