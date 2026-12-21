@@ -1,0 +1,2 @@
+-- read-only check: LT billing weeks Jul-Oct, people per type (no names)
+select json_build_object('w',(select json_agg(x order by x.week) from (select week, sum(case when base='meals' then hh else 0 end) mp, sum(case when base='box' then hh else 0 end) bp, count(*) n, sum(coalesce(enh,0)) en from billing_snap where agency='LT' and not coalesce(off,false) and week between '2026-07-01' and '2026-10-31' group by week) x)) as r;
