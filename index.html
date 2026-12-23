@@ -202,7 +202,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b885">
+<meta name="build" content="b886">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -5846,8 +5846,8 @@ function mbEdit(iid,aid){
   ${src&&(src.ship||[]).some(x=>x.pod&&x.pod.path)?`<p class="note">${(src.ship||[]).filter(x=>x.pod&&x.pod.path).map(x=>`<button onclick="mbPodView('${esc(x.pod.path)}')" style="padding:6px 12px;margin:0 6px 6px 0">📷 View photo${(src.ship||[]).length>1?" · delivery "+x.n:""}</button>`).join("")}</p>`:""}
   ${hold?`<p class="note" style="color:#b42318;font-weight:700">This order was delivered. Type the missing price, then press Invoice &amp; send.</p>`:""}
   ${!sent&&!hold&&src&&(src.ship||[]).length?`<p class="note" style="color:#1d5fd1;font-weight:700">${(src.ship||[]).length} deliver${(src.ship||[]).length==1?"y":"ies"} already made from this order in Shipping. Finish it in Shipping.</p>`:""}
-  <div class="mbgrid">${ro?"":sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:src&&(src.ship||[]).length?`<button class="pri" id="me_sv">Save order</button>`:`<button class="pri" id="me_dn">Done · invoice &amp; send</button><button id="me_sv">Save order</button>`}
-  <button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
+  <div class="mbgrid">${ro?"":sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:`<button class="pri" id="me_pn">Save &amp; process now</button><button id="me_sv">Save order</button><button id="me_del" style="background:#b42318;color:#fff;border-color:#b42318">Delete order</button>`}
+  ${sent||hold?`<button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>`:""}${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro&&(sent||hold)?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
   <p id="me_msg" class="note"></p>`;
   const G=x=>document.getElementById(x);
   if(G("me_ch"))G("me_ch").onclick=()=>{E.account_id=null;draw()};
@@ -5880,7 +5880,10 @@ function mbEdit(iid,aid){
   const addP=p=>{if(!p)return;E.lines.push({pid:p.id,code:p.code,name:p.name,ord:"",oq:null,ou:"case",lb:null,boxes:[null],price:mbPriceFor(E.account_id,p.id)});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="oq"]');if(ins.length)ins[ins.length-1].focus()},0)};
   if(G("me_sv"))G("me_sv").onclick=()=>save(false);
   if(G("me_dn"))G("me_dn").onclick=()=>save(true);
-  G("me_sl").onclick=()=>mbSlip(Object.assign({},src||{},E,{lines:E.lines}));
+  if(G("me_pn"))G("me_pn").onclick=()=>save(false,true);
+  if(G("me_del"))G("me_del").onclick=async()=>{if(!E.id){d.remove();return}if(!await uiConfirm("Delete this order for "+(mbAcc(E.account_id).name||"")+"?\nIt is taken off all lists (kept in History as cancelled).",{ok:"Delete"}))return;
+   try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).eq("status","order").select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not deleted: "+dberr(e),true)}};
+  if(G("me_sl"))G("me_sl").onclick=()=>mbSlip(Object.assign({},src||{},E,{lines:E.lines}));
   if(G("me_pdf"))G("me_pdf").onclick=async()=>{try{const iv=MB.inv.find(x=>x.id==E.id);mbMsg("me_msg","Making the PDF…");await mbSharePdf(await mbInvPdf(iv),mbInvFile(iv));mbMsg("me_msg","")}catch(e){mbMsg("me_msg",String(e.message||e),true)}};
   if(G("me_rs"))G("me_rs").onclick=async()=>{const iv=MB.inv.find(x=>x.id==E.id);if(!await uiConfirm("Email invoice #"+iv.inv_no+" again to "+(mbAcc(iv.account_id).email||"(no email)")+"?"))return;const r=await mbSend(iv);mbMsg("me_msg",r.ok?"Sent ✓":r.error,!r.ok)};
   if(G("me_vd"))G("me_vd").onclick=async()=>{if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance.":"Cancel this order?\nIt stays in History."))return;
@@ -5888,7 +5891,7 @@ function mbEdit(iid,aid){
  };
  const check=(full,canHold)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";const nn=E.lines.filter(l=>l.misc&&!String(l.name||"").trim());if(nn.length)return "Type the name of the misc item.";
   if(full){const mq=E.lines.filter(l=>l.misc&&!(mbMiscQ(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!l.misc&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
- const save=async(done)=>{
+ const save=async(done,goShip)=>{
   const er=check(done||sent,done&&!hold&&!sent);if(er){mbMsg("me_msg",er,true);return}
   const a=mbAcc(E.account_id),L=E.lines.map(l=>{syncLb(l);const x=Object.assign({},l,{pid:l.pid,code:l.code,name:l.misc?String(l.name||"").trim():l.name,ord:l.ord||"",lb:l.misc?null:l.lb==null?null:Number(l.lb),boxes:l.boxes.filter(w=>Number(w)>0).map(Number),price:l.price==null?null:Number(l.price)});if(done&&mbIsCnt(x)&&x.cnt==null&&Number(x.oq)>0)x.cnt=Number(x.oq);return x}),tot=mbTotal(L);
   const toHold=done&&!hold&&!sent&&mbNeedPrice(L).length;
@@ -5906,7 +5909,7 @@ function mbEdit(iid,aid){
    if(toHold){d.remove();render();mbHeld(q.data);return}
    if(done){d.remove();render();mbAfter(q.data);return}
    if(sent){render();if(await uiConfirm("Saved ✓\nEmail the corrected invoice #"+q.data.inv_no+" again?",{danger:false})){const r=await mbSend(q.data);mbMsg("me_msg",r.ok?"Saved and sent ✓":r.error,!r.ok)}else mbMsg("me_msg","Saved ✓");btns.forEach(b=>b.disabled=false);return}
-   d.remove();render()}
+   d.remove();render();if(goShip)mbShipOpen(q.data.id)}
   catch(e){btns.forEach(b=>b.disabled=false);mbMsg("me_msg","Not saved: "+(e.message&&!e.code?e.message:dberr(e)),true)}};
  draw()}
 function mbPut(r){const i=MB.inv.findIndex(x=>x.id==r.id);if(i>=0)MB.inv[i]=r;else MB.inv.push(r)}
