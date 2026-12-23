@@ -23,7 +23,12 @@ const P=new URLSearchParams(location.search),K=P.get("k")||"",D=Number(P.get("d"
 const app=document.getElementById("app"),E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 let INFO=null,IMG="";
 async function call(b){const r=await fetch(FN,{method:"POST",headers:{"Content-Type":"application/json","x-meat-pod":"1"},body:JSON.stringify(Object.assign({k:K,d:D},b))});return r.json().catch(()=>({ok:false,error:"No answer ("+r.status+")"}))}
-function draw(msg,cls){const i=INFO;app.innerHTML=`<div class="mut">Delivery${i.count>1||i.rest?" "+i.n+(i.count>1?" of "+i.count:""):""}</div><div class="nm">${E(i.name)}</div>
+function draw(msg,cls){const i=INFO;if(i.photo){app.innerHTML=`<div class="mut">Delivery${i.count>1||i.rest?" "+i.n+(i.count>1?" of "+i.count:""):""}</div><div class="nm">${E(i.name)}</div>
+ <p class="ok">✓ Delivered${i.photo_at?" · "+E(new Date(i.photo_at).toLocaleString([],{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})):""}</p>
+ ${i.photo_url?`<img src="${E(i.photo_url)}" alt="Delivery photo" style="width:100%;border-radius:12px">`:`<p class="mut">The photo could not be shown right now.</p>`}
+ ${i.items.length?`<table>${i.items.map(x=>`<tr><td>${E(x.name)}</td><td class="r">${E(x.q)}</td></tr>`).join("")}</table>`:""}
+ ${msg?`<p class="${cls||""}">${E(msg)}</p>`:""}`;return}
+ app.innerHTML=`<div class="mut">Delivery${i.count>1||i.rest?" "+i.n+(i.count>1?" of "+i.count:""):""}</div><div class="nm">${E(i.name)}</div>
  ${i.items.length?`<table>${i.items.map(x=>`<tr><td>${E(x.name)}</td><td class="r">${E(x.q)}</td></tr>`).join("")}</table>`:""}
  ${i.rest?`<div class="rest">Part delivery: the rest comes later.</div>`:""}
  ${i.photo?`<p class="ok">✓ Photo taken${i.photo_at?" · "+E(new Date(i.photo_at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})):""}${i.mailed?" · customer emailed":""}</p>`:""}

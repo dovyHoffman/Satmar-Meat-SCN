@@ -150,7 +150,11 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
   const ent = ship.find((x) => x.n == n);
   const rest = iv.status === "order" || /Back order:/.test(String(iv.note || ""));
   const info = { ok: true, name: acc?.name || "", n, count: Math.max(ship.length, 1), date: ent?.at || iv.deliver_on || iv.inv_date, items, rest, photo: !!ent?.pod, photo_at: ent?.pod?.at || null, mailed: !!ent?.pod?.mail };
-  if (body.mode === "podinfo") return json(info);
+  if (body.mode === "podinfo") {
+    // b884: once a delivery has its photo, the QR shows that photo only (the slip is no longer in our hands)
+    if (ent?.pod?.path) { const su = await sb.storage.from("meat-pod").createSignedUrl(ent.pod.path, 3600); (info as any).photo_url = su.data?.signedUrl || null; }
+    return json(info);
+  }
   if (body.mode !== "podup") return json({ ok: false, error: "unknown" }, 400);
   const b64 = String(body.img || "").replace(/^data:image\/\w+;base64,/, "");
   if (b64.length < 2000 || b64.length > 8_000_000) return json({ ok: false, error: "The photo is missing or too big." }, 400);
@@ -161,6 +165,7 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
   if (up.error) return json({ ok: false, error: "Photo not saved: " + up.error.message });
   const by = String(body.by || "QR code").slice(0, 60);
   const old = ent?.pod;
+  if (old?.path) return json({ ok: false, error: "This delivery already has its photo. It can't be changed." }, 409);
   const pod: any = { path, at, by };
   if (old?.mail) pod.mail = old.mail;
   let ship2 = ship.slice();

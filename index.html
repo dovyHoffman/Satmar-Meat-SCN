@@ -202,7 +202,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b883">
+<meta name="build" content="b884">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -5666,8 +5666,13 @@ const mbPh=v=>{const p=cleanPhones(v);return p.length?fmtPh(p[0]):String(v||"").
 /* b881: misc items (code 1 = price known, code 2 = price later) are priced per unit: how many × price, catering −15% on that item */
 const mbMiscQ=l=>Number(l.cnt!=null?l.cnt:l.oq)||0;
 const mbLineAmt=l=>l.misc?mbR(mbMiscQ(l)*(Number(l.price)||0)*(l.disc?0.85:1)):mbR((Number(l.lb)||0)*(Number(l.price)||0));
+/* b884: catering discount shown clearly: item at full price, "Catering discount 15%" line under it, Total before / discount / Total after */
+const mbLineGross=l=>l.misc?mbR(mbMiscQ(l)*(Number(l.price)||0)):mbLineAmt(l);
+const mbLineDisc=l=>l.misc&&l.disc?mbR(mbLineGross(l)-mbLineAmt(l)):0;
+const mbDiscTot=L=>mbR((L||[]).reduce((t,l)=>t+mbLineDisc(l),0));
+const mbAmtTxt=l=>mbLineDisc(l)?mbM(mbLineAmt(l))+" (−"+mbM(mbLineDisc(l))+")":mbM(mbLineAmt(l));
 const mbUnitW=u=>u=="lb"?"LB":u=="pcs"?"pc":"case";
-const mbNameTxt=l=>(l.code&&!l.misc?l.code+" · ":"")+(l.name||"Misc item")+(l.misc&&l.disc?" (catering −15%)":"");
+const mbNameTxt=l=>(l.code&&!l.misc?l.code+" · ":"")+(l.name||"Misc item");
 const mbQtyTxt=l=>l.misc?mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"}):inM2(l.lb)+" LB";
 const mbPriceTxt=l=>"$"+inM2(l.price)+"/"+(l.misc?mbUnitW(l.ou):"LB");
 const mbSentCnt=l=>mbR((Array.isArray(l.sent)?l.sent:[]).reduce((t,s)=>t+(Number(s.cnt)||0),0));
@@ -5825,10 +5830,10 @@ function mbEdit(iid,aid){
  const qtyF=(l,i)=>`<label>Order<span style="display:flex;gap:6px"><input data-f="oq" data-i="${i}" inputmode="decimal" value="${Number(l.oq)>0?esc(l.oq):""}" placeholder="${Number(l.oq)>0?"":esc(l.ord||"how many")}" style="flex:1 1 50px;min-width:50px;width:auto" ${ro?"disabled":""}>${unitSel(l,i)}</span></label>`;
  const lineH=(l,i)=>l.misc?`<div class="mbln"><div class="mblt"><b>Misc item · code ${l.misc}${l.misc==2&&!(Number(l.price)>0)?" "+mbTag("Price later","#b42318"):""}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
    <div class="mblf" style="grid-template-columns:1fr"><label>Item name<input data-f="name" data-i="${i}" value="${esc(l.name||"")}" placeholder="e.g. Platter" ${ro?"disabled":""}></label></div>
-   <div class="mblf">${qtyF(l,i)}<label>$ per ${mbUnitW(l.ou)}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" placeholder="${l.misc==2?"price later":""}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbM(mbLineAmt(l))}</output></label></div>
+   <div class="mblf">${qtyF(l,i)}<label>$ per ${mbUnitW(l.ou)}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" placeholder="${l.misc==2?"price later":""}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>
    ${l.misc==1?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-f="disc" data-i="${i}" style="width:22px;height:22px" ${l.disc?"checked":""} ${ro?"disabled":""}> Catering discount (15% off this item)</label>`:""}</div>`
   :`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
-   <div class="mblf">${qtyF(l,i)}<label>$ / LB<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbM(mbLineAmt(l))}</output></label></div>`;
+   <div class="mblf">${qtyF(l,i)}<label>$ / LB<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>`;
  const draw=()=>{
   const a=E.account_id?mbAcc(E.account_id):null,tot=mbTotal(E.lines);
   document.getElementById("me_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">${sent?"Invoice #"+esc(E.inv_no):hold?"Waiting for price":E.id?"Order":"New order"}${ro?" "+mbTag("Void","#667085"):""}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>
@@ -5838,6 +5843,7 @@ function mbEdit(iid,aid){
    <div class="mbbx"><div class="mbbxh"><span>LB per box</span><b id="me_bt${i}">${boxHead(l)}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}>${ro||l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}${ro?"":`<button class="mbbxa" data-ba="${i}">+ Box</button>`}</div></div></div>`).join("")}</div>
   ${ro?"":`<div class="mbf"><label>Add item<input id="me_iq" placeholder="Type item code or name" autocomplete="off" ${a?"":"disabled"}></label></div><div id="me_il"></div>`}
   <div class="mbtot"><span>Total</span><b id="me_tot">${mbM(tot)}</b></div>
+  ${src&&(src.ship||[]).some(x=>x.pod&&x.pod.path)?`<p class="note">${(src.ship||[]).filter(x=>x.pod&&x.pod.path).map(x=>`<button onclick="mbPodView('${esc(x.pod.path)}')" style="padding:6px 12px;margin:0 6px 6px 0">📷 View photo${(src.ship||[]).length>1?" · delivery "+x.n:""}</button>`).join("")}</p>`:""}
   ${hold?`<p class="note" style="color:#b42318;font-weight:700">This order was delivered. Type the missing price, then press Invoice &amp; send.</p>`:""}
   ${!sent&&!hold&&src&&(src.ship||[]).length?`<p class="note" style="color:#1d5fd1;font-weight:700">${(src.ship||[]).length} deliver${(src.ship||[]).length==1?"y":"ies"} already made from this order in Shipping. Finish it in Shipping.</p>`:""}
   <div class="mbgrid">${ro?"":sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:src&&(src.ship||[]).length?`<button class="pri" id="me_sv">Save order</button>`:`<button class="pri" id="me_dn">Done · invoice &amp; send</button><button id="me_sv">Save order</button>`}
@@ -5854,7 +5860,7 @@ function mbEdit(iid,aid){
    else if(f=="disc")l.disc=el.checked;
    else if(f=="ou"||f=="oq"){if(f=="ou"){if(l.ou==el.value)return;l.ou=el.value}else{const v=el.value.replace(/[,\s]/g,"");l.oq=v===""||!(Number(v)>0)?null:Number(v)}l.ord=Number(l.oq)>0?mbOQTxt({q:l.oq,u:l.ou||"case"}):(f=="oq"?"":l.ord);if(f=="ou"&&l.misc){draw();return}}
    else{const v=el.value.replace(/[$,\s]/g,"");l[f]=v===""?null:Number(v)}
-   const am=G("me_am"+i);if(am)am.textContent=mbM(mbLineAmt(l));G("me_tot").textContent=mbM(mbTotal(E.lines))};
+   const am=G("me_am"+i);if(am)am.textContent=mbAmtTxt(l);G("me_tot").textContent=mbM(mbTotal(E.lines))};
   G("me_ls").onkeydown=e=>{const el=e.target;if(e.key!="Enter"||el.dataset.b==null)return;e.preventDefault();const i=Number(el.dataset.i),j=Number(el.dataset.b),l=E.lines[i];
    if(j<l.boxes.length-1){const n=d.querySelector(`input[data-i="${i}"][data-b="${j+1}"]`);if(n)n.focus();return}
    if(!(Number(l.boxes[j])>0))return;l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw()};
@@ -5927,8 +5933,9 @@ async function mbHeld(iv){
 async function mbSend(iv){
  try{const a=mbAcc(iv.account_id),to=inMail(a.email),cc=inMail(a.cc);if(!to.length)return {ok:false,error:"This account has no email. Add it under Edit info."};
   const doc=await mbInvPdf(iv),pdf=doc.output("datauristring").split(",")[1];
-  const items=(iv.lines||[]).map(l=>`<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(mbNameTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${!l.misc&&mbBoxes(l).length>1?mbBoxes(l).length+" boxes · ":""}${esc(mbQtyTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">$${inM2(mbLineAmt(l))}</td></tr>`).join("");
-  const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Attached is invoice <b>#${esc(iv.inv_no)}</b> from ${mbFD(iv.inv_date)}. Total: <b>$${inM2(iv.total)}</b>.</p><table style="border-collapse:collapse;width:100%;font-size:13px">${items}</table><p>Thank you,<br>Satmar Meats</p></div>`;
+  const items=(iv.lines||[]).map(l=>`<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(mbNameTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${!l.misc&&mbBoxes(l).length>1?mbBoxes(l).length+" boxes · ":""}${esc(mbQtyTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">$${inM2(mbLineGross(l))}</td></tr>${mbLineDisc(l)?`<tr><td style="padding:4px 8px 6px 22px;border-bottom:1px solid #eee;color:#b42318">Catering discount 15%</td><td style="border-bottom:1px solid #eee"></td><td style="padding:4px 8px 6px;border-bottom:1px solid #eee;text-align:right;color:#b42318">−$${inM2(mbLineDisc(l))}</td></tr>`:""}`).join("");
+  const dt=mbDiscTot(iv.lines),tots=dt?`<tr><td style="padding:8px 8px 2px">Total before discount</td><td></td><td style="padding:8px 8px 2px;text-align:right">$${inM2(mbR(Number(iv.total)+dt))}</td></tr><tr><td style="padding:2px 8px;color:#b42318">Catering discount 15%</td><td></td><td style="padding:2px 8px;text-align:right;color:#b42318">−$${inM2(dt)}</td></tr><tr><td style="padding:4px 8px;font-weight:700;border-top:2px solid #111">Total after discount</td><td style="border-top:2px solid #111"></td><td style="padding:4px 8px;text-align:right;font-weight:700;border-top:2px solid #111">$${inM2(iv.total)}</td></tr>`:"";
+  const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Attached is invoice <b>#${esc(iv.inv_no)}</b> from ${mbFD(iv.inv_date)}. Total: <b>$${inM2(iv.total)}</b>.</p><table style="border-collapse:collapse;width:100%;font-size:13px">${items}${tots}</table><p>Thank you,<br>Satmar Meats</p></div>`;
   const text="Hello "+a.name+",\n\nAttached is invoice #"+iv.inv_no+" from "+mbFD(iv.inv_date)+". Total: $"+inM2(iv.total)+".\n\nThank you,\nSatmar Meats";
   const go=async()=>{const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token;return fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"sendmeat",invoice_id:iv.id,inv_no:iv.inv_no,to,cc,subject:"Invoice #"+iv.inv_no+" · Satmar Meats",html,text,pdf_b64:pdf,filename:mbInvFile(iv)})})};
   let res=await go();if(res.status==403){try{await sb.auth.refreshSession()}catch(e){}res=await go()}
@@ -5949,8 +5956,11 @@ async function mbInvPdf(iv){
  await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo(doc,a,122,"Bill to")+20;
  const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
  doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","QTY","PRICE","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
- (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineAmt(l))],y+16);y+=24;doc.line(40,y,572,y)});
- doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text("Total",48,y);doc.text("$"+inM2(iv.total),564,y,{align:"right"});
+ (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
+  if(mbLineDisc(l)){y+=20;doc.setTextColor(180,35,24);row(["      Catering discount 15%","","","−$"+inM2(mbLineDisc(l))],y+12);doc.setTextColor(17)}y+=24;doc.line(40,y,572,y)});
+ const dt=mbDiscTot(iv.lines);doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;
+ if(dt){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Total before discount",48,y);doc.text("$"+inM2(mbR(Number(iv.total)+dt)),564,y,{align:"right"});y+=18;doc.setTextColor(180,35,24);doc.text("Catering discount 15%",48,y);doc.text("−$"+inM2(dt),564,y,{align:"right"});doc.setTextColor(17);y+=24}
+ doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(dt?"Total after discount":"Total",48,y);doc.text("$"+inM2(iv.total),564,y,{align:"right"});
  const BR=brandOf("");doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Thank you · "+BR.name+" · "+BR.phone,40,y+40);return doc}
 /* b883: delivery photo. The slip carries a QR code: the driver scans it (no login) at pod.html; the Shipping page has a 📷 button too */
 const QRLIB="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
@@ -5970,6 +5980,7 @@ async function mbPod(id,n){const i=MB.inv.find(x=>x.id==id);if(!i||!i.pod_key)re
    const q=await sb.from("meat_invoices").select().eq("id",i.id).single();if(!q.error){mbPut(q.data);render()}}
   catch(e){const st=document.getElementById("pd_st");if(st){st.textContent=String(e.message||e);st.style.color="#b42318"}}};
  inp.click()}
+async function mbPodView(path){const w=window.open("","_blank");try{const r=await sb.storage.from("meat-pod").createSignedUrl(path,3600);if(r.error)throw r.error;if(w)w.location=r.data.signedUrl;else location.href=r.data.signedUrl}catch(e){if(w)w.close();alert("The photo could not be opened: "+(e.message||e))}}
 async function mbSlipPdf(iv){
  await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
  await mbHead(doc,"Delivery slip",iv.inv_no,mbFD(iv.deliver_on||iv.inv_date||mbToday()));
