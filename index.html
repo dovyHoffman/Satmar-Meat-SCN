@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b903">
+<meta name="build" content="b904">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b903;shipping:b903">
+<meta name="build-map" content="all:b887;meatbill:b903;shipping:b904">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -268,7 +268,7 @@ const canEdit=()=>S.user&&S.user.role!=="billing";
 const PAGES=[["dashboard","Dashboard"],["customers","Customers"],["changes","Changes"],["delivery","Delivery"],["delivery_prev","Previous deliveries"],["menu","Menu"],["chat","Office chat"],["menuchat","Menus updates"],["raw","Menu · Raw"],["rawbill","Menu · Raw billing"],["kitchen","Menu · Kitchen"],["recording","Menu · Recording"],["meat","Menu · Meat"],["billing","Billing"],["meatbill","Meat Billing"],["shipping","Meat Billing · Shipping only"],["history","History"],["import","Import"],["newlist","New list"],["settings","Settings"]];
 const ROLE_PAGES={owner:PAGES.map(p=>p[0]),admin:PAGES.map(p=>p[0]).filter(x=>x!="import"&&x!="settings"&&x!="newlist"&&x!="meatbill"&&x!="shipping"),manager:["dashboard","customers","changes","delivery","menu"],secretary:["customers","changes","delivery","menu"],billing:["billing"],demo:[]};
 const ROLE_NAMES={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",billing:"Billing",demo:"Demo only"};
-function upages(u){if(!u)return [];if(u.role=="owner")return ROLE_PAGES.owner;const a=Array.isArray(u.pages)?u.pages.filter(p=>PAGES.some(q=>q[0]==p)&&p!="import"&&p!="settings"&&p!="newlist"):[];if(a.indexOf("customers")>=0&&a.indexOf("changes")<0)a.push("changes");return a}
+function upages(u){if(!u)return [];if(u.role=="owner")return ROLE_PAGES.owner;const a=Array.isArray(u.pages)?u.pages.filter(p=>PAGES.some(q=>q[0]==p)&&p!="import"&&p!="settings"&&p!="newlist"):[];if(a.indexOf("customers")>=0&&a.indexOf("changes")<0)a.push("changes");if(a.indexOf("customers")<0){const k=a.indexOf("changes");if(k>=0)a.splice(k,1)}/* b904: Changes goes with Customers only */return a}
 const NAVHID={shipping:1,history:1,import:1,delivery_prev:1,chat:1,menuchat:1,raw:1,rawbill:1,meat:1,kitchen:1,recording:1};
 const MTABS=[["menu","Menu"],["raw","Raw"],["kitchen","Kitchen"],["meat","Meat"],["recording","Recording"]];
 const mTabsFor=u=>{const a=upages(u);return MTABS.filter(t=>a.indexOf(t[0])>=0||(t[0]=="raw"&&a.indexOf("rawbill")>=0))};
