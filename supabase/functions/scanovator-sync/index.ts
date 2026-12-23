@@ -620,7 +620,7 @@ Deno.serve(async (req) => {
     }
 
     // ---- mode "sendmeat": Meat Billing page. Emails one meat invoice (PDF attached), logs it and marks the invoice sent. ----
-    // Uses its own mailbox when MEAT_SMTP_USER / MEAT_SMTP_PASS are set; until then the regular invoice mailbox.
+    // Sends only with MEAT_SMTP_USER / MEAT_SMTP_PASS (sign-in, e.g. dov@) and MEAT_SMTP_FROM (shown sender, ar@satmarmeat.com). Never the regular mailbox.
     if (body.mode === "sendmeat") {
       if (!me.meat) return json({ ok: false, error: "Only people with Meat Billing or Shipping can send meat invoices." });
       const okMail = (e: string) => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
@@ -642,12 +642,12 @@ Deno.serve(async (req) => {
         if (!user || !pass) throw new Error("Email sending is not switched on yet: the mailbox password has not been added in Supabase (Edge Functions → Secrets).");
         const nm = (await import("npm:nodemailer@6.9.14")).default;
         const tr = nm.createTransport({ host: Deno.env.get(own ? "MEAT_SMTP_HOST" : "SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get(own ? "MEAT_SMTP_PORT" : "SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
-        await tr.sendMail({ from: '"' + fromName + '" <' + user + '>', to: to.join(", "), cc: cc.join(", ") || undefined, subject, html, text, attachments: pdf ? [{ filename: fname, content: pdf, encoding: "base64" }] : [] });
+        await tr.sendMail({ from: '"' + fromName + '" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + '>', to: to.join(", "), cc: cc.join(", ") || undefined, subject, html, text, attachments: pdf ? [{ filename: fname, content: pdf, encoding: "base64" }] : [] });
         sent = true;
       } catch (e) { err = String((e as Error).message || e).slice(0, 300); }
       await sb.from("meat_emails").insert({ invoice_id: invId, inv_no: String(body.inv_no || ""), to_list: to, cc_list: cc, ok: sent, error: err || null, sent_by: me.id ?? null });
       if (sent && invId) await sb.from("meat_invoices").update({ sent_at: new Date().toISOString(), sent_to: to.concat(cc).join(", ") }).eq("id", invId);
-      return sent ? json({ ok: true, from: user }) : json({ ok: false, error: "Not sent: " + err });
+      return sent ? json({ ok: true, from: Deno.env.get("MEAT_SMTP_FROM") || user }) : json({ ok: false, error: "Not sent: " + err });
     }
 
     // ---- mode "sendinvoice": owner or billing. Emails an invoice (PDF attached) and records it. ----
