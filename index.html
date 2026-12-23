@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b901">
+<meta name="build" content="b902">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b901;shipping:b901">
+<meta name="build-map" content="all:b887;meatbill:b902;shipping:b902">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5691,7 +5691,7 @@ const mbNameTxt=l=>(l.code&&!l.misc?l.code+" · ":"")+(l.name||"Misc item");
 const mbQtyTxt=l=>l.misc?(l.ou=="lb"&&Number(l.lb)>0?inM2(l.lb)+" LB":mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})):mbPerPc(l)?mbOQTxt({q:mbMiscQ(l),u:"pcs"}):inM2(l.lb)+" LB";
 const mbPriceTxt=l=>"$"+inM2(l.price)+"/"+(l.misc?mbUnitW(l.ou):mbPerPc(l)?"pc":"LB");
 const mbSentCnt=l=>mbR((Array.isArray(l.sent)?l.sent:[]).reduce((t,s)=>t+(Number(s.cnt)||0),0));
-const mbIsCnt=l=>(l.misc&&l.ou!="lb")||mbNoW(l)||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
+const mbIsCnt=l=>mbNoW(l)||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
 const mbNeedPrice=L=>(L||[]).filter(l=>l.misc==2&&!(Number(l.price)>0));
 /* b826: a line can be weighed box by box: l.boxes = [12.4, 13.1, …]; l.lb is always their sum */
 const mbBoxes=l=>Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):(Number(l.lb)>0?[Number(l.lb)]:[]);
@@ -6065,7 +6065,7 @@ async function mbSlipPdf(iv){
  y+=50;doc.setFontSize(10);doc.line(40,y,300,y);doc.text("Received by",40,y+14);return doc}
 function mbSlipHtml(iv){
  const a=mbAcc(iv.account_id),E=esc,nt=[mbNC(iv.note),mbNC(a.notes)].filter(Boolean).join(" · ");
- return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery slip ${E(iv.inv_no||"")}</title><style>body{font:16px Arial,sans-serif;color:#111;margin:24px;max-width:720px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px}.hd img{height:56px}.hd h1{margin:0;font-size:26px}.mut{color:#666;font-size:13px}.to{margin:16px 0}.to b{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}th{text-align:left;font-size:12px;color:#555;border-bottom:2px solid #111;padding:8px}td{padding:12px 8px;border-bottom:1px solid #ccc;font-size:18px}td.r,th.r{text-align:right}.nt{color:#b42318;font-weight:700;margin:8px 0}.bx{font-size:14px;color:#444;margin-top:4px}.sig{margin-top:56px;border-top:1px solid #111;width:280px;padding-top:4px;font-size:13px}.bar{margin:0 0 16px}.bar button{font:16px Arial;padding:12px 22px;border-radius:10px;border:1px solid #888;background:#fff}@page{size:letter;margin:0.5in}@media print{.bar{display:none}body{margin:0;max-width:none}}</style></head><body>
+ return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery slip ${E(iv.inv_no||"")}</title><style>body{font:16px Arial,sans-serif;color:#111;margin:24px;max-width:720px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px}.hd img{height:56px}.hd h1{margin:0;font-size:26px}.mut{color:#666;font-size:13px}.to{margin:16px 0}.to b{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}th{text-align:left;font-size:12px;color:#555;border-bottom:2px solid #111;padding:8px}td{padding:12px 8px;border-bottom:1px solid #ccc;font-size:18px}td.r,th.r{text-align:right}.nt{color:#b42318;font-weight:700;margin:8px 0}.bx{font-size:14px;color:#444;margin-top:4px}.sig{margin-top:56px;border-top:1px solid #111;width:280px;padding-top:4px;font-size:13px}.bar{margin:0 0 16px}.bar button{font:16px Arial;padding:12px 22px;border-radius:10px;border:1px solid #888;background:#fff}@page{size:letter;margin:0}@media print{.bar{display:none}body{margin:0;padding:0.5in;max-width:none}}</style></head><body>
  <div class="bar"><button onclick="print()">Print</button></div>
  <div class="hd"><img src="${E(LOGO)}" alt=""><div style="flex:1"><h1>Delivery slip${iv.dno?" · Delivery "+E(iv.dno):""}</h1><div class="mut">${iv.inv_no?"No. "+E(iv.inv_no)+" · ":""}${E(mbFD(iv.deliver_on||iv.inv_date||mbToday()))}</div></div>${mbPodUrl(iv)?`<div style="text-align:center"><div id="qr" style="width:110px;height:110px"></div><div class="mut" style="font-size:10px">Driver: scan for<br>delivery photo</div></div>`:""}</div>
  <div class="to" style="display:flex;gap:28px;flex-wrap:wrap">${mbAddrSame(a)?`<div><div class="mut">Billing &amp; delivery</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div>`:`<div><div class="mut">Bill to</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div><div><div class="mut">Deliver to</div><b>${E(a.name)}</b><div>${E(a.ship_addr)}</div></div>`}</div>${nt?`<div class="nt">Note: ${E(nt)}</div>`:""}
@@ -6086,7 +6086,7 @@ const mbSent=l=>(Array.isArray(l.sent)?l.sent:[]).reduce((a,s)=>a.concat((s.boxe
 const mbSum=b=>mbR(b.reduce((t,w)=>t+Number(w),0));
 /* one item: what was sent before + what is weighed now, against the order */
 /* b881: Pcs items and misc items are counted (nc = how many now); cases by boxes; LB by weight. Same rules: ±1 (case/pc), 5% / 10 LB */
-function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=(l.misc&&l.ou!="lb")||mbNoW(l)||!!(o&&o.u=="pcs"),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=mbNoW(l)?n:mbSum(all);let over=false,short=false,miss="";
+function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=mbNoW(l)||(l.misc?l.ou=="pcs":!!(o&&o.u=="pcs")),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=mbNoW(l)?n:mbSum(all);let over=false,short=false,miss="";
  if(o){if(o.u=="lb"){over=w>o.q*1.05+0.001;short=w<o.q*0.95-0.001||o.q-w>=10;if(short)miss=inM2(mbR(o.q-w))+" LB"}
   else{over=n>=o.q+1;short=n<=o.q-1;if(short)miss=mbOQTxt({q:mbR(o.q-n),u:o.u})}}
  else if(!n&&!all.length){short=true;miss=l.ord||"all"}
@@ -6120,7 +6120,7 @@ function mbAddrSame(a){const s=String(a.ship_addr||"").trim();return !s||s.toLow
 function mbShipOpen(iid){
  const src=MB.inv.find(i=>i.id==iid);if(!src)return;
  const E={id:src.id,lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
- E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}if(l.misc){const bm=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];l.boxes=bm.length?bm:[null];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
+ E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}if(l.misc&&l.ou!="case"){const bm=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];l.boxes=bm.length?bm:[null];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
   if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"&&!mbNoUnit(l)?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
  const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
  const a=mbAcc(src.account_id),d=mbModal(`<div id="sh_b"></div>`,true);let focusAfter=null,busy=false;
@@ -6175,9 +6175,9 @@ function mbShipOpen(iid){
   const hasS=l=>mbSent(l).length||mbSentCnt(l)>0;
   const ship=E.ship.concat([{n,at,by}]),missing=short.map(x=>x.l.name+": "+x.c.miss);
   try{
-   if(!fin){const q=await sb.from("meat_invoices").update({lines:E.lines.map(l=>Object.assign({},l,{lb:mbSent(l).length?mbSum(mbSent(l)):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:{})),ship,updated_at:at}).eq("id",E.id).eq("status","order").select().single();if(q.error)throw q.error;mbPut(q.data);d.remove();render();
+   if(!fin){const q=await sb.from("meat_invoices").update({lines:E.lines.map(l=>Object.assign({},l,{lb:mbSent(l).length?mbSum(mbSent(l)):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:l.misc&&l.ou!="lb"?{cnt:mbSent(l).length}:{})),ship,updated_at:at}).eq("id",E.id).eq("status","order").select().single();if(q.error)throw q.error;mbPut(q.data);d.remove();render();
     mbShipDone({iv:q.data,n,slipLines,missing,mode:"later"});return}
-   const inv=E.lines.filter(hasS).map(l=>{const b=mbSent(l);return Object.assign({},l,{boxes:b,lb:mbNoW(l)?null:b.length?mbSum(b):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:{})}),gone=E.lines.filter(l=>!hasS(l)).map(l=>l.name);
+   const inv=E.lines.filter(hasS).map(l=>{const b=mbSent(l);return Object.assign({},l,{boxes:b,lb:mbNoW(l)?null:b.length?mbSum(b):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:l.misc&&l.ou!="lb"?{cnt:b.length}:{})}),gone=E.lines.filter(l=>!hasS(l)).map(l=>l.name);
    const toHold=mbNeedPrice(inv).length>0;
    const nr=toHold?{data:""}:await sb.rpc("meat_next_inv_no");if(nr.error)throw nr.error;
    const note=[src.note,act=="cancel"&&missing.length?"Not delivered (cancelled): "+missing.join("; "):"",act=="bo"&&missing.length?"Back order: "+missing.join("; "):""].filter(Boolean).join(" · ");
