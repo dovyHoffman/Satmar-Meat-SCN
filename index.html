@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b908">
+<meta name="build" content="b909">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b908;shipping:b907">
+<meta name="build-map" content="all:b887;meatbill:b909;shipping:b907">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5918,7 +5918,7 @@ function mbEdit(iid,aid){
   ${hold?`<p class="note" style="color:#b42318;font-weight:700">This order was delivered. Type the missing price, then press Invoice &amp; send.</p>`:""}
   ${!sent&&!hold&&src&&(src.ship||[]).length?`<p class="note" style="color:#1d5fd1;font-weight:700">${(src.ship||[]).length} deliver${(src.ship||[]).length==1?"y":"ies"} already made from this order in Shipping. Finish it in Shipping.</p>`:""}
   <div class="mbgrid">${ro?(E.voided&&E.id?`<button class="pri" onclick="mbReorder(${E.id})">↻ Reorder</button>`:""):sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:`<button class="pri" id="me_pn">Save &amp; process now</button><button id="me_sv">Save order</button><button id="me_del" style="background:#b42318;color:#fff;border-color:#b42318">Delete order</button>`}
-  ${sent||hold?`<button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>`:""}${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro&&(sent||hold)?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
+  ${sent||hold?`<button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>`:""}${sent&&!ro?`<button onclick="mbMoveInv(${E.id})">⇄ Move to another customer</button>`:""}${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro&&(sent||hold)?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
   <p id="me_msg" class="note"></p>`;
   const G=x=>document.getElementById(x);
   if(G("me_ch"))G("me_ch").onclick=()=>{E.account_id=null;draw()};
@@ -6055,6 +6055,28 @@ async function mbPod(id,n){const i=MB.inv.find(x=>x.id==id);if(!i||!i.pod_key)re
   catch(e){const st=document.getElementById("pd_st");if(st){st.textContent=String(e.message||e);st.style.color="#b42318"}}};
  inp.click()}
 async function mbPodView(path){const w=window.open("","_blank");try{const r=await sb.storage.from("meat-pod").createSignedUrl(path,3600);if(r.error)throw r.error;if(w)w.location=r.data.signedUrl;else location.href=r.data.signedUrl}catch(e){if(w)w.close();alert("The photo could not be opened: "+(e.message||e))}}
+/* b909: an invoice made for the wrong customer: move it (same number). Prices: the new customer's custom price where they have one.
+   The new customer gets the invoice; the first customer gets a short "sent by mistake" email. Not allowed once a payment is on it. */
+async function mbMoveInv(id){const iv=MB.inv.find(x=>x.id==id);if(!iv||iv.status!="sent"||iv.voided)return;const old=mbAcc(iv.account_id);
+ if(mbPaidOn(iv.id)>0.004){alert("A payment is already on invoice #"+iv.inv_no+". Take the payment off first, then move the invoice.");return}
+ const d=mbModal(`<b style="font-size:20px">Move invoice #${esc(iv.inv_no)}</b><p class="note">Now: <b>${esc(old.name)}</b> · ${mbM(iv.total)}</p><div class="mbf"><label>Move to<input id="mv_q" placeholder="Type the customer name" autocomplete="off"></label></div><div id="mv_l"></div><div id="mv_p"></div><p id="mv_m" class="note"></p><div class="mbgrid"><button class="pri" id="mv_go" disabled>Move</button><button data-x="1">Cancel</button></div>`);
+ const G=x=>document.getElementById(x);let to=null,L2=null,tot=0;
+ const pick=aid=>{to=mbAcc(aid);L2=(iv.lines||[]).map(l=>{const y=Object.assign({},l);if(l.pid){const sp=mbSpecial(aid,l.pid);if(sp!=null)y.price=sp}return y});tot=mbTotal(L2);
+  const ch=L2.filter((l,k)=>Number(l.price)!==Number(iv.lines[k].price));
+  G("mv_l").innerHTML="";G("mv_q").value=to.name;
+  G("mv_p").innerHTML=`<div class="card" style="margin:8px 0"><b>${esc(old.name)} → ${esc(to.name)}</b><p class="note" style="margin:6px 0">Total: ${mbM(iv.total)} → <b>${mbM(tot)}</b></p>${ch.length?`<p class="note" style="margin:0">${to.name} has its own price for: ${ch.map(l=>esc(l.name)+" $"+inM2(l.price)).join("; ")}</p>`:`<p class="note" style="margin:0">Same prices.</p>`}<p class="note" style="margin:6px 0 0">${to.email?"The invoice is emailed to "+esc(to.email)+".":"⚠ "+esc(to.name)+" has no email: the invoice is not emailed."} ${old.email?esc(old.name)+" gets a short email that it was sent by mistake.":""}</p></div>`;G("mv_go").disabled=false};
+ const q=G("mv_q");q.focus();q.oninput=()=>{const t=q.value.trim().toLowerCase(),A=MB.acc.filter(x=>x.active&&x.id!=old.id&&(!t||x.name.toLowerCase().indexOf(t)>=0)).slice(0,8);G("mv_l").innerHTML=A.map(x=>`<button class="mbrow" data-a="${x.id}"><span><b>${esc(x.name)}</b><small>${esc(x.addr||"")}</small></span></button>`).join("");G("mv_go").disabled=true;G("mv_p").innerHTML=""};q.oninput();
+ G("mv_l").onclick=e=>{const b=e.target.closest("[data-a]");if(b)pick(Number(b.dataset.a))};
+ G("mv_go").onclick=async()=>{if(!to)return;G("mv_go").disabled=true;G("mv_m").textContent="Moving…";
+  try{const who=(S.user&&S.user.name)||"office",note=[String(iv.note||"").trim(),"Moved from "+old.name+" on "+mbFD(mbToday())+" by "+who].filter(Boolean).join(" · ");
+   const r=await sb.from("meat_invoices").update({account_id:to.id,lines:L2,total:tot,note,updated_at:new Date().toISOString()}).eq("id",iv.id).eq("status","sent").select().single();if(r.error)throw r.error;mbPut(r.data);
+   let m1=to.email?(await mbSend(r.data)):{ok:false,error:to.name+" has no email"};
+   let m2={ok:true,skip:true};
+   if(old.email){m2=await mbMailRaw(inMail(old.email),inMail(old.cc),"Invoice #"+iv.inv_no+" was sent to you by mistake · Satmar Meats",`<div style="font:14px Arial,sans-serif;color:#111"><p>Hello ${esc(old.name)},</p><p>Invoice <b>#${esc(iv.inv_no)}</b> (${mbM(iv.total)}) was emailed to you by mistake. Please ignore it. It is not on your account.</p><p>Sorry for the mix-up.<br>Satmar Meats</p></div>`,"Hello "+old.name+",\n\nInvoice #"+iv.inv_no+" ("+mbM(iv.total)+") was emailed to you by mistake. Please ignore it. It is not on your account.\n\nSorry for the mix-up.\nSatmar Meats")}
+   G("mv_m").innerHTML=`<b style="color:var(--ok)">Moved to ${esc(to.name)} ✓</b><br>${m1.ok?"Invoice emailed to "+esc(to.email)+" ✓":"Invoice not emailed: "+esc(m1.error||"")}<br>${m2.skip?"":m2.ok?"Mistake email sent to "+esc(old.name)+" ✓":"Mistake email not sent: "+esc(m2.error||"")}`;
+   document.querySelectorAll(".mbov,.ov").forEach(x=>{if(!x.contains(G("mv_m")))x.remove()});render()}
+  catch(e){G("mv_m").textContent="Not moved: "+dberr(e);G("mv_go").disabled=false}}}
+async function mbMailRaw(to,cc,subject,html,text){if(!to.length)return {ok:false,error:"no email"};try{const go=async()=>{const {data:ss}=await sb.auth.getSession();return fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+(ss&&ss.session&&ss.session.access_token),apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"sendmeat",invoice_id:null,inv_no:"",to,cc,subject,html,text,pdf_b64:"",filename:"x.pdf"})})};let r=await go();if(r.status==403){try{await sb.auth.refreshSession()}catch(e){}r=await go()}const j=await r.json().catch(()=>({}));return j.ok?{ok:true}:{ok:false,error:j.error||("error "+r.status)}}catch(e){return {ok:false,error:String(e.message||e)}}}
 async function mbSlipPdf(iv){
  await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
  await mbHead(doc,"Delivery slip",iv.inv_no,mbFD(iv.deliver_on||iv.inv_date||mbToday()));
