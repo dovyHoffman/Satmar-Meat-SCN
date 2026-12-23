@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b890">
+<meta name="build" content="b891">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b890;shipping:b887">
+<meta name="build-map" content="all:b887;meatbill:b891;shipping:b887">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5665,7 +5665,7 @@ function podPics(c,w){const p=w._p||podFor(c,w.w);if(!p)return "";return (p.link
 function showPodO(id,oid){const c=cust.find(x=>x.id==id),p=(c.pods||[]).find(x=>x.oid==oid);if(p)showPodP(c,p)}
 
 /* ===== b814 (owner): Meat Billing — a few meat customers: Accounts, Products ($ per LB), Dashboard, orders → invoices, payments, delivery slip. Phone first. ===== */
-const MB={loaded:false,loading:false,err:"",acc:[],prod:[],price:[],inv:[],pay:[],tab:"dash",sel:null,q:"",pq:""};
+const MB={loaded:false,loading:false,err:"",acc:[],prod:[],price:[],inv:[],pay:[],tab:"orders",sel:null,q:"",pq:""};
 const mbM=n=>"$"+inM2(Number(n)||0),mbR=n=>Math.round((Number(n)||0)*100)/100,mbToday=()=>isoD(new Date());
 const mbAcc=id=>MB.acc.find(a=>a.id==id)||{name:"?",email:"",cc:"",addr:"",apt:"",ship_addr:"",phone:"",sms_phone:"",notes:""};
 const mbProd=id=>MB.prod.find(p=>p.id==id);
@@ -5782,13 +5782,12 @@ function mbVDash(){
  const recent=MB.inv.filter(mbLive).sort((a,b)=>String(b.inv_date).localeCompare(String(a.inv_date))||b.id-a.id).slice(0,8);
  const held=MB.inv.filter(i=>!i.voided&&i.status=="hold").sort((a,b)=>String(a.held_at||"").localeCompare(String(b.held_at||"")));
  const heldC=held.length?`<div class="card" style="border:2px solid #b42318"><h2 style="color:#b42318">Waiting for price (${held.length})</h2>${held.map(i=>{const dd=i.held_at?Math.floor((Date.now()-new Date(i.held_at).getTime())/864e5):0;return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${esc(mbAcc(i.account_id).name)}</b><small>${esc(mbNeedPrice(i.lines).map(l=>l.name+" · "+mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})).join("; "))}</small></span><span>${mbTag(dd>=3?dd+" days":dd?dd+" day"+(dd==1?"":"s"):"Today",dd>=3?"#b42318":"#b54708")}</span></button>`}).join("")}</div>`:"";
- return heldC+`<div class="mbks">${k(dueT.length,"Orders for today",dueT.length?"#b54708":"")}${k(ord.length,"Orders waiting for weights")}${k(mbM(oweT),"Owed to us",oweT>0?"#b42318":"")}${k(mbM(paidW),"Paid this week","#157f3b")}</div>
- <div class="card"><h2>Orders to fill</h2>${ord.length?ord.map(i=>{const late=i.deliver_on&&i.deliver_on<td,tod=!i.deliver_on||i.deliver_on==td;return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${esc(mbAcc(i.account_id).name)}</b><small>${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${i.source=="text"?" · by text":""}</small></span><span>${late?mbTag("Late "+mbFD(i.deliver_on),"#b42318"):tod?mbTag("Today","#b54708"):mbTag(mbFD(i.deliver_on),"#1d5fd1")}</span></button>`}).join(""):`<p class="note">No open orders. Press <b>+ New order</b> to start one.</p>`}</div>
+ return `<div class="mbks">${k(mbM(oweT),"Owed to us",oweT>0?"#b42318":"")}${k(mbM(paidW),"Paid this week","#157f3b")}</div>
  ${(()=>{const R=MB.acc.map(a=>({a,g:mbAging(a.id)})).filter(x=>Math.abs(x.g.total)>0.004).sort((x,y)=>y.g.total-x.g.total),T={total:0};MB_AGE.forEach(k=>T[k[0]]=0);R.forEach(x=>{MB_AGE.forEach(k=>T[k[0]]+=x.g[k[0]]);T.total+=x.g.total});
   return `<div class="card"><h2>Aging · who owes</h2>${R.length?`<div class="wrap mbage"><table><tr><th>Company</th>${MB_AGE.map(k=>`<th style="text-align:right">${k[1]}</th>`).join("")}<th style="text-align:right">Total</th></tr>
   ${R.map(x=>`<tr class="row" onclick="mbGo('one',${x.a.id})"><td><b>${esc(x.a.name)}</b></td>${MB_AGE.map(k=>mbAgeCell(x.g[k[0]])).join("")}${mbAgeCell(x.g.total,1)}</tr>`).join("")}
   <tr><td><b>Total</b></td>${MB_AGE.map(k=>mbAgeCell(mbR(T[k[0]]),1)).join("")}${mbAgeCell(mbR(T.total),1)}</tr></table></div>`:`<p class="note">Nobody owes anything.</p>`}</div>`})()}
- <div class="card"><h2>Last invoices</h2>${recent.length?recent.map(i=>{const s=mbState(i);return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>#${esc(i.inv_no)} · ${esc(mbAcc(i.account_id).name)}</b><small>${mbFD(i.inv_date)}</small></span><span style="text-align:right">${mbM(i.total)}<br>${mbTag(s[0],s[1])}</span></button>`}).join(""):`<p class="note">No invoices yet.</p>`}</div>`}
+ `}
 
 function mbVAcc(){
  /* b841 (owner): the search also finds invoice numbers; the matching invoices show under their account */
