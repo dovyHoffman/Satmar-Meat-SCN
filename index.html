@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b893">
+<meta name="build" content="b894">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b893;shipping:b893">
+<meta name="build-map" content="all:b887;meatbill:b894;shipping:b894">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5673,18 +5673,22 @@ const mbFD=s=>{if(!s)return "";const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})
 const mbPh=v=>{const p=cleanPhones(v);return p.length?fmtPh(p[0]):String(v||"").trim()};
 /* b881: misc items (code 1 = price known, code 2 = price later) are priced per unit: how many × price, catering −15% on that item */
 const mbMiscQ=l=>Number(l.cnt!=null?l.cnt:l.oq)||0;
-const mbLineAmt=l=>l.misc?mbR(mbMiscQ(l)*(Number(l.price)||0)*(l.disc?0.85:1)):mbR((Number(l.lb)||0)*(Number(l.price)||0));
+/* b894: products priced per piece (Products → Priced by). Those lines, like misc items, have no weights: pieces × price */
+const mbPerPc=l=>!l.misc&&(l.per?l.per=="pc":((MB.prod.find(p=>p.id==l.pid)||{}).per=="pc"));
+const mbNoW=l=>!!l.misc||mbPerPc(l);
+const mbNoUnit=l=>!l.misc&&!mbPerPc(l)&&!l.ou&&/^\s*\d+(\.\d+)?\s*$/.test(String(l.ord||""));
+const mbLineAmt=l=>mbNoW(l)?mbR(mbMiscQ(l)*(Number(l.price)||0)*(l.disc?0.85:1)):mbR((Number(l.lb)||0)*(Number(l.price)||0));
 /* b884: catering discount shown clearly: item at full price, "Catering discount 15%" line under it, Total before / discount / Total after */
-const mbLineGross=l=>l.misc?mbR(mbMiscQ(l)*(Number(l.price)||0)):mbLineAmt(l);
+const mbLineGross=l=>mbNoW(l)?mbR(mbMiscQ(l)*(Number(l.price)||0)):mbLineAmt(l);
 const mbLineDisc=l=>l.misc&&l.disc?mbR(mbLineGross(l)-mbLineAmt(l)):0;
 const mbDiscTot=L=>mbR((L||[]).reduce((t,l)=>t+mbLineDisc(l),0));
 const mbAmtTxt=l=>mbLineDisc(l)?mbM(mbLineAmt(l))+" (−"+mbM(mbLineDisc(l))+")":mbM(mbLineAmt(l));
 const mbUnitW=u=>u=="lb"?"LB":u=="pcs"?"pc":"case";
 const mbNameTxt=l=>(l.code&&!l.misc?l.code+" · ":"")+(l.name||"Misc item");
-const mbQtyTxt=l=>l.misc?mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"}):inM2(l.lb)+" LB";
-const mbPriceTxt=l=>"$"+inM2(l.price)+"/"+(l.misc?mbUnitW(l.ou):"LB");
+const mbQtyTxt=l=>l.misc?mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"}):mbPerPc(l)?mbOQTxt({q:mbMiscQ(l),u:"pcs"}):inM2(l.lb)+" LB";
+const mbPriceTxt=l=>"$"+inM2(l.price)+"/"+(l.misc?mbUnitW(l.ou):mbPerPc(l)?"pc":"LB");
 const mbSentCnt=l=>mbR((Array.isArray(l.sent)?l.sent:[]).reduce((t,s)=>t+(Number(s.cnt)||0),0));
-const mbIsCnt=l=>!!l.misc||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
+const mbIsCnt=l=>mbNoW(l)||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
 const mbNeedPrice=L=>(L||[]).filter(l=>l.misc==2&&!(Number(l.price)>0));
 /* b826: a line can be weighed box by box: l.boxes = [12.4, 13.1, …]; l.lb is always their sum */
 const mbBoxes=l=>Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):(Number(l.lb)>0?[Number(l.lb)]:[]);
@@ -5813,7 +5817,7 @@ function mbVOne(id){
 function mbVProd(){
  const q=MB.pq.trim().toLowerCase(),L=MB.prod.filter(p=>!q||(p.code+" "+p.name).toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
  return `<div class="card"><div class="mbbar"><input id="mb_pq" placeholder="Search code or name" value="${esc(MB.pq)}" oninput="MB.pq=this.value;render()"><button class="pri" onclick="mbProdEdit(null)">+ Product</button></div>
- ${L.length?L.map(p=>`<button class="mbrow" style="${p.active?"":"opacity:.55"}" onclick="mbProdEdit(${p.id})"><span><b>${esc(p.code)} · ${esc(p.name)}</b>${p.active?"":"<small>turned off</small>"}</span><b>${p.price_lb==null?"no price":mbM(p.price_lb)+" / LB"}</b></button>`).join(""):`<p class="note">${MB.prod.length?"No product matches.":"No products yet. Press <b>+ Product</b>."}</p>`}</div>`}
+ ${L.length?L.map(p=>`<button class="mbrow" style="${p.active?"":"opacity:.55"}" onclick="mbProdEdit(${p.id})"><span><b>${esc(p.code)} · ${esc(p.name)}</b>${p.active?"":"<small>turned off</small>"}</span><b>${p.price_lb==null?"no price":mbM(p.price_lb)+(p.per=="pc"?" / pc":" / LB")}</b></button>`).join(""):`<p class="note">${MB.prod.length?"No product matches.":"No products yet. Press <b>+ Product</b>."}</p>`}</div>`}
 
 /* ---- small modal helper ---- */
 function mbModal(html,wide){const d=document.createElement("div");d.className="ov mbov";d.innerHTML=`<div class="mod mbmod" style="max-width:${wide?760:480}px">${html}</div>`;d.onclick=e=>{if(e.target==d||e.target.dataset.x)d.remove()};document.body.appendChild(d);return d}
@@ -5846,15 +5850,16 @@ function mbAccEdit(id){
   catch(e){mbMsg("ma_msg","Not saved: "+dberr(e),true)}}}
 
 function mbProdEdit(id){
- const p=id?mbProd(id):{code:"",name:"",price_lb:null,active:true};
+ const p=id?mbProd(id):{code:"",name:"",price_lb:null,active:true,per:"lb"};
  const d=mbModal(`<b style="font-size:18px">${id?"Edit product":"New product"}</b>
  <div class="mbf"><label>Item code<input id="mp_cd" value="${esc(p.code)}" inputmode="numeric" autocomplete="off"></label><label>Name<input id="mp_nm" value="${esc(p.name)}"></label>
- <label>Price per LB ($)<input id="mp_pr" inputmode="decimal" value="${p.price_lb==null?"":esc(p.price_lb)}" placeholder="for example 8.99"></label>
+ <label>Priced by<select id="mp_per"><option value="lb" ${p.per!="pc"?"selected":""}>Per LB (weight)</option><option value="pc" ${p.per=="pc"?"selected":""}>Per piece</option></select></label>
+ <label>Price ($)<input id="mp_pr" inputmode="decimal" value="${p.price_lb==null?"":esc(p.price_lb)}" placeholder="for example 8.99"></label>
  ${id?`<label style="flex-direction:row;align-items:center;gap:8px"><input id="mp_on" type="checkbox" style="width:auto" ${p.active?"checked":""}> Product is on</label>`:""}</div>
  <p class="note">A new price is used on new orders. Invoices already made keep their price.</p>
  <div class="mbgrid"><button class="pri" id="mp_sv">Save</button><button data-x="1">Close</button></div><p id="mp_msg" class="note"></p>`);
  document.getElementById("mp_sv").onclick=async()=>{
-  const pr=mbV("mp_pr").replace(/[$,\s]/g,""),r={code:mbV("mp_cd").trim(),name:mbV("mp_nm").trim(),price_lb:pr===""?null:Number(pr),updated_at:new Date().toISOString()};
+  const pr=mbV("mp_pr").replace(/[$,\s]/g,""),r={code:mbV("mp_cd").trim(),name:mbV("mp_nm").trim(),price_lb:pr===""?null:Number(pr),per:document.getElementById("mp_per").value=="pc"?"pc":"lb",updated_at:new Date().toISOString()};
   if(id)r.active=document.getElementById("mp_on").checked;
   if(!r.code||!r.name){mbMsg("mp_msg","Type the code and the name.",true);return}
   if(r.price_lb!=null&&!(r.price_lb>=0)){mbMsg("mp_msg","Check the price.",true);return}
@@ -5881,26 +5886,26 @@ function mbEdit(iid,aid){
  const src=iid?MB.inv.find(i=>i.id==iid):null;
  const E=src?{id:src.id,account_id:src.account_id,status:src.status,inv_no:src.inv_no,deliver_on:src.deliver_on||mbToday(),note:src.note||"",lines:JSON.parse(JSON.stringify(src.lines||[])),voided:src.voided,source:src.source}:{id:null,account_id:aid||null,status:"order",deliver_on:mbToday(),note:"",lines:[],voided:false,source:"office"};
  const shp=src&&src.status=="order"&&(src.ship||[]).length>0; /* b892: part delivered: sent weights are read-only here, Shipping finishes it */
- E.lines.forEach(l=>{if(l.misc){l.boxes=[];return}if(shp){l.boxes=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];return}if(!Array.isArray(l.boxes)||!l.boxes.length)l.boxes=Number(l.lb)>0?[Number(l.lb)]:[null];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;l.ou=o.u}}});
+ E.lines.forEach(l=>{if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(mbNoW(l)){l.boxes=[];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!l.misc)l.ou=l.ou||o.u}}return}if(shp){l.boxes=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];return}if(!Array.isArray(l.boxes)||!l.boxes.length)l.boxes=Number(l.lb)>0?[Number(l.lb)]:[null];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!mbNoUnit(l))l.ou=o.u}}});
  const syncLb=l=>{const b=l.boxes.filter(w=>Number(w)>0);l.lb=b.length?mbR(b.reduce((t,w)=>t+Number(w),0)):null};
  const boxHead=l=>{const n=l.boxes.filter(w=>Number(w)>0).length;return n?n+" box"+(n==1?"":"es")+" · "+inM2(l.lb||0)+" LB":"Type each box weight"};
  let focusAfter=null;
  const d=mbModal(`<div id="me_b"></div>`,true);d.onclick=e=>{if(e.target.dataset.x)d.remove()};
  const ro=E.voided,sent=E.status=="sent",hold=E.status=="hold";
- const unitSel=(l,i)=>`<select data-f="ou" data-i="${i}" style="font-size:16px;padding:8px 2px;width:74px;flex:0 0 74px" ${ro?"disabled":""}>${[["case","Cases"],["lb","LB"],["pcs","Pcs"]].map(u=>`<option value="${u[0]}" ${(l.ou||"case")==u[0]?"selected":""}>${u[1]}</option>`).join("")}</select>`;
+ const unitSel=(l,i)=>`<select data-f="ou" data-i="${i}" style="font-size:16px;padding:8px 2px;width:74px;flex:0 0 74px;${!l.ou&&!l.misc?"border:2px solid #d92d20;color:#d92d20":""}" ${ro?"disabled":""}>${!l.ou&&!l.misc?`<option value="" selected disabled>Pick</option>`:""}${[["case","Cases"],["lb","LB"],["pcs","Pcs"]].map(u=>`<option value="${u[0]}" ${(l.misc?(l.ou||"case"):l.ou)==u[0]?"selected":""}>${u[1]}</option>`).join("")}</select>`;
  const qtyF=(l,i)=>`<label>Order<span style="display:flex;gap:6px"><input data-f="oq" data-i="${i}" inputmode="decimal" value="${Number(l.oq)>0?esc(l.oq):""}" placeholder="${Number(l.oq)>0?"":esc(l.ord||"how many")}" style="flex:1 1 50px;min-width:50px;width:auto" ${ro?"disabled":""}>${unitSel(l,i)}</span></label>`;
  const lineH=(l,i)=>l.misc?`<div class="mbln"><div class="mblt"><b>Misc item · code ${l.misc}${l.misc==2&&!(Number(l.price)>0)?" "+mbTag("Price later","#b42318"):""}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
    <div class="mblf" style="grid-template-columns:1fr"><label>Item name<input data-f="name" data-i="${i}" value="${esc(l.name||"")}" placeholder="e.g. Platter" ${ro?"disabled":""}></label></div>
    <div class="mblf">${qtyF(l,i)}<label>$ per ${mbUnitW(l.ou)}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" placeholder="${l.misc==2?"price later":""}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>
    ${l.misc==1?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-f="disc" data-i="${i}" style="width:22px;height:22px" ${l.disc?"checked":""} ${ro?"disabled":""}> Catering discount (15% off this item)</label>`:""}</div>`
   :`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
-   <div class="mblf">${qtyF(l,i)}<label>$ / LB<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>`;
+   ${!l.ou&&!l.misc?`<p style="color:#d92d20;font-weight:700;margin:4px 0">Pick Cases / LB / Pcs for this item</p>`:""}<div class="mblf">${qtyF(l,i)}<label>$ / ${mbPerPc(l)?"pc":"LB"}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>`;
  const draw=()=>{
   const a=E.account_id?mbAcc(E.account_id):null,tot=mbTotal(E.lines);
   document.getElementById("me_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">${sent?"Invoice #"+esc(E.inv_no):hold?"Waiting for price":E.id?"Order":"New order"}${ro?" "+mbTag("Void","#667085"):""}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>
   ${a?`<div class="mbacc"><b>${esc(a.name)}</b><small>${esc([[a.addr,a.apt].filter(Boolean).join(", "),mbPh(a.phone)].filter(Boolean).join(" · "))}</small>${E.id?"":`<button id="me_ch">Change</button>`}</div>`:`<div class="mbf"><label>Account<input id="me_aq" placeholder="Type the customer name" autocomplete="off"></label></div><div id="me_al"></div>`}
   <div class="mbf mb2"><label>Delivery date<input id="me_dd" type="date" value="${esc(E.deliver_on||"")}" ${ro?"disabled":""}></label><label>Note on slip<input id="me_nt" value="${esc(E.note)}" placeholder="optional" ${ro?"disabled":""}></label></div>
-  <div id="me_ls">${E.lines.map((l,i)=>l.misc?lineH(l,i):shp?`${lineH(l,i)}<div class="note" style="margin-top:6px">${(()=>{const S2=mbSent(l),sc=mbSentCnt(l);return S2.length||sc?"✓ Sent so far: "+(sc?esc(mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"}))+" · ":"")+S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"Not sent yet"})()} · weights are typed in Shipping</div></div>`:`${lineH(l,i)}
+  <div id="me_ls">${E.lines.map((l,i)=>l.misc?lineH(l,i):mbPerPc(l)?`${lineH(l,i)}</div>`:shp?`${lineH(l,i)}<div class="note" style="margin-top:6px">${(()=>{const S2=mbSent(l),sc=mbSentCnt(l);return S2.length||sc?"✓ Sent so far: "+(sc?esc(mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"}))+" · ":"")+S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"Not sent yet"})()} · weights are typed in Shipping</div></div>`:`${lineH(l,i)}
    <div class="mbbx"><div class="mbbxh"><span>LB per box</span><b id="me_bt${i}">${boxHead(l)}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}>${ro||l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}${ro?"":`<button class="mbbxa" data-ba="${i}">+ Box</button>`}</div></div></div>`).join("")}</div>
   ${ro?"":`<div class="mbf"><label>Add item<input id="me_iq" placeholder="Type item code or name" autocomplete="off" ${a?"":"disabled"}></label></div><div id="me_il"></div>`}
   <div class="mbtot"><span>Total</span><b id="me_tot">${mbM(tot)}</b></div>
@@ -5919,7 +5924,7 @@ function mbEdit(iid,aid){
    if(el.dataset.b!=null){const v=el.value.replace(/[$,\s]/g,"");l.boxes[Number(el.dataset.b)]=v===""?null:Number(v);syncLb(l);G("me_bt"+i).textContent=boxHead(l)}
    else if(f=="name")l.name=el.value;
    else if(f=="disc")l.disc=el.checked;
-   else if(f=="ou"||f=="oq"){if(f=="ou"){if(l.ou==el.value)return;l.ou=el.value}else{const v=el.value.replace(/[,\s]/g,"");l.oq=v===""||!(Number(v)>0)?null:Number(v)}l.ord=Number(l.oq)>0?mbOQTxt({q:l.oq,u:l.ou||"case"}):(f=="oq"?"":l.ord);if(f=="ou"&&l.misc){draw();return}}
+   else if(f=="ou"||f=="oq"){if(f=="ou"){if(l.ou==el.value)return;const was=!l.ou;l.ou=el.value;if(was&&!l.misc){l.ord=Number(l.oq)>0?mbOQTxt({q:l.oq,u:l.ou}):l.ord;draw();return}}else{const v=el.value.replace(/[,\s]/g,"");l.oq=v===""||!(Number(v)>0)?null:Number(v)}l.ord=Number(l.oq)>0?mbOQTxt({q:l.oq,u:l.ou||"case"}):(f=="oq"?"":l.ord);if(f=="ou"&&l.misc){draw();return}}
    else{const v=el.value.replace(/[$,\s]/g,"");l[f]=v===""?null:Number(v)}
    const am=G("me_am"+i);if(am)am.textContent=mbAmtTxt(l);G("me_tot").textContent=mbM(mbTotal(E.lines))};
   G("me_ls").onkeydown=e=>{const el=e.target;if(e.key!="Enter"||el.dataset.b==null)return;e.preventDefault();const i=Number(el.dataset.i),j=Number(el.dataset.b),l=E.lines[i];
@@ -5938,7 +5943,7 @@ function mbEdit(iid,aid){
    q.onkeydown=e=>{if(e.key=="Enter"){const f=box.querySelector("[data-m],[data-p]");if(f){e.preventDefault();f.click()}}};
    box.onclick=e=>{const m=e.target.closest("[data-m]");if(m){addM(Number(m.dataset.m));return}const b=e.target.closest("[data-p]");if(b)addP(mbProd(Number(b.dataset.p)))}}
   const addM=n=>{E.lines.push({misc:n,code:"",name:"",oq:null,ou:"case",ord:"",lb:null,boxes:[],price:null,disc:false});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="name"]');if(ins.length)ins[ins.length-1].focus()},0)};
-  const addP=p=>{if(!p)return;E.lines.push({pid:p.id,code:p.code,name:p.name,ord:"",oq:null,ou:"case",lb:null,boxes:[null],price:mbPriceFor(E.account_id,p.id)});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="oq"]');if(ins.length)ins[ins.length-1].focus()},0)};
+  const addP=p=>{if(!p)return;const pc=p.per=="pc";E.lines.push(Object.assign({pid:p.id,code:p.code,name:p.name,ord:"",oq:null,ou:pc?"pcs":"case",lb:null,boxes:pc?[]:[null],price:mbPriceFor(E.account_id,p.id)},pc?{per:"pc"}:{}));draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="oq"]');if(ins.length)ins[ins.length-1].focus()},0)};
   if(G("me_sv"))G("me_sv").onclick=()=>save(false);
   if(G("me_dn"))G("me_dn").onclick=()=>save(true);
   if(G("me_pn"))G("me_pn").onclick=()=>save(false,true);
@@ -5950,11 +5955,11 @@ function mbEdit(iid,aid){
   if(G("me_vd"))G("me_vd").onclick=async()=>{if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance.":"Cancel this order?\nIt stays in History."))return;
    try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
  };
- const check=(full,canHold)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";const nn=E.lines.filter(l=>l.misc&&!String(l.name||"").trim());if(nn.length)return "Type the name of the misc item.";
-  if(full){const mq=E.lines.filter(l=>l.misc&&!(mbMiscQ(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!l.misc&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
+ const check=(full,canHold)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";const nn=E.lines.filter(l=>l.misc&&!String(l.name||"").trim());if(nn.length)return "Type the name of the misc item.";const nu=E.lines.filter(l=>!l.misc&&!l.ou);if(nu.length)return "Pick Cases / LB / Pcs for: "+nu.map(l=>l.name).join(", ");
+  if(full){const mq=E.lines.filter(l=>mbNoW(l)&&!(mbMiscQ(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!mbNoW(l)&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
  const save=async(done,goShip)=>{
   const er=check(done||sent,done&&!hold&&!sent);if(er){mbMsg("me_msg",er,true);return}
-  const a=mbAcc(E.account_id),L=E.lines.map(l=>{if(!shp)syncLb(l);const x=Object.assign({},l,{pid:l.pid,code:l.code,name:l.misc?String(l.name||"").trim():l.name,ord:l.ord||"",lb:l.misc?null:l.lb==null?null:Number(l.lb),boxes:l.boxes.filter(w=>Number(w)>0).map(Number),price:l.price==null?null:Number(l.price)});if(done&&mbIsCnt(x)&&x.cnt==null&&Number(x.oq)>0)x.cnt=Number(x.oq);return x}),tot=mbTotal(L);
+  const a=mbAcc(E.account_id),L=E.lines.map(l=>{if(!shp)syncLb(l);const x=Object.assign({},l,{pid:l.pid,code:l.code,name:l.misc?String(l.name||"").trim():l.name,ord:l.ord||"",lb:mbNoW(l)?null:l.lb==null?null:Number(l.lb),boxes:l.boxes.filter(w=>Number(w)>0).map(Number),price:l.price==null?null:Number(l.price)});if(done&&mbIsCnt(x)&&x.cnt==null&&Number(x.oq)>0)x.cnt=Number(x.oq);return x}),tot=mbTotal(L);
   const toHold=done&&!hold&&!sent&&mbNeedPrice(L).length;
   if(toHold){if(!await uiConfirm("Finish this order for "+a.name+"?\nNo price yet for: "+mbNeedPrice(L).map(l=>l.name).join(", ")+".\nThe invoice waits until the price is typed in. dov@ gets an email now.",{danger:false,ok:"Finish"}))return}
   else if(done&&!await uiConfirm("Make the invoice for "+a.name+"?\nTotal "+mbM(tot)+(a.email?"\nIt is emailed to "+a.email+(a.cc?" (cc "+a.cc+")":""):"\nThis account has no email, so it is not emailed."),{danger:false}))return;
@@ -5997,7 +6002,7 @@ async function mbHeld(iv){
 async function mbSend(iv){
  try{const a=mbAcc(iv.account_id),to=inMail(a.email),cc=inMail(a.cc);if(!to.length)return {ok:false,error:"This account has no email. Add it under Edit info."};
   const doc=await mbInvPdf(iv),pdf=doc.output("datauristring").split(",")[1];
-  const items=(iv.lines||[]).map(l=>`<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(mbNameTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${!l.misc&&mbBoxes(l).length>1?mbBoxes(l).length+" boxes · ":""}${esc(mbQtyTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">$${inM2(mbLineGross(l))}</td></tr>${mbLineDisc(l)?`<tr><td style="padding:4px 8px 6px 22px;border-bottom:1px solid #eee;color:#b42318">Catering discount 15%</td><td style="border-bottom:1px solid #eee"></td><td style="padding:4px 8px 6px;border-bottom:1px solid #eee;text-align:right;color:#b42318">−$${inM2(mbLineDisc(l))}</td></tr>`:""}`).join("");
+  const items=(iv.lines||[]).map(l=>`<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(mbNameTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${!mbNoW(l)&&mbBoxes(l).length>1?mbBoxes(l).length+" boxes · ":""}${esc(mbQtyTxt(l))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">$${inM2(mbLineGross(l))}</td></tr>${mbLineDisc(l)?`<tr><td style="padding:4px 8px 6px 22px;border-bottom:1px solid #eee;color:#b42318">Catering discount 15%</td><td style="border-bottom:1px solid #eee"></td><td style="padding:4px 8px 6px;border-bottom:1px solid #eee;text-align:right;color:#b42318">−$${inM2(mbLineDisc(l))}</td></tr>`:""}`).join("");
   const dt=mbDiscTot(iv.lines),tots=dt?`<tr><td style="padding:8px 8px 2px">Total before discount</td><td></td><td style="padding:8px 8px 2px;text-align:right">$${inM2(mbR(Number(iv.total)+dt))}</td></tr><tr><td style="padding:2px 8px;color:#b42318">Catering discount 15%</td><td></td><td style="padding:2px 8px;text-align:right;color:#b42318">−$${inM2(dt)}</td></tr><tr><td style="padding:4px 8px;font-weight:700;border-top:2px solid #111">Total after discount</td><td style="border-top:2px solid #111"></td><td style="padding:4px 8px;text-align:right;font-weight:700;border-top:2px solid #111">$${inM2(iv.total)}</td></tr>`:"";
   const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Attached is invoice <b>#${esc(iv.inv_no)}</b> from ${mbFD(iv.inv_date)}. Total: <b>$${inM2(iv.total)}</b>.</p><table style="border-collapse:collapse;width:100%;font-size:13px">${items}${tots}</table><p>Thank you,<br>Satmar Meats</p></div>`;
   const text="Hello "+a.name+",\n\nAttached is invoice #"+iv.inv_no+" from "+mbFD(iv.inv_date)+". Total: $"+inM2(iv.total)+".\n\nThank you,\nSatmar Meats";
@@ -6020,7 +6025,7 @@ async function mbInvPdf(iv){
  await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo(doc,a,122,"Bill to")+20;
  const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
  doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","QTY","PRICE","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
- (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
+ (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!mbNoW(l)?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
   if(mbLineDisc(l)){y+=20;doc.setTextColor(180,35,24);row(["      Catering discount 15%","","","-$"+inM2(mbLineDisc(l))],y+12);doc.setTextColor(17)}y+=24;doc.line(40,y,572,y)});
  const dt=mbDiscTot(iv.lines);doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;
  if(dt){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Total before discount",48,y);doc.text("$"+inM2(mbR(Number(iv.total)+dt)),564,y,{align:"right"});y+=18;doc.setTextColor(180,35,24);doc.text("Catering discount 15%",48,y);doc.text("-$"+inM2(dt),564,y,{align:"right"});doc.setTextColor(17);y+=24}
@@ -6051,7 +6056,7 @@ async function mbSlipPdf(iv){
  const pu=mbPodUrl(iv);if(pu){try{doc.addImage(await mbQrPng(pu),"PNG",492,96,80,80);doc.setFontSize(7);doc.setTextColor(90);doc.text("Driver: scan for delivery photo",532,184,{align:"center"});doc.setTextColor(17)}catch(e){}}let y=mbTo(doc,mbAddrSame(a)?a:Object.assign({},a,{addr:a.ship_addr,apt:""}),122,mbAddrSame(a)?"Billing & delivery":"Deliver to")+8;
  if(iv.note||a.notes){doc.setFontSize(10);doc.setTextColor(180,35,24);doc.splitTextToSize("Note: "+[iv.note,a.notes].filter(Boolean).join(" · "),530).forEach(t=>{y+=13;doc.text(t,40,y)});doc.setTextColor(17)}
  y+=18;doc.setFillColor("#f6f6f6");doc.rect(40,y,532,24,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(85);doc.text("ITEM",46,y+16);doc.text("ORDER",380,y+16);doc.text("LB",564,y+16,{align:"right"});y+=24;
- doc.setTextColor(17);doc.setFontSize(13);doc.setDrawColor(200);(iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}doc.setFont("helvetica","bold");doc.text(mbNameTxt(l),46,y+19);doc.setFont("helvetica","normal");doc.text(String(l.ord||""),380,y+19);doc.text(l.misc?mbQtyTxt(l):l.lb==null?"":inM2(l.lb),564,y+19,{align:"right"});y+=30;const bt=mbBoxTxt(l);if(bt){doc.setFontSize(10);doc.setTextColor(90);doc.splitTextToSize(bt,520).forEach(t=>{doc.text(t,46,y+2);y+=13});y+=6;doc.setFontSize(13);doc.setTextColor(17)}doc.line(40,y,572,y)});
+ doc.setTextColor(17);doc.setFontSize(13);doc.setDrawColor(200);(iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}doc.setFont("helvetica","bold");doc.text(mbNameTxt(l),46,y+19);doc.setFont("helvetica","normal");doc.text(String(l.ord||""),380,y+19);doc.text(mbNoW(l)?mbQtyTxt(l):l.lb==null?"":inM2(l.lb),564,y+19,{align:"right"});y+=30;const bt=mbBoxTxt(l);if(bt){doc.setFontSize(10);doc.setTextColor(90);doc.splitTextToSize(bt,520).forEach(t=>{doc.text(t,46,y+2);y+=13});y+=6;doc.setFontSize(13);doc.setTextColor(17)}doc.line(40,y,572,y)});
  y+=50;doc.setFontSize(10);doc.line(40,y,300,y);doc.text("Received by",40,y+14);return doc}
 function mbSlipHtml(iv){
  const a=mbAcc(iv.account_id),E=esc,nt=[iv.note,a.notes].filter(Boolean).join(" · ");
@@ -6059,7 +6064,7 @@ function mbSlipHtml(iv){
  <div class="bar"><button onclick="print()">Print</button></div>
  <div class="hd"><img src="${E(LOGO)}" alt=""><div style="flex:1"><h1>Delivery slip${iv.dno?" · Delivery "+E(iv.dno):""}</h1><div class="mut">${iv.inv_no?"No. "+E(iv.inv_no)+" · ":""}${E(mbFD(iv.deliver_on||iv.inv_date||mbToday()))}</div></div>${mbPodUrl(iv)?`<div style="text-align:center"><div id="qr" style="width:110px;height:110px"></div><div class="mut" style="font-size:10px">Driver: scan for<br>delivery photo</div></div>`:""}</div>
  <div class="to" style="display:flex;gap:28px;flex-wrap:wrap">${mbAddrSame(a)?`<div><div class="mut">Billing &amp; delivery</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div>`:`<div><div class="mut">Bill to</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div><div><div class="mut">Deliver to</div><b>${E(a.name)}</b><div>${E(a.ship_addr)}</div></div>`}</div>${nt?`<div class="nt">Note: ${E(nt)}</div>`:""}
- <table><tr><th>Item</th><th>Order</th><th class="r">Sent</th><th class="r">LB</th></tr>${(iv.lines||[]).map(l=>`<tr><td><b>${E(mbNameTxt(l))}</b>${mbBoxTxt(l)?`<div class="bx">${E(mbBoxTxt(l))}</div>`:""}</td><td>${E(l.ord||"")}</td><td class="r">${mbIsCnt(l)?E(mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})):mbBoxes(l).length?mbBoxes(l).length+" box"+(mbBoxes(l).length==1?"":"es"):""}</td><td class="r">${l.misc||l.lb==null?"":E(inM2(l.lb))}</td></tr>`).join("")}</table>
+ <table><tr><th>Item</th><th>Order</th><th class="r">Sent</th><th class="r">LB</th></tr>${(iv.lines||[]).map(l=>`<tr><td><b>${E(mbNameTxt(l))}</b>${mbBoxTxt(l)?`<div class="bx">${E(mbBoxTxt(l))}</div>`:""}</td><td>${E(l.ord||"")}</td><td class="r">${mbIsCnt(l)?E(mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})):mbBoxes(l).length?mbBoxes(l).length+" box"+(mbBoxes(l).length==1?"":"es"):""}</td><td class="r">${mbNoW(l)||l.lb==null?"":E(inM2(l.lb))}</td></tr>`).join("")}</table>
  ${(iv.missing||[]).length?`<div class="nt" style="margin-top:14px">Still missing (comes later): ${E(iv.missing.join("; "))}</div>`:""}${(iv.bo||[]).length?`<div class="nt" style="margin-top:14px">Back order (comes later): ${E(iv.bo.join("; "))}</div>`:""}${(iv.cancel||[]).length?`<div class="nt" style="margin-top:14px">Not delivered: ${E(iv.cancel.join("; "))}</div>`:""}
  <div class="sig">Received by</div>${mbPodUrl(iv)?`<script src="${QRLIB}"><\/script><script>try{var q=qrcode(0,"M");q.addData(${JSON.stringify(mbPodUrl(iv)).replace(/</g,"\\u003c")});q.make();var c=Math.floor(110/q.getModuleCount());document.getElementById("qr").innerHTML=q.createSvgTag({cellSize:c,margin:0})}catch(e){}<\/script>`:""}<script>addEventListener("load",function(){setTimeout(function(){try{print()}catch(e){}},400)})<\/script></body></html>`}
 function mbSlip(iv){const w=window.open("","_blank");if(!w){alert("Allow pop-ups for this site to print the slip, or use Share slip (PDF).");return}w.document.open();w.document.write(mbSlipHtml(iv));w.document.close()}
@@ -6076,7 +6081,7 @@ const mbSent=l=>(Array.isArray(l.sent)?l.sent:[]).reduce((a,s)=>a.concat((s.boxe
 const mbSum=b=>mbR(b.reduce((t,w)=>t+Number(w),0));
 /* one item: what was sent before + what is weighed now, against the order */
 /* b881: Pcs items and misc items are counted (nc = how many now); cases by boxes; LB by weight. Same rules: ±1 (case/pc), 5% / 10 LB */
-function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=!!l.misc||!!(o&&o.u=="pcs"),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=l.misc?n:mbSum(all);let over=false,short=false,miss="";
+function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=mbNoW(l)||!!(o&&o.u=="pcs"),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=mbNoW(l)?n:mbSum(all);let over=false,short=false,miss="";
  if(o){if(o.u=="lb"){over=w>o.q*1.05+0.001;short=w<o.q*0.95-0.001||o.q-w>=10;if(short)miss=inM2(mbR(o.q-w))+" LB"}
   else{over=n>=o.q+1;short=n<=o.q-1;if(short)miss=mbOQTxt({q:mbR(o.q-n),u:o.u})}}
  else if(!n&&!all.length){short=true;miss=l.ord||"all"}
@@ -6110,8 +6115,8 @@ function mbAddrSame(a){const s=String(a.ship_addr||"").trim();return !s||s.toLow
 function mbShipOpen(iid){
  const src=MB.inv.find(i=>i.id==iid);if(!src)return;
  const E={id:src.id,lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
- E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(l._done){l.boxes=[];l.nc=null;return}if(l.misc){l.boxes=[];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
-  if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
+ E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
+  if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"&&!mbNoUnit(l)?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
  const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
  const a=mbAcc(src.account_id),d=mbModal(`<div id="sh_b"></div>`,true);let focusAfter=null,busy=false;
  const blk=(t,name,addr,ph)=>`<div style="flex:1;min-width:200px"><small class="note">${t}</small><div><b>${esc(name)}</b></div><div>${esc(addr)}</div>${ph?`<div>${esc(ph)}</div>`:""}</div>`;
@@ -6124,14 +6129,14 @@ function mbShipOpen(iid){
    if(l._done)return `<div class="mbln" style="background:#f6fef9;border-color:#abefc6"><div class="mblt"><b>${esc(mbNameTxt(l))}</b>${mbTag("✓ Sent","#157f3b")}</div><div class="note" style="margin:2px 0 0">Ordered: <b>${esc(c.o?mbOQTxt(c.o):(l.ord||"—"))}</b> · Sent: <b>${c.sc?esc(mbOQTxt({q:c.sc,u:(c.o||{}).u||"case"}))+" · ":""}${c.sent.length?c.sent.length+" box"+(c.sent.length==1?"":"es")+" · "+inM2(sw)+" LB":""}</b></div></div>`;
    return `<div class="mbln"><div class="mblt"><b>${esc(mbNameTxt(l))}</b></div>
    <div class="note" style="margin:2px 0 6px">Ordered: <b>${esc(c.o?mbOQTxt(c.o):(l.ord||"—"))}</b>${c.cnt&&c.sc?` · Sent before: <b>${esc(mbOQTxt({q:c.sc,u:(c.o||{}).u||l.ou||"case"}))}</b>`:""}${c.sent.length?` · Sent before: <b>${c.sent.length} box${c.sent.length==1?"":"es"} · ${inM2(sw)} LB</b>`:""}</div>
-   ${cntBox(l,i,c)}${l.misc?`</div>`:`<div class="mbbx"><div class="mbbxh"><span>LB per box (now)</span><b id="sh_bt${i}">${cur.length?cur.length+" box"+(cur.length==1?"":"es")+" · "+inM2(mbSum(cur))+" LB":"Type each box weight"}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}">${l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}<button class="mbbxa" data-ba="${i}">+ Box</button></div></div></div>`}`}).join("")}</div>
+   ${mbNoUnit(l)?`<p style="color:#d92d20;font-weight:700;margin:6px 0">No unit on this order. Pick: <button data-u="case" data-i="${i}">Cases</button> <button data-u="lb" data-i="${i}">LB</button> <button data-u="pcs" data-i="${i}">Pcs</button></p>`:""}${cntBox(l,i,c)}${mbNoW(l)?`</div>`:`<div class="mbbx"><div class="mbbxh"><span>LB per box (now)</span><b id="sh_bt${i}">${cur.length?cur.length+" box"+(cur.length==1?"":"es")+" · "+inM2(mbSum(cur))+" LB":"Type each box weight"}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}">${l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}<button class="mbbxa" data-ba="${i}">+ Box</button></div></div></div>`}`}).join("")}</div>
   <div class="mbgrid"><button class="pri" id="sh_pr">Process</button><button id="sh_sv">Save (not done)</button><button data-x="1">Close</button></div><p id="sh_msg" class="note"></p>`;
   const G=x=>document.getElementById(x),L=G("sh_ls");
   L.oninput=e=>{const el=e.target;if(el.dataset.c!=null){const v=el.value.replace(/[,\s]/g,"");E.lines[+el.dataset.c].nc=v===""||!(Number(v)>=0)?null:Number(v);return}if(el.dataset.b==null)return;const i=+el.dataset.i,l=E.lines[i],v=el.value.replace(/[$,\s]/g,"");l.boxes[+el.dataset.b]=v===""?null:Number(v);const cur=l.boxes.filter(w=>Number(w)>0);G("sh_bt"+i).textContent=cur.length?cur.length+" box"+(cur.length==1?"":"es")+" · "+inM2(mbSum(cur))+" LB":"Type each box weight"};
   L.onkeydown=e=>{const el=e.target;if(e.key!="Enter"||el.dataset.b==null)return;e.preventDefault();const i=+el.dataset.i,j=+el.dataset.b,l=E.lines[i];
    const n=d.querySelector(`input[data-i="${i}"][data-b="${j+1}"]`);if(n){n.focus();return}
    if(!(Number(l.boxes[j])>0))return;l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw()};
-  L.onclick=e=>{const b=e.target.closest("[data-bx],[data-ba]");if(!b)return;const i=b.dataset.ba!=null?+b.dataset.ba:+b.dataset.i,l=E.lines[i];
+  L.onclick=e=>{const u=e.target.closest("[data-u]");if(u){const l=E.lines[+u.dataset.i];l.ou=u.dataset.u;l.oq=Number(l.ord)||l.oq;l.ord=mbOQTxt({q:l.oq,u:l.ou});if(l.ou!="case"&&l.boxes.filter(w=>Number(w)>0).length==0)l.boxes=[null];draw();return}const b=e.target.closest("[data-bx],[data-ba]");if(!b)return;const i=b.dataset.ba!=null?+b.dataset.ba:+b.dataset.i,l=E.lines[i];
    if(b.dataset.ba!=null){l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw();return}
    l.boxes.splice(+b.dataset.bx,1);if(!l.boxes.length)l.boxes=[null];focusAfter=[i,Math.min(+b.dataset.bx,l.boxes.length-1)];draw()};
   G("sh_sv").onclick=()=>save();
@@ -6150,7 +6155,8 @@ function mbShipOpen(iid){
  const proc=async()=>{if(busy)return;
   const cur=E.lines.map(l=>l.boxes.filter(w=>Number(w)>0).map(Number)),C=E.lines.map((l,i)=>({l,i,c:mbShipChk(l,cur[i],l.nc)})),ncs=C.map(x=>x.c.cnt?Number(x.l.nc)||0:0);
   if(!cur.some(b=>b.length)&&!ncs.some(v=>v>0)){mbMsg("sh_msg","Type at least one box weight or how many first.",true);return}
-  const nw=C.filter(x=>!x.l.misc&&x.c.cnt&&ncs[x.i]>0&&!cur[x.i].length);if(nw.length){mbMsg("sh_msg","Type the box weight for: "+nw.map(x=>x.l.name).join(", "),true);return}
+  const nuL=C.filter(x=>mbNoUnit(x.l)&&!x.l._done);if(nuL.length){mbMsg("sh_msg","Pick Cases / LB / Pcs for: "+nuL.map(x=>x.l.name).join(", "),true);return}
+  const nw=C.filter(x=>!mbNoW(x.l)&&x.c.cnt&&ncs[x.i]>0&&!cur[x.i].length);if(nw.length){mbMsg("sh_msg","Type the box weight for: "+nw.map(x=>x.l.name).join(", "),true);return}
   const over=C.filter(x=>x.c.over);
   if(over.length&&!await uiConfirm("More than ordered\n"+over.map(x=>x.l.name+": ordered "+mbOQTxt(x.c.o)+", now "+(x.c.o.u=="lb"?inM2(x.c.w)+" LB":mbOQTxt({q:x.c.n,u:x.c.o.u}))).join("\n")+"\n\nKeep it like this?",{danger:false}))return;
   const short=C.filter(x=>x.c.short);let act="full";
@@ -6166,7 +6172,7 @@ function mbShipOpen(iid){
   try{
    if(!fin){const q=await sb.from("meat_invoices").update({lines:E.lines.map(l=>Object.assign({},l,{lb:mbSent(l).length?mbSum(mbSent(l)):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:{})),ship,updated_at:at}).eq("id",E.id).eq("status","order").select().single();if(q.error)throw q.error;mbPut(q.data);d.remove();render();
     mbShipDone({iv:q.data,n,slipLines,missing,mode:"later"});return}
-   const inv=E.lines.filter(hasS).map(l=>{const b=mbSent(l);return Object.assign({},l,{boxes:b,lb:l.misc?null:b.length?mbSum(b):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:{})}),gone=E.lines.filter(l=>!hasS(l)).map(l=>l.name);
+   const inv=E.lines.filter(hasS).map(l=>{const b=mbSent(l);return Object.assign({},l,{boxes:b,lb:mbNoW(l)?null:b.length?mbSum(b):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:{})}),gone=E.lines.filter(l=>!hasS(l)).map(l=>l.name);
    const toHold=mbNeedPrice(inv).length>0;
    const nr=toHold?{data:""}:await sb.rpc("meat_next_inv_no");if(nr.error)throw nr.error;
    const note=[src.note,act=="cancel"&&missing.length?"Not delivered (cancelled): "+missing.join("; "):"",act=="bo"&&missing.length?"Back order: "+missing.join("; "):""].filter(Boolean).join(" · ");
