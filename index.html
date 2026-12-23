@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b887">
+<meta name="build" content="b888">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b887;shipping:b887">
+<meta name="build-map" content="all:b887;meatbill:b888;shipping:b887">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5717,9 +5717,38 @@ function mbGo(tab,sel){MB.tab=tab;MB.sel=sel==null?null:sel;S.msg="";S.err="";re
 function vMeat(){
  if(!MB.loaded){if(!MB.loading&&!MB.err)setTimeout(()=>mbLoad(),0);return `<div class="card">${MB.err?`<p class="err">${esc(MB.err)}</p><button onclick="MB.err='';mbLoad(true)">Try again</button>`:`<p class="note">Loading Meat Billing…</p>`}</div>`}
  const full=S.user.role=="owner"||upages(S.user).indexOf("meatbill")>=0;if(!full)MB.tab="ship";
- const T=full?[["dash","Dashboard"],["ship","Shipping"],["acc","Accounts"],["prod","Products"]]:[["ship","Shipping"]],on=MB.tab=="one"?"acc":MB.tab;
+ const T=full?[["dash","Dashboard"],["orders","Orders"],["ship","Shipping"],["acc","Accounts"],["prod","Products"]]:[["ship","Shipping"]],on=MB.tab=="one"?"acc":MB.tab;
  return `<div class="mb">${MB.err?`<p class="err">${esc(MB.err)}</p>`:""}<div class="mbtabs">${T.map(t=>`<button class="${on==t[0]?"pri":""}" onclick="mbGo('${t[0]}')">${t[1]}</button>`).join("")}${full?`<button class="mbnew" onclick="mbEdit(null,${MB.tab=="one"?MB.sel:"null"})">+ New order</button>`:`<button onclick="mbLoad(true)">↻ Refresh</button>`}</div>
- ${MB.tab=="acc"?mbVAcc():MB.tab=="one"?mbVOne(MB.sel):MB.tab=="prod"?mbVProd():MB.tab=="ship"?mbShipList():mbVDash()}</div>`}
+ ${MB.tab=="acc"?mbVAcc():MB.tab=="one"?mbVOne(MB.sel):MB.tab=="prod"?mbVProd():MB.tab=="ship"?mbShipList():MB.tab=="orders"?mbVOrders():mbVDash()}</div>`}
+/* b888: Orders tab — every order and invoice of every customer, with filters, search and totals */
+const MO={st:"all",acc:"",rng:"month",from:"",to:"",q:"",n:150};
+function mbOrdKind(i){if(i.voided)return "void";if(i.status=="hold")return "hold";if(i.status=="order")return (i.ship||[]).length?"part":"open";return mbLeft(i)<=0.004?"paid":"unpaid"}
+const MO_ST=[["all","All"],["open","Open orders"],["part","Part delivered"],["hold","Waiting for price"],["unpaid","Invoiced · not paid"],["paid","Paid"],["void","Void"]];
+function mbOrdDate(i){return i.status=="sent"?(i.inv_date||i.deliver_on||""):(i.deliver_on||i.inv_date||"")}
+function mbOrdRange(){const t=new Date();t.setHours(0,0,0,0);const d=x=>isoD(x);
+ if(MO.rng=="today")return [d(t),d(t)];if(MO.rng=="week"){const a=new Date(t);a.setDate(a.getDate()-((a.getDay()+6)%7));const b=new Date(a);b.setDate(b.getDate()+6);return [d(a),d(b)]}
+ if(MO.rng=="month"){const a=new Date(t.getFullYear(),t.getMonth(),1),b=new Date(t.getFullYear(),t.getMonth()+1,0);return [d(a),d(b)]}
+ if(MO.rng=="pick")return [MO.from||"",MO.to||""];return ["",""]}
+function mbOrdRows(){const [f,t]=mbOrdRange(),q=MO.q.trim().toLowerCase();
+ return MB.inv.filter(i=>{const k=mbOrdKind(i);if(MO.st=="all"?k=="void":k!=MO.st)return false;if(MO.acc&&String(i.account_id)!=MO.acc)return false;
+  const d=mbOrdDate(i);if(f&&d&&d<f)return false;if(t&&d&&d>t)return false;
+  if(q){const a=mbAcc(i.account_id),txt=[a.name,i.inv_no,"#"+i.inv_no,i.note].concat((i.lines||[]).map(l=>(l.code||"")+" "+(l.name||""))).join(" ").toLowerCase();if(txt.indexOf(q)<0)return false}
+  return true}).sort((a,b)=>String(mbOrdDate(b)).localeCompare(String(mbOrdDate(a)))||b.id-a.id)}
+function mbOrdList(){const R=mbOrdRows(),tot=mbR(R.filter(i=>!i.voided).reduce((t,i)=>t+(Number(i.total)||0),0)),nI=R.filter(i=>i.status=="sent").length,nO=R.length-nI;
+ const tag=i=>{const k=mbOrdKind(i);return k=="open"?mbTag("Open order","#b54708"):k=="part"?mbTag("Part delivered","#1d5fd1"):k=="unpaid"?(()=>{const s=mbState(i);return mbTag(s[0]=="Part"?"Part paid":"Not paid",s[1])})():(()=>{const s=mbState(i);return mbTag(s[0],s[1])})()};
+ return `<p class="note" style="margin:4px 0 8px"><b>${R.length} shown</b>${nI?" · "+nI+" invoice"+(nI==1?"":"s"):""}${nO?" · "+nO+" order"+(nO==1?"":"s"):""} · <b>${mbM(tot)}</b></p>
+ ${R.length?R.slice(0,MO.n).map(i=>{const a=mbAcc(i.account_id),ph=(i.ship||[]).some(x=>x.pod);return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${esc(a.name)}</b><small>${i.status=="sent"?"Invoice #"+esc(i.inv_no):i.status=="hold"?"Order · invoice after price":"Order"} · ${esc(mbFD(mbOrdDate(i)))} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${ph?" · 📷":""}</small></span><span style="text-align:right">${mbM(i.total)}<br>${tag(i)}</span></button>`}).join("")+(R.length>MO.n?`<button onclick="MO.n+=150;mbOrdDraw()">Show more (${R.length-MO.n} more)</button>`:""):`<p class="note">Nothing found.</p>`}`}
+function mbOrdDraw(){const e=document.getElementById("mo_ls");if(e)e.innerHTML=mbOrdList()}
+function mbOrdSet(k,v){MO[k]=v;MO.n=150;if(k=="rng"){render();return}mbOrdDraw()}
+function mbVOrders(){const accs=MB.acc.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+ return `<div class="card"><h2>Orders &amp; invoices</h2>
+ <div class="mblf" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+  <label>Search<input id="mo_q" value="${esc(MO.q)}" placeholder="customer, invoice #, item" oninput="mbOrdSet('q',this.value)"></label>
+  <label>Status<select onchange="mbOrdSet('st',this.value)">${MO_ST.map(o=>`<option value="${o[0]}" ${MO.st==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>
+  <label>Customer<select onchange="mbOrdSet('acc',this.value)"><option value="">All customers</option>${accs.map(a=>`<option value="${a.id}" ${MO.acc==String(a.id)?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label>
+  <label>Dates<select onchange="mbOrdSet('rng',this.value)">${[["today","Today"],["week","This week"],["month","This month"],["all","All dates"],["pick","Pick dates"]].map(o=>`<option value="${o[0]}" ${MO.rng==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>
+  ${MO.rng=="pick"?`<label>From<input type="date" value="${esc(MO.from)}" onchange="mbOrdSet('from',this.value)"></label><label>To<input type="date" value="${esc(MO.to)}" onchange="mbOrdSet('to',this.value)"></label>`:""}
+ </div><div id="mo_ls" style="margin-top:8px">${mbOrdList()}</div></div>`}
 
 function mbVDash(){
  const td=mbToday(),ord=MB.inv.filter(i=>!i.voided&&i.status=="order").sort((a,b)=>String(a.deliver_on||"9").localeCompare(String(b.deliver_on||"9"))||a.id-b.id);
