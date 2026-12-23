@@ -31,7 +31,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 async function optKey(): Promise<string> { const { data } = await sb.from("server_secrets").select("value").eq("name", "optimoroute_key").maybeSingle(); return String(data?.value || "").trim() || String(Deno.env.get("OPTIMOROUTE_KEY") ?? "").trim(); }
 const cors = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization, content-type, x-sync-secret, apikey, x-client-info",
+  "access-control-allow-headers": "authorization, content-type, x-sync-secret, apikey, x-client-info, x-meat-pod",
 };
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-10);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -124,10 +124,79 @@ async function savePhoto(orderId: string, idx: number, url: string, ms = 7000): 
   return null;
 }
 
+// ---- b883: meat delivery photo (POD). No login: the order's private key (QR on the delivery slip, or the Shipping page) is the pass.
+//      "podinfo": what this delivery holds. "podup": save the photo and email ONLY the customer from ar@ (the meat mailbox).
+async function meatPod(body: any, json: (o: unknown, s?: number) => Response): Promise<Response> {
+  const k = String(body.k || "");
+  if (!/^[0-9a-f]{64}$/.test(k)) return json({ ok: false, error: "This link is not valid." }, 400);
+  const { data: iv } = await sb.from("meat_invoices").select("id,account_id,status,voided,inv_no,deliver_on,inv_date,lines,ship,note,pod_key").eq("pod_key", k).maybeSingle();
+  if (!iv || iv.voided) return json({ ok: false, error: "This order was not found or was cancelled." }, 404);
+  const { data: acc } = await sb.from("meat_accounts").select("name,email,cc,addr,apt,ship_addr").eq("id", iv.account_id).single();
+  const ship: any[] = Array.isArray(iv.ship) ? iv.ship.slice() : [];
+  const qty = (l: any, n: number) => {
+    const S = (Array.isArray(l.sent) ? l.sent : []).filter((x: any) => !n || x.d == n);
+    const boxes = S.reduce((a: number[], x: any) => a.concat((x.boxes || []).filter((w: any) => Number(w) > 0).map(Number)), []);
+    const cnt = S.reduce((t: number, x: any) => t + (Number(x.cnt) || 0), 0);
+    const u = l.ou === "lb" ? "LB" : l.ou === "pcs" ? "pcs" : "cases";
+    if (!S.length) { if (n) return ""; return l.misc ? ((l.cnt ?? l.oq) + " " + u) : (Number(l.lb) > 0 ? (Array.isArray(l.boxes) && l.boxes.length > 1 ? l.boxes.length + " boxes · " : "") + Number(l.lb).toFixed(2) + " LB" : (l.ord || "")); }
+    if (l.misc || l.ou === "pcs") return cnt + " " + u + (boxes.length ? " · " + boxes.reduce((a: number, b: number) => a + b, 0).toFixed(2) + " LB" : "");
+    return boxes.length ? boxes.length + " box" + (boxes.length == 1 ? "" : "es") + " · " + boxes.reduce((a: number, b: number) => a + b, 0).toFixed(2) + " LB" : "";
+  };
+  let n = Number(body.d) || 0;
+  if (!ship.length) n = 1;
+  else if (!n || !ship.some((x) => x.n == n)) { const w = ship.filter((x) => !x.pod).sort((a, b) => a.n - b.n)[0]; n = w ? w.n : Math.max(...ship.map((x) => x.n)); }
+  const useN = ship.length ? n : 0;
+  const items = (iv.lines || []).map((l: any) => ({ name: (l.code && !l.misc ? l.code + " · " : "") + (l.name || "Misc item"), q: qty(l, useN) })).filter((x: any) => x.q);
+  const ent = ship.find((x) => x.n == n);
+  const rest = iv.status === "order" || /Back order:/.test(String(iv.note || ""));
+  const info = { ok: true, name: acc?.name || "", n, count: Math.max(ship.length, 1), date: ent?.at || iv.deliver_on || iv.inv_date, items, rest, photo: !!ent?.pod, photo_at: ent?.pod?.at || null, mailed: !!ent?.pod?.mail };
+  if (body.mode === "podinfo") return json(info);
+  if (body.mode !== "podup") return json({ ok: false, error: "unknown" }, 400);
+  const b64 = String(body.img || "").replace(/^data:image\/\w+;base64,/, "");
+  if (b64.length < 2000 || b64.length > 8_000_000) return json({ ok: false, error: "The photo is missing or too big." }, 400);
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (!(bytes[0] == 0xff && bytes[1] == 0xd8)) return json({ ok: false, error: "The photo must be a JPEG." }, 400);
+  const at = new Date().toISOString(), path = iv.id + "/" + n + "-" + at.replace(/[:.]/g, "") + ".jpg";
+  const up = await sb.storage.from("meat-pod").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+  if (up.error) return json({ ok: false, error: "Photo not saved: " + up.error.message });
+  const by = String(body.by || "QR code").slice(0, 60);
+  const old = ent?.pod;
+  const pod: any = { path, at, by };
+  if (old?.mail) pod.mail = old.mail;
+  let ship2 = ship.slice();
+  if (!ship2.length) ship2 = [{ n: 1, at: iv.deliver_on ? iv.deliver_on + "T12:00:00Z" : at, by: "office", pod }];
+  else ship2 = ship2.map((x) => x.n == n ? { ...x, pod } : x);
+  const sv = await sb.from("meat_invoices").update({ ship: ship2 }).eq("id", iv.id);
+  if (sv.error) return json({ ok: false, error: "Photo saved, but not linked to the order: " + sv.error.message });
+  // email the customer (once per delivery)
+  if (pod.mail) return json({ ok: true, n, mailed: false, note: "New photo saved. The customer was already emailed for this delivery." });
+  const to = String(acc?.email || "").split(/[,;\s]+/).filter((x) => /@/.test(x)), cc = String(acc?.cc || "").split(/[,;\s]+/).filter((x) => /@/.test(x));
+  if (!to.length) return json({ ok: true, n, mailed: false, note: "Photo saved. Not emailed: this customer has no email." });
+  const user = Deno.env.get("MEAT_SMTP_USER"), pass = Deno.env.get("MEAT_SMTP_PASS");
+  if (!user || !pass) return json({ ok: true, n, mailed: false, note: "Photo saved. Not emailed: the ar@ mailbox is not connected." });
+  const esc = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
+  const when = new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const part = info.count > 1 || rest ? " (delivery " + n + ")" : "";
+  const restTxt = rest ? "This was part of your order. The rest of your order will come later." : "";
+  const html = '<div style="font:15px Arial,sans-serif;color:#111;max-width:600px"><h2 style="margin:0 0 8px">Your order was delivered' + esc(part) + '</h2><p>' + esc(acc?.name) + ' · ' + esc(when) + (iv.status === "sent" && iv.inv_no ? " · Invoice #" + esc(iv.inv_no) : "") + '</p>' +
+    (items.length ? '<table style="border-collapse:collapse;width:100%">' + items.map((x: any) => '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">' + esc(x.name) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">' + esc(x.q) + "</td></tr>").join("") + "</table>" : "") +
+    (restTxt ? '<p style="color:#b42318;font-weight:bold">' + esc(restTxt) + "</p>" : "") + '<p>The delivery photo is attached.</p><p>Thank you,<br>Satmar Meats</p></div>';
+  const text = "Your order was delivered" + part + "\n" + (acc?.name || "") + " · " + when + "\n\n" + items.map((x: any) => "- " + x.name + ": " + x.q).join("\n") + (restTxt ? "\n\n" + restTxt : "") + "\n\nThe delivery photo is attached.\nThank you,\nSatmar Meats";
+  try {
+    const nm = (await import("npm:nodemailer@6.9.14")).default;
+    const tr = nm.createTransport({ host: Deno.env.get("MEAT_SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("MEAT_SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
+    await tr.sendMail({ from: '"Satmar Meats" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + ">", to, cc: cc.length ? cc : undefined, subject: "Your order was delivered" + part + " · Satmar Meats", html, text, attachments: [{ filename: "delivery-photo.jpg", content: (await import("node:buffer")).Buffer.from(bytes), contentType: "image/jpeg" }] });
+    pod.mail = new Date().toISOString();
+    await sb.from("meat_invoices").update({ ship: ship2.map((x) => x.n == n ? { ...x, pod } : x) }).eq("id", iv.id);
+    return json({ ok: true, n, mailed: true });
+  } catch (e) { return json({ ok: true, n, mailed: false, note: "Photo saved, but the email was not sent: " + String((e as Error).message || e).slice(0, 150) }); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
   try {
+    if (req.headers.get("x-meat-pod")) { const pb = await req.json().catch(() => ({})); return await meatPod(pb, json); }
     const me = await who(req);
     if (!me.ok) return json({ error: (me as any).why || "not allowed" }, 403);
     const body = await req.json().catch(() => ({}));

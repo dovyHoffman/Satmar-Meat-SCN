@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Delivery photo · Satmar Meats</title>
+<style>
+body{font:17px Arial,sans-serif;color:#111;margin:0;background:#f5f6f8}
+.w{max-width:520px;margin:0 auto;padding:18px}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}.hd img{height:48px}.hd b{font-size:22px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.mut{color:#667085;font-size:14px}.nm{font-size:22px;font-weight:700;margin:4px 0}
+table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:8px 4px;border-bottom:1px solid #eee;font-size:15px}td.r{text-align:right;white-space:nowrap}
+.btn{display:block;width:100%;font:700 20px Arial;padding:18px;border-radius:14px;border:0;background:#1d5fd1;color:#fff;margin-top:12px;cursor:pointer}
+.btn.g{background:#fff;color:#1d5fd1;border:2px solid #1d5fd1}.btn:disabled{opacity:.5}
+.ok{color:#157f3b;font-weight:700}.err{color:#b42318;font-weight:700}
+#pv{width:100%;border-radius:12px;margin-top:12px;display:none}
+.rest{color:#b42318;font-weight:700;margin-top:10px}
+</style></head><body><div class="w">
+<div class="hd"><img src="logo.png" alt=""><b>Delivery photo</b></div>
+<div id="app" class="card"><p class="mut">Loading…</p></div>
+</div>
+<script>
+const FN="https://znszotxuhkxgbszhyqcp.supabase.co/functions/v1/scanovator-sync";
+const P=new URLSearchParams(location.search),K=P.get("k")||"",D=Number(P.get("d"))||0;
+const app=document.getElementById("app"),E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+let INFO=null,IMG="";
+async function call(b){const r=await fetch(FN,{method:"POST",headers:{"Content-Type":"application/json","x-meat-pod":"1"},body:JSON.stringify(Object.assign({k:K,d:D},b))});return r.json().catch(()=>({ok:false,error:"No answer ("+r.status+")"}))}
+function draw(msg,cls){const i=INFO;app.innerHTML=`<div class="mut">Delivery${i.count>1||i.rest?" "+i.n+(i.count>1?" of "+i.count:""):""}</div><div class="nm">${E(i.name)}</div>
+ ${i.items.length?`<table>${i.items.map(x=>`<tr><td>${E(x.name)}</td><td class="r">${E(x.q)}</td></tr>`).join("")}</table>`:""}
+ ${i.rest?`<div class="rest">Part delivery: the rest comes later.</div>`:""}
+ ${i.photo?`<p class="ok">✓ Photo taken${i.photo_at?" · "+E(new Date(i.photo_at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})):""}${i.mailed?" · customer emailed":""}</p>`:""}
+ <img id="pv" alt="">
+ <input id="cam" type="file" accept="image/*" capture="environment" style="display:none">
+ <button class="btn${i.photo?" g":""}" id="tk">📷 ${i.photo?"Take a new photo":"Delivered · take photo"}</button>
+ <button class="btn" id="sd" style="display:none">Send photo</button>
+ <p id="st" class="${cls||""}">${E(msg||"")}</p>`;
+ const cam=document.getElementById("cam");document.getElementById("tk").onclick=()=>cam.click();
+ cam.onchange=async()=>{const f=cam.files&&cam.files[0];if(!f)return;st("Getting the photo ready…");try{IMG=await shrink(f);const pv=document.getElementById("pv");pv.src=IMG;pv.style.display="block";const sd=document.getElementById("sd");sd.style.display="block";st("")}catch(e){st("This photo could not be read. Try again.","err")}};
+ document.getElementById("sd").onclick=send}
+function st(t,c){const e=document.getElementById("st");if(e){e.textContent=t;e.className=c||""}}
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const M=1600,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.8))};im.onerror=no;im.src=u})}
+async function send(){const b=document.getElementById("sd");b.disabled=true;st("Sending…");
+ try{const r=await call({mode:"podup",img:IMG,by:"QR code"});if(!r.ok){b.disabled=false;st(r.error||"Not sent. Try again.","err");return}
+  INFO=await call({mode:"podinfo"});draw(r.mailed?"Done ✓ The customer was emailed the photo.":(r.note||"Photo saved ✓"),r.mailed?"ok":"")}catch(e){b.disabled=false;st("No internet? Try again.","err")}}
+(async()=>{if(!/^[0-9a-f]{64}$/.test(K)){app.innerHTML=`<p class="err">This link is not valid. Scan the QR code on the delivery slip again.</p>`;return}
+ try{INFO=await call({mode:"podinfo"});if(!INFO.ok){app.innerHTML=`<p class="err">${E(INFO.error||"Not found")}</p>`;return}draw()}catch(e){app.innerHTML=`<p class="err">No internet? Reload the page.</p>`}})();
+</script></body></html>
