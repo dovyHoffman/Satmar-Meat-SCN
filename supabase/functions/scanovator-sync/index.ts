@@ -63,7 +63,7 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
   if (!p || !p.active) return { ok: false, owner: false, customers: false };
-  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") };
+  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") || (p.pages || []).includes("shipping") };
 }
 
 async function search(phones: string[], page: number) {
@@ -622,7 +622,7 @@ Deno.serve(async (req) => {
     // ---- mode "sendmeat": Meat Billing page. Emails one meat invoice (PDF attached), logs it and marks the invoice sent. ----
     // Uses its own mailbox when MEAT_SMTP_USER / MEAT_SMTP_PASS are set; until then the regular invoice mailbox.
     if (body.mode === "sendmeat") {
-      if (!me.meat) return json({ ok: false, error: "Only people with Meat Billing can send meat invoices." });
+      if (!me.meat) return json({ ok: false, error: "Only people with Meat Billing or Shipping can send meat invoices." });
       const okMail = (e: string) => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
       const clean = (a: unknown) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean);
       const to = clean(body.to), cc = clean(body.cc), invId = Number(body.invoice_id) || null;
