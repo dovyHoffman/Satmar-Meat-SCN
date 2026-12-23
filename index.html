@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b888">
+<meta name="build" content="b889">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b888;shipping:b887">
+<meta name="build-map" content="all:b887;meatbill:b889;shipping:b887">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5704,6 +5704,7 @@ function mbAging(aid){const b={cur:0,d30:0,d60:0,d90:0,d120:0},now=Date.now(),li
  b.cur-=unap;MB_AGE.forEach(k=>b[k[0]]=mbR(b[k[0]]));b.total=mbR(MB_AGE.reduce((t,k)=>t+b[k[0]],0));return b}
 const mbAgeCell=(v,bold)=>`<td style="text-align:right;white-space:nowrap;${v>0.004&&!bold?"":"color:var(--mut);"}">${bold?"<b>":""}${Math.abs(v)<0.005?"—":mbM(v).replace("$-","-$")}${bold?"</b>":""}</td>`;
 function mbBal(aid){const inv=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).reduce((t,i)=>t+Number(i.total),0),pay=MB.pay.filter(p=>p.account_id==aid&&!p.voided).reduce((t,p)=>t+Number(p.amount),0);return mbR(inv-pay)}
+const mbTagS=(t,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;background:${c};border:1.5px solid ${c};white-space:nowrap">${esc(t)}</span>`;
 const mbTag=(t,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;color:${c};border:1.5px solid ${c};white-space:nowrap">${esc(t)}</span>`;
 async function mbAll(t,order){const out=[];for(let a=0;;a+=1000){const r=await sb.from(t).select("*").order(order||"id").range(a,a+999);if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
 async function mbLoad(force){
@@ -5723,25 +5724,45 @@ function vMeat(){
 /* b888: Orders tab — every order and invoice of every customer, with filters, search and totals */
 const MO={st:"all",acc:"",rng:"month",from:"",to:"",q:"",n:150};
 function mbOrdKind(i){if(i.voided)return "void";if(i.status=="hold")return "hold";if(i.status=="order")return (i.ship||[]).length?"part":"open";return mbLeft(i)<=0.004?"paid":"unpaid"}
-const MO_ST=[["all","All"],["open","Open orders"],["part","Part delivered"],["hold","Waiting for price"],["unpaid","Invoiced · not paid"],["paid","Paid"],["void","Void"]];
+const MO_ST=[["all","All"],["today","For today (not done)"],["open","Open orders"],["part","Part delivered"],["hold","Waiting for price"],["unpaid","Invoiced · not paid"],["paid","Paid"],["void","Void"]];
 function mbOrdDate(i){return i.status=="sent"?(i.inv_date||i.deliver_on||""):(i.deliver_on||i.inv_date||"")}
 function mbOrdRange(){const t=new Date();t.setHours(0,0,0,0);const d=x=>isoD(x);
  if(MO.rng=="today")return [d(t),d(t)];if(MO.rng=="week"){const a=new Date(t);a.setDate(a.getDate()-((a.getDay()+6)%7));const b=new Date(a);b.setDate(b.getDate()+6);return [d(a),d(b)]}
  if(MO.rng=="month"){const a=new Date(t.getFullYear(),t.getMonth(),1),b=new Date(t.getFullYear(),t.getMonth()+1,0);return [d(a),d(b)]}
  if(MO.rng=="pick")return [MO.from||"",MO.to||""];return ["",""]}
-function mbOrdRows(){const [f,t]=mbOrdRange(),q=MO.q.trim().toLowerCase();
- return MB.inv.filter(i=>{const k=mbOrdKind(i);if(MO.st=="all"?k=="void":k!=MO.st)return false;if(MO.acc&&String(i.account_id)!=MO.acc)return false;
-  const d=mbOrdDate(i);if(f&&d&&d<f)return false;if(t&&d&&d>t)return false;
+const mbOrdToday=i=>!i.voided&&i.status=="order"&&(i.deliver_on||mbToday())<=mbToday();
+function mbOrdRows(){const [f,t]=mbOrdRange(),q=MO.q.trim().toLowerCase(),live=MO.st=="today"||MO.st=="open"||MO.st=="part"||MO.st=="hold";
+ return MB.inv.filter(i=>{const k=mbOrdKind(i);if(MO.st=="today"){if(!mbOrdToday(i))return false}else if(MO.st=="all"?k=="void":k!=MO.st)return false;if(MO.acc&&String(i.account_id)!=MO.acc)return false;
+  const d=mbOrdDate(i);if(!live){if(f&&d&&d<f)return false;if(t&&d&&d>t)return false}
   if(q){const a=mbAcc(i.account_id),txt=[a.name,i.inv_no,"#"+i.inv_no,i.note].concat((i.lines||[]).map(l=>(l.code||"")+" "+(l.name||""))).join(" ").toLowerCase();if(txt.indexOf(q)<0)return false}
   return true}).sort((a,b)=>String(mbOrdDate(b)).localeCompare(String(mbOrdDate(a)))||b.id-a.id)}
 function mbOrdList(){const R=mbOrdRows(),tot=mbR(R.filter(i=>!i.voided).reduce((t,i)=>t+(Number(i.total)||0),0)),nI=R.filter(i=>i.status=="sent").length,nO=R.length-nI;
- const tag=i=>{const k=mbOrdKind(i);return k=="open"?mbTag("Open order","#b54708"):k=="part"?mbTag("Part delivered","#1d5fd1"):k=="unpaid"?(()=>{const s=mbState(i);return mbTag(s[0]=="Part"?"Part paid":"Not paid",s[1])})():(()=>{const s=mbState(i);return mbTag(s[0],s[1])})()};
+ const tag=i=>{const k=mbOrdKind(i);return k=="open"?mbTag("Open order","#b54708"):k=="part"?mbTag("Part delivered","#1d5fd1"):k=="unpaid"?(()=>{const s=mbState(i);return s[0]=="Part"?mbTag("Part paid","#1d5fd1"):mbTag("Not paid","#e8590c")})():k=="hold"?mbTagS("Waiting for price","#d92d20"):(()=>{const s=mbState(i);return mbTag(s[0],s[1])})()};
  return `<p class="note" style="margin:4px 0 8px"><b>${R.length} shown</b>${nI?" · "+nI+" invoice"+(nI==1?"":"s"):""}${nO?" · "+nO+" order"+(nO==1?"":"s"):""} · <b>${mbM(tot)}</b></p>
- ${R.length?R.slice(0,MO.n).map(i=>{const a=mbAcc(i.account_id),ph=(i.ship||[]).some(x=>x.pod);return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${esc(a.name)}</b><small>${i.status=="sent"?"Invoice #"+esc(i.inv_no):i.status=="hold"?"Order · invoice after price":"Order"} · ${esc(mbFD(mbOrdDate(i)))} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${ph?" · 📷":""}</small></span><span style="text-align:right">${mbM(i.total)}<br>${tag(i)}</span></button>`}).join("")+(R.length>MO.n?`<button onclick="MO.n+=150;mbOrdDraw()">Show more (${R.length-MO.n} more)</button>`:""):`<p class="note">Nothing found.</p>`}`}
+ ${R.length?R.slice(0,MO.n).map(i=>{const a=mbAcc(i.account_id),ph=(i.ship||[]).some(x=>x.pod);const np=(i.ship||[]).filter(x=>x.pod&&x.pod.path).length;return `<div class="mbrow" role="button" tabindex="0" style="cursor:pointer" onclick="mbEdit(${i.id})"><span><b>${esc(a.name)}</b><small>${i.status=="sent"?"Invoice #"+esc(i.inv_no):i.status=="hold"?"Order · invoice after price":"Order"} · ${esc(mbFD(mbOrdDate(i)))} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}</small></span><span style="display:flex;gap:8px;align-items:center">${np?`<button onclick="event.stopPropagation();mbPodGallery(${i.id})" style="padding:6px 10px" title="Delivery photo">📷${np>1?" "+np:""}</button>`:""}${i.voided?`<button onclick="event.stopPropagation();mbReorder(${i.id})" style="padding:6px 10px">↻ Reorder</button>`:""}<span style="text-align:right">${mbM(i.total)}<br>${tag(i)}</span></span></div>`}).join("")+(R.length>MO.n?`<button onclick="MO.n+=150;mbOrdDraw()">Show more (${R.length-MO.n} more)</button>`:""):`<p class="note">Nothing found.</p>`}`}
+/* b889: delivery photos of one order in a popup: ◀ ▶, Download, Copy link (link works 7 days; photos are kept for good) */
+async function mbPodGallery(id){const i=MB.inv.find(x=>x.id==id);if(!i)return;const P=(i.ship||[]).filter(x=>x.pod&&x.pod.path).sort((a,b)=>a.n-b.n);if(!P.length)return;let k=0;const U={};
+ const d=mbModal(`<b style="font-size:20px">Delivery photo · ${esc(mbAcc(i.account_id).name)}</b><div id="pg_h" class="note"></div><div style="position:relative;margin:8px 0"><img id="pg_im" style="width:100%;max-height:65vh;object-fit:contain;border-radius:10px;background:#f2f4f7" alt="">${P.length>1?`<button id="pg_p" style="position:absolute;left:6px;top:45%;font-size:22px;padding:6px 14px">◀</button><button id="pg_n" style="position:absolute;right:6px;top:45%;font-size:22px;padding:6px 14px">▶</button>`:""}</div><p id="pg_st" class="note"></p>
+ <div class="mbgrid"><button class="pri" id="pg_dl">⬇ Download</button><button id="pg_cp">🔗 Copy link</button><button data-x="1">Close</button></div>`);
+ const G=x=>document.getElementById(x),st=(t,c)=>{G("pg_st").textContent=t;G("pg_st").style.color=c||""};
+ const url=async x=>{if(U[x.n])return U[x.n];const r=await sb.storage.from("meat-pod").createSignedUrl(x.pod.path,604800);if(r.error)throw r.error;return U[x.n]=r.data.signedUrl};
+ const show=async()=>{const x=P[k];G("pg_h").textContent=(P.length>1||(i.ship||[]).length>1?"Delivery "+x.n+" · photo "+(k+1)+" of "+P.length+" · ":"")+new Date(x.pod.at).toLocaleString([],{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});st("");try{G("pg_im").src=await url(x)}catch(e){st("The photo could not be opened: "+(e.message||e),"#b42318")}};
+ if(G("pg_p")){G("pg_p").onclick=()=>{k=(k-1+P.length)%P.length;show()};G("pg_n").onclick=()=>{k=(k+1)%P.length;show()}}
+ G("pg_dl").onclick=async()=>{try{const x=P[k],b=await (await fetch(await url(x))).blob(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(mbAcc(i.account_id).name||"order").replace(/[^A-Za-z0-9 ]+/g,"").trim()+" delivery "+x.n+".jpg";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);st("Downloaded ✓","var(--ok)")}catch(e){st("Not downloaded: "+(e.message||e),"#b42318")}};
+ G("pg_cp").onclick=async()=>{try{const u=await url(P[k]);await navigator.clipboard.writeText(u);st("Link copied ✓ It works for 7 days.","var(--ok)")}catch(e){st("Could not copy the link.","#b42318")}};
+ show()}
+/* b889: a void (deleted) order can be ordered again: a new open order with the same customer and items, for today */
+async function mbReorder(id){const i=MB.inv.find(x=>x.id==id);if(!i)return;const a=mbAcc(i.account_id);
+ if(!await uiConfirm("Make a new order for "+a.name+" with the same "+(i.lines||[]).length+" item"+((i.lines||[]).length==1?"":"s")+"?",{danger:false,ok:"Reorder"}))return;
+ const L=(i.lines||[]).map(l=>{const o=mbOQ(l),y={pid:l.pid,code:l.code,name:l.name,oq:o?o.q:null,ou:o?o.u:"case",ord:o?mbOQTxt(o):(l.ord||""),lb:null,boxes:l.misc?[]:[null],price:l.misc?(l.misc==2?null:l.price):mbPriceFor(i.account_id,l.pid)};if(l.misc){y.misc=l.misc;y.disc=!!l.disc;y.price=l.price==null?null:l.price}return y});
+ try{const q=await sb.from("meat_invoices").insert({account_id:i.account_id,status:"order",deliver_on:mbToday(),note:i.note||"",lines:L,total:0,source:"office"}).select().single();if(q.error)throw q.error;mbPut(q.data);document.querySelectorAll(".mbov,.ov").forEach(x=>x.remove());render();mbEdit(q.data.id)}catch(e){alert("Not saved: "+dberr(e))}}
 function mbOrdDraw(){const e=document.getElementById("mo_ls");if(e)e.innerHTML=mbOrdList()}
 function mbOrdSet(k,v){MO[k]=v;MO.n=150;if(k=="rng"){render();return}mbOrdDraw()}
 function mbVOrders(){const accs=MB.acc.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
- return `<div class="card"><h2>Orders &amp; invoices</h2>
+ const L=MB.inv.filter(i=>!i.voided),cT=L.filter(mbOrdToday).length,cO=L.filter(i=>mbOrdKind(i)=="open").length,cP=L.filter(i=>mbOrdKind(i)=="part").length,cH=L.filter(i=>i.status=="hold").length;
+ const tile=(n,t,st,c)=>`<button onclick="MO.st='${st}';MO.n=150;render()" style="text-align:left;padding:12px 14px;border-radius:12px;${MO.st==st?"outline:3px solid "+c+";":""}"><b style="font-size:26px;color:${n?c:"#98a2b3"}">${n}</b><div class="note" style="margin:0">${t}</div></button>`;
+ return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px">${tile(cT,"For today","today","#b54708")}${tile(cO,"Open orders","open","#b54708")}${tile(cP,"Part delivered","part","#1d5fd1")}${tile(cH,"Waiting for price","hold","#d92d20")}</div>
+ <div class="card"><h2>Orders &amp; invoices</h2>
  <div class="mblf" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
   <label>Search<input id="mo_q" value="${esc(MO.q)}" placeholder="customer, invoice #, item" oninput="mbOrdSet('q',this.value)"></label>
   <label>Status<select onchange="mbOrdSet('st',this.value)">${MO_ST.map(o=>`<option value="${o[0]}" ${MO.st==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>
@@ -5883,7 +5904,7 @@ function mbEdit(iid,aid){
   ${src&&(src.ship||[]).some(x=>x.pod&&x.pod.path)?`<p class="note">${(src.ship||[]).filter(x=>x.pod&&x.pod.path).map(x=>`<button onclick="mbPodView('${esc(x.pod.path)}')" style="padding:6px 12px;margin:0 6px 6px 0">📷 View photo${(src.ship||[]).length>1?" · delivery "+x.n:""}</button>`).join("")}</p>`:""}
   ${hold?`<p class="note" style="color:#b42318;font-weight:700">This order was delivered. Type the missing price, then press Invoice &amp; send.</p>`:""}
   ${!sent&&!hold&&src&&(src.ship||[]).length?`<p class="note" style="color:#1d5fd1;font-weight:700">${(src.ship||[]).length} deliver${(src.ship||[]).length==1?"y":"ies"} already made from this order in Shipping. Finish it in Shipping.</p>`:""}
-  <div class="mbgrid">${ro?"":sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:`<button class="pri" id="me_pn">Save &amp; process now</button><button id="me_sv">Save order</button><button id="me_del" style="background:#b42318;color:#fff;border-color:#b42318">Delete order</button>`}
+  <div class="mbgrid">${ro?(E.voided&&E.id?`<button class="pri" onclick="mbReorder(${E.id})">↻ Reorder</button>`:""):sent?`<button class="pri" id="me_sv">Save changes</button>`:hold?`<button class="pri" id="me_dn">Invoice &amp; send</button><button id="me_sv">Save</button>`:`<button class="pri" id="me_pn">Save &amp; process now</button><button id="me_sv">Save order</button><button id="me_del" style="background:#b42318;color:#fff;border-color:#b42318">Delete order</button>`}
   ${sent||hold?`<button id="me_sl" ${E.lines.length?"":"disabled"}>Print delivery slip</button>`:""}${sent?`<button id="me_rs">Email again</button><button id="me_pdf">Invoice PDF</button>`:""}${E.id&&!ro&&(sent||hold)?`<button id="me_vd" style="color:#b42318">${sent?"Void invoice":"Cancel order"}</button>`:""}</div>
   <p id="me_msg" class="note"></p>`;
   const G=x=>document.getElementById(x);
