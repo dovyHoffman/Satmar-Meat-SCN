@@ -59,7 +59,7 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (secret && req.headers.get("x-sync-secret") === secret) return { ok: true, owner: true, customers: true, billing: true };
   // b881: the scheduled "waiting for price" check (GitHub Actions) sends the private token from table meat_cron
   const ct = req.headers.get("x-meat-cron");
-  if (ct) { const { data: r } = await sb.from("meat_cron").select("token").eq("id", 1).single(); if (r && r.token && r.token === ct) return { ok: true, owner: false, customers: false, meat: true, cron: true } as any; return { ok: false, owner: false, customers: false }; }
+  if (ct) { const { data: r, error: e } = await sb.from("meat_cron").select("token").eq("id", 1).single(); if (r && r.token && r.token === ct.trim()) return { ok: true, owner: false, customers: false, meat: true, cron: true } as any; return { ok: false, owner: false, customers: false, why: e ? "cron read: " + e.message : "cron token does not match (" + ct.length + ")" } as any; }
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return { ok: false, owner: false, customers: false };
 
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
   try {
     const me = await who(req);
-    if (!me.ok) return json({ error: "not allowed" }, 403);
+    if (!me.ok) return json({ error: (me as any).why || "not allowed" }, 403);
     const body = await req.json().catch(() => ({}));
     if ((me as any).cron && body.mode !== "meathold3") return json({ error: "not allowed" }, 403);
 
