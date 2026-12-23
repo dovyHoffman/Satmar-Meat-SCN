@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b889">
+<meta name="build" content="b890">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b889;shipping:b887">
+<meta name="build-map" content="all:b887;meatbill:b890;shipping:b887">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5749,7 +5749,10 @@ async function mbPodGallery(id){const i=MB.inv.find(x=>x.id==id);if(!i)return;co
  const show=async()=>{const x=P[k];G("pg_h").textContent=(P.length>1||(i.ship||[]).length>1?"Delivery "+x.n+" · photo "+(k+1)+" of "+P.length+" · ":"")+new Date(x.pod.at).toLocaleString([],{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});st("");try{G("pg_im").src=await url(x)}catch(e){st("The photo could not be opened: "+(e.message||e),"#b42318")}};
  if(G("pg_p")){G("pg_p").onclick=()=>{k=(k-1+P.length)%P.length;show()};G("pg_n").onclick=()=>{k=(k+1)%P.length;show()}}
  G("pg_dl").onclick=async()=>{try{const x=P[k],b=await (await fetch(await url(x))).blob(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(mbAcc(i.account_id).name||"order").replace(/[^A-Za-z0-9 ]+/g,"").trim()+" delivery "+x.n+".jpg";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);st("Downloaded ✓","var(--ok)")}catch(e){st("Not downloaded: "+(e.message||e),"#b42318")}};
- G("pg_cp").onclick=async()=>{try{const u=await url(P[k]);await navigator.clipboard.writeText(u);st("Link copied ✓ It works for 7 days.","var(--ok)")}catch(e){st("Could not copy the link.","#b42318")}};
+ G("pg_cp").onclick=async()=>{let u="";try{u=await url(P[k])}catch(e){st("Could not make the link.","#b42318");return}
+  let ok=false;try{await navigator.clipboard.writeText(u);ok=true}catch(e){try{const t=document.createElement("textarea");t.value=u;t.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(t);t.focus();t.select();ok=document.execCommand("copy");t.remove()}catch(e2){}}
+  if(ok){st("Link copied ✓ It works for 7 days.","var(--ok)");return}
+  G("pg_st").innerHTML=`Copy this link (works 7 days):<input readonly value="${esc(u)}" style="width:100%;margin-top:4px" onclick="this.select()">`;const ip=G("pg_st").querySelector("input");ip.focus();ip.select()};
  show()}
 /* b889: a void (deleted) order can be ordered again: a new open order with the same customer and items, for today */
 async function mbReorder(id){const i=MB.inv.find(x=>x.id==id);if(!i)return;const a=mbAcc(i.account_id);
