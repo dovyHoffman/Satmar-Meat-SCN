@@ -202,7 +202,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b884">
+<meta name="build" content="b885">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -5957,9 +5957,9 @@ async function mbInvPdf(iv){
  const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
  doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","QTY","PRICE","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
  (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
-  if(mbLineDisc(l)){y+=20;doc.setTextColor(180,35,24);row(["      Catering discount 15%","","","−$"+inM2(mbLineDisc(l))],y+12);doc.setTextColor(17)}y+=24;doc.line(40,y,572,y)});
+  if(mbLineDisc(l)){y+=20;doc.setTextColor(180,35,24);row(["      Catering discount 15%","","","-$"+inM2(mbLineDisc(l))],y+12);doc.setTextColor(17)}y+=24;doc.line(40,y,572,y)});
  const dt=mbDiscTot(iv.lines);doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;
- if(dt){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Total before discount",48,y);doc.text("$"+inM2(mbR(Number(iv.total)+dt)),564,y,{align:"right"});y+=18;doc.setTextColor(180,35,24);doc.text("Catering discount 15%",48,y);doc.text("−$"+inM2(dt),564,y,{align:"right"});doc.setTextColor(17);y+=24}
+ if(dt){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Total before discount",48,y);doc.text("$"+inM2(mbR(Number(iv.total)+dt)),564,y,{align:"right"});y+=18;doc.setTextColor(180,35,24);doc.text("Catering discount 15%",48,y);doc.text("-$"+inM2(dt),564,y,{align:"right"});doc.setTextColor(17);y+=24}
  doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(dt?"Total after discount":"Total",48,y);doc.text("$"+inM2(iv.total),564,y,{align:"right"});
  const BR=brandOf("");doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Thank you · "+BR.name+" · "+BR.phone,40,y+40);return doc}
 /* b883: delivery photo. The slip carries a QR code: the driver scans it (no login) at pod.html; the Shipping page has a 📷 button too */
