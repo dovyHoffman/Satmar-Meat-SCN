@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
       if (p) { paths[idx] = p; await sb.from("deliveries").update({ photo_paths: paths }).eq("order_id", d.order_id); }
       return json({ ok: true, path: p || "", info: p ? "" : photoInfo });
     }
-    if (!me.owner && body.mode !== "sendinvoice" && body.mode !== "sendmeat") return json({ error: "not allowed" }, 403);
+    if (!me.owner && body.mode !== "sendinvoice" && body.mode !== "sendmeat" && body.mode !== "meathold" && body.mode !== "meathold3") return json({ error: "not allowed" }, 403);
     // ---- mode "probe": owner only, read only. Sends the given extra search fields to Scanovator to learn what it accepts (e.g. a date filter without phones). Returns counts and field names only. ----
     if (body.mode === "probe") {
       const r = await fetch(body.list ? "https://api.scanovator.com/v2/orders/list" : API, { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...(body.list ? {} : { page: 1, limit: 5 }), ...(body.q || {}) }) });
