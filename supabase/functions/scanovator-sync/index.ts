@@ -747,6 +747,11 @@ Deno.serve(async (req) => {
       const ids = [...new Set((H || []).map((h: any) => h.account_id))];
       const A = new Map<number, any>();
       if (ids.length) { const r: any = await sb.from("meat_accounts").select("id,name").in("id", ids); (r.data || []).forEach((a: any) => A.set(a.id, a)); }
+      // b910: who gets these emails and after how many days: Settings → Automation (app_settings "meat_hold_mail")
+      const cfgR: any = await sb.from("app_settings").select("value").eq("key", "meat_hold_mail").maybeSingle();
+      const cfg = (cfgR && cfgR.data && cfgR.data.value) || {};
+      const lst = (v: unknown, d: string) => { const a = (Array.isArray(v) ? v : String(v || "").split(/[,;\s]+/)).map((x) => String(x).trim()).filter((x) => /@/.test(x)); return a.length ? a : [d]; };
+      const firstTo = lst(cfg.first, "dov@satmarmeat.com"), remindTo = lst(cfg.remind, "moshe@satmarmeat.com"), remDays = Math.max(1, Number(cfg.days) || 3);
       let dov = 0, moshe = 0; const errs: string[] = [];
       for (const h of (H || []) as any[]) {
         const open = (h.lines || []).filter((l: any) => l.misc == 2 && !(Number(l.price) > 0));
@@ -757,10 +762,10 @@ Deno.serve(async (req) => {
         const link = "https://office.satmarmeat.com/meatbill";
         const days = h.held_at ? (Date.now() - new Date(h.held_at).getTime()) / 864e5 : 0;
         const jobs: [string, string, string][] = [];
-        if (!mail.dov) jobs.push(["dov", "dov@satmarmeat.com", "Open price · " + name]);
-        if (body.mode === "meathold3" && days >= 3 && !mail.moshe) jobs.push(["moshe", "moshe@satmarmeat.com", "Order open 3 days, no price on " + open.map((l: any) => l.name).join(", ") + " · " + name]);
+        if (!mail.dov) jobs.push(["dov", firstTo.join(", "), "Open price · " + name]);
+        if (body.mode === "meathold3" && days >= remDays && !mail.moshe) jobs.push(["moshe", remindTo.join(", "), "Order open " + remDays + " day" + (remDays == 1 ? "" : "s") + ", no price on " + open.map((l: any) => l.name).join(", ") + " · " + name]);
         for (const [k, to, subject] of jobs) {
-          const intro = k == "dov" ? "This order was delivered, but the invoice is waiting for a price:" : "This order is waiting for a price for 3 days now. The customer got the order but no invoice yet:";
+          const intro = k == "dov" ? "This order was delivered, but the invoice is waiting for a price:" : "This order is waiting for a price for " + remDays + " day" + (remDays == 1 ? "" : "s") + " now. The customer got the order but no invoice yet:";
           const html = '<div style="font:14px Arial,sans-serif;color:#111"><p>' + intro + "</p><p><b>" + esc(name) + "</b> · delivery " + esc(h.deliver_on || "") + " · order " + h.id + "</p><ul>" + list + '</ul><p>Open Meat Billing → Dashboard → <b>Waiting for price</b>, type the price and press <b>Invoice &amp; send</b>.</p><p><a href="' + link + '">' + link + "</a></p></div>";
           try { await tr.sendMail({ from, to, subject: subject.slice(0, 200), html, text: intro + "\n\n" + name + " · delivery " + (h.deliver_on || "") + " · order " + h.id + "\n" + txt + "\n\n" + link }); mail[k] = new Date().toISOString(); k == "dov" ? dov++ : moshe++; }
           catch (e) { errs.push(String((e as Error).message || e).slice(0, 120)); }

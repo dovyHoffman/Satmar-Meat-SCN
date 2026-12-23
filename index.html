@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b909">
+<meta name="build" content="b910">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b909;shipping:b907">
+<meta name="build-map" content="all:b887;meatbill:b909;shipping:b907;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -274,7 +274,7 @@ const MTABS=[["menu","Menu"],["raw","Raw"],["kitchen","Kitchen"],["meat","Meat"]
 const mTabsFor=u=>{const a=upages(u);return MTABS.filter(t=>a.indexOf(t[0])>=0||(t[0]=="raw"&&a.indexOf("rawbill")>=0))};
 const inMenu=(u,v)=>!!u&&(v=="raw"||v=="meat"||v=="kitchen"||v=="recording")&&mTabsFor(u).some(t=>t[0]==v);
 function navFor(u){const a=upages(u);return PAGES.filter(p=>!NAVHID[p[0]]&&!(p[0]=="changes"&&a.indexOf("customers")>=0)&&(a.indexOf(p[0])>=0||(p[0]=="meatbill"&&a.indexOf("shipping")>=0)||(p[0]=="delivery"&&a.indexOf("delivery_prev")>=0)||(p[0]=="menu"&&mTabsFor(u).length>0)))}
-const setTabs=()=>`<div class="bar" style="margin-bottom:8px">${[["settings","Settings"],["sms","SMS system"],["timings","Timings"],["agencies","Agencies"],["smsai","Text AI"],["chat","Chat"],["history","History"],["import","Import"]].map(t=>`<button class="${S.view==t[0]?"pri":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("")}</div>`;
+const setTabs=()=>`<div class="bar" style="margin-bottom:8px">${[["settings","Settings"],["sms","SMS system"],["timings","Automation"],["agencies","Agencies"],["smsai","Text AI"],["chat","Chat"],["history","History"],["import","Import"]].map(t=>`<button class="${S.view==t[0]?"pri":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("")}</div>`;
 const inSet=(u,v)=>!!u&&u.role=="owner"&&(v=="sms"||v=="history"||v=="import"||v=="chat"||v=="timings"||v=="agencies"||v=="smsai");
 let USERS=[];
 function usave(){try{localStorage.setItem("sm_users",JSON.stringify(USERS))}catch(e){}}
@@ -3932,6 +3932,21 @@ const TM_ROWS=[
  ["live","New list goes live","Today you approve it and it goes live. A time here is saved only.",()=>TM.live.on?"Saved only: it will start working when the background job is built.":""],
  ["upd","Screens update by themselves","Customers, changes for next week and PODs show on everyone's screen without refreshing. Only what changed is read.",()=>`${LV.at?"Last check on this screen: "+new Date(LV.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+(LV.info?" · last update: "+esc(LV.info):"")+(LV.err?" · problem: "+esc(LV.err):""):"Not checked yet on this screen."}<br><button style="margin-top:6px" onclick="event.stopPropagation();liveTick(true)">↻ Check now</button>`],
  ["sms","Sunday household text (Dataphone)","Today it goes out when you press Send. A time here is saved only.",()=>TM.sms.on?"Saved only: nothing is sent by itself yet. It will start working when the background job is built.":""]];
+/* b910: Meat Billing "waiting for price" emails: who gets them and after how many days (app_settings "meat_hold_mail") */
+let MHM=null;
+async function mhmLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","meat_hold_mail").maybeSingle();MHM=Object.assign({first:["dov@satmarmeat.com"],remind:["moshe@satmarmeat.com"],days:3},(r.data&&r.data.value)||{})}catch(e){MHM={first:["dov@satmarmeat.com"],remind:["moshe@satmarmeat.com"],days:3}}if(S.view=="timings")render()}
+function mhmCard(){if(!MHM){mhmLoad();return `<div class="card"><h2>Meat Billing · waiting for price emails</h2><p class="note">Loading…</p></div>`}
+ return `<div class="card"><h2>Meat Billing · waiting for price emails</h2><p class="note">When an order is finished with a misc item that has no price (code 2), the invoice waits. These people are emailed from ar@satmarmeat.com.</p>
+ <div class="mblf" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+  <label>First email (right away) to<input id="mh_f" value="${esc((MHM.first||[]).join(", "))}" placeholder="name@satmarmeat.com"></label>
+  <label>Reminder email to<input id="mh_r" value="${esc((MHM.remind||[]).join(", "))}" placeholder="name@satmarmeat.com"></label>
+  <label>Reminder after (days)<input id="mh_d" type="number" min="1" max="30" value="${esc(MHM.days||3)}"></label>
+ </div><p class="note" style="margin:6px 0">More than one address: separate with commas. The check runs every 2 hours.</p>
+ <button class="pri" onclick="mhmSave()">Save</button> <span id="mh_m" class="note"></span></div>`}
+async function mhmSave(){const L=id=>document.getElementById(id).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),f=L("mh_f"),r=L("mh_r"),d=Math.round(Number(document.getElementById("mh_d").value)),m=document.getElementById("mh_m");
+ const bad=f.concat(r).filter(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));if(bad.length){m.textContent="Not an email: "+bad.join(", ");m.style.color="#b42318";return}
+ if(!f.length||!r.length){m.textContent="Type at least one email in each box.";m.style.color="#b42318";return}if(!(d>=1&&d<=30)){m.textContent="Days must be 1 to 30.";m.style.color="#b42318";return}
+ const v={first:f,remind:r,days:d},old=MHM;try{const q=await sb.from("app_settings").upsert({key:"meat_hold_mail",value:v,updated_at:new Date().toISOString()});if(q.error)throw q.error;MHM=v;try{LG("Automation","Waiting for price emails",JSON.stringify(old),JSON.stringify(v))}catch(e){}m.textContent="Saved ✓";m.style.color="var(--ok)"}catch(e){m.textContent="Not saved: "+dberr(e);m.style.color="#b42318"}}
 function vTimings(){
  if(S.user.role!="owner")return `<div class="card"><p class="err">Only the owner can open this page.</p></div>`;
  if(!S.sms.st&&!S.sms.busy&&!S.sms.loaded){S.sms.loaded=1;setTimeout(smsLoad,0)}
@@ -3941,6 +3956,7 @@ function vTimings(){
  <div class="card"><div class="wrap"><table style="width:100%;table-layout:fixed;min-width:760px"><colgroup><col style="width:30%"><col style="width:25%"><col style="width:110px"><col></colgroup><tr><th>What it does</th><th>When (now)</th><th></th><th>Notes</th></tr>
  ${TM_ROWS.map(r=>`<tr><td style="${td};padding-right:16px"><b>${r[1]}</b><div class="note">${r[2]}</div></td><td style="${td};padding-right:12px;white-space:normal;overflow-wrap:anywhere"><b>${esc(tmSum(r[0]))}</b></td><td style="${td}"><button class="pri" style="padding:6px 16px;min-height:34px;font-size:13px;border-radius:9px" onclick="tmPop('${r[0]}')">Change</button></td><td style="${td};padding-left:8px" class="note">${r[3]()}</td></tr>`).join("")}
  </table></div><div class="bar" style="margin-top:12px"><button onclick="tmReset()">Back to the usual times</button></div></div>
+ ${mhmCard()}
  <div class="card"><h2>Changes for next week</h2><p class="note">Anyone with access can add changes any time. Cut-off: every Sunday ${tmH(TM.cut.h)} (New York time). Changes made before it start ${esc(nwk())}; changes made after it start one week later. This switches by itself.</p>
  <div style="display:grid;gap:6px"><label><input type="checkbox" style="width:auto" ${S.allowMid?"checked":""} onchange="setOpt('allowMid',this.checked)"> Allow new Middleton requests</label>
  <label><input type="checkbox" style="width:auto" ${S.ccsRaw?"checked":""} onchange="setOpt('ccsRaw',this.checked)"> Allow CCS customers to choose Raw and Raw - No Beef</label>
@@ -3990,7 +4006,7 @@ async function tmWrite(v,msg,only){S.tmMsg="";S.tmErr="";const old=JSON.parse(JS
  const {error}=await sb.from("app_settings").upsert({key:"timings",value:v,updated_at:new Date().toISOString()});
  if(error){S.tmErr="Not saved: "+dberr(error);render();return}
  tmLoad(v);const LB={upd:"Screens update by themselves",sync:"Delivery check (Scanovator)",bp:"BP check (OptimoRoute)",up:"Upstate check (OptimoRoute)",fx:"Apply waiting changes",cut:"Change cut-off",dvsw:"Delivery status switch",live:"New list goes live",sms:"Sunday household text"};
- Object.keys(LB).forEach(k=>{const a=tmSum(k,old),b=tmSum(k,TM);if(a!==b)LG("Timings",LB[k],a,b)});
+ Object.keys(LB).forEach(k=>{const a=tmSum(k,old),b=tmSum(k,TM);if(a!==b)LG("Automation",LB[k],a,b)});
  S.tmMsg=msg||"Saved. The new times apply now, for everyone.";render()}
 async function tmReset(){if(!await uiConfirm("Put every time back to the usual ones (Scanovator hourly 9 am–9 pm Mon–Fri, BP and upstate hourly 1–9 pm Mon–Fri, waiting changes Friday 12 pm to the cut-off, cut-off Sunday 7 pm, delivery switch Friday 5 pm, New list and Sunday text manual)?"))return;await tmWrite(JSON.parse(JSON.stringify(TM_DEF)),"Back to the usual times.")}
 
