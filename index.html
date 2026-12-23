@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b896">
+<meta name="build" content="b897">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b896;shipping:b896">
+<meta name="build-map" content="all:b887;meatbill:b897;shipping:b897">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6056,12 +6056,12 @@ async function mbSlipPdf(iv){
  await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
  await mbHead(doc,"Delivery slip",iv.inv_no,mbFD(iv.deliver_on||iv.inv_date||mbToday()));
  const pu=mbPodUrl(iv);if(pu){try{doc.addImage(await mbQrPng(pu),"PNG",492,96,80,80);doc.setFontSize(7);doc.setTextColor(90);doc.text("Driver: scan for delivery photo",532,184,{align:"center"});doc.setTextColor(17)}catch(e){}}let y=mbTo(doc,mbAddrSame(a)?a:Object.assign({},a,{addr:a.ship_addr,apt:""}),122,mbAddrSame(a)?"Billing & delivery":"Deliver to")+8;
- if(mbNC(iv.note)||a.notes){doc.setFontSize(10);doc.setTextColor(180,35,24);doc.splitTextToSize("Note: "+[mbNC(iv.note),a.notes].filter(Boolean).join(" · "),530).forEach(t=>{y+=13;doc.text(t,40,y)});doc.setTextColor(17)}
+ if(mbNC(iv.note)||mbNC(a.notes)){doc.setFontSize(10);doc.setTextColor(180,35,24);doc.splitTextToSize("Note: "+[mbNC(iv.note),mbNC(a.notes)].filter(Boolean).join(" · "),530).forEach(t=>{y+=13;doc.text(t,40,y)});doc.setTextColor(17)}
  y+=18;doc.setFillColor("#f6f6f6");doc.rect(40,y,532,24,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(85);doc.text("ITEM",46,y+16);doc.text("ORDER",380,y+16);doc.text("LB",564,y+16,{align:"right"});y+=24;
  doc.setTextColor(17);doc.setFontSize(13);doc.setDrawColor(200);(iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}doc.setFont("helvetica","bold");doc.text(mbNameTxt(l),46,y+19);doc.setFont("helvetica","normal");doc.text(String(l.ord||""),380,y+19);doc.text(mbNoW(l)?mbQtyTxt(l):l.lb==null?"":inM2(l.lb),564,y+19,{align:"right"});y+=30;const bt=mbBoxTxt(l);if(bt){doc.setFontSize(10);doc.setTextColor(90);doc.splitTextToSize(bt,520).forEach(t=>{doc.text(t,46,y+2);y+=13});y+=6;doc.setFontSize(13);doc.setTextColor(17)}doc.line(40,y,572,y)});
  y+=50;doc.setFontSize(10);doc.line(40,y,300,y);doc.text("Received by",40,y+14);return doc}
 function mbSlipHtml(iv){
- const a=mbAcc(iv.account_id),E=esc,nt=[mbNC(iv.note),a.notes].filter(Boolean).join(" · ");
+ const a=mbAcc(iv.account_id),E=esc,nt=[mbNC(iv.note),mbNC(a.notes)].filter(Boolean).join(" · ");
  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery slip ${E(iv.inv_no||"")}</title><style>body{font:16px Arial,sans-serif;color:#111;margin:24px;max-width:720px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px}.hd img{height:56px}.hd h1{margin:0;font-size:26px}.mut{color:#666;font-size:13px}.to{margin:16px 0}.to b{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}th{text-align:left;font-size:12px;color:#555;border-bottom:2px solid #111;padding:8px}td{padding:12px 8px;border-bottom:1px solid #ccc;font-size:18px}td.r,th.r{text-align:right}.nt{color:#b42318;font-weight:700;margin:8px 0}.bx{font-size:14px;color:#444;margin-top:4px}.sig{margin-top:56px;border-top:1px solid #111;width:280px;padding-top:4px;font-size:13px}.bar{margin:0 0 16px}.bar button{font:16px Arial;padding:12px 22px;border-radius:10px;border:1px solid #888;background:#fff}@media print{.bar{display:none}body{margin:0}}</style></head><body>
  <div class="bar"><button onclick="print()">Print</button></div>
  <div class="hd"><img src="${E(LOGO)}" alt=""><div style="flex:1"><h1>Delivery slip${iv.dno?" · Delivery "+E(iv.dno):""}</h1><div class="mut">${iv.inv_no?"No. "+E(iv.inv_no)+" · ":""}${E(mbFD(iv.deliver_on||iv.inv_date||mbToday()))}</div></div>${mbPodUrl(iv)?`<div style="text-align:center"><div id="qr" style="width:110px;height:110px"></div><div class="mut" style="font-size:10px">Driver: scan for<br>delivery photo</div></div>`:""}</div>
@@ -6125,7 +6125,7 @@ function mbShipOpen(iid){
  const head=()=>{const ba=[a.addr,a.apt].filter(Boolean).join(", "),ph=mbPh(a.phone);return `<div class="mbacc" style="display:flex;gap:16px;flex-wrap:wrap">${mbAddrSame(a)?blk("Billing &amp; delivery",a.name,ba,ph):blk("Bill to",a.name,ba,ph)+blk("Deliver to",a.name,a.ship_addr,"")}</div>`};
  const draw=()=>{
   document.getElementById("sh_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">Ship order · ${(src.deliver_on||mbToday())==mbToday()?"today":mbFD(src.deliver_on)}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>${head()}
-  ${mbNC(src.note)||a.notes?`<p style="color:#b42318;font-weight:700;margin:6px 0">Note: ${esc([mbNC(src.note),a.notes].filter(Boolean).join(" · "))}</p>`:""}
+  ${mbNC(src.note)||mbNC(a.notes)?`<p style="color:#b42318;font-weight:700;margin:6px 0">Note: ${esc([mbNC(src.note),mbNC(a.notes)].filter(Boolean).join(" · "))}</p>`:""}
   ${E.ship.length?`<p class="note">${E.ship.length} deliver${E.ship.length==1?"y":"ies"} already made from this order.</p>`:""}
   <div id="sh_ls">${E.lines.map((l,i)=>{const cur=l.boxes.filter(w=>Number(w)>0).map(Number),c=mbShipChk(l,cur,0),sw=mbSum(c.sent);
    if(l._done)return `<div class="mbln" style="background:#f6fef9;border-color:#abefc6"><div class="mblt"><b>${esc(mbNameTxt(l))}</b>${mbTag("✓ Sent","#157f3b")}</div><div class="note" style="margin:2px 0 0">Ordered: <b>${esc(c.o?mbOQTxt(c.o):(l.ord||"—"))}</b> · Sent: <b>${c.sc?esc(mbOQTxt({q:c.sc,u:(c.o||{}).u||"case"}))+" · ":""}${c.sent.length?c.sent.length+" box"+(c.sent.length==1?"":"es")+" · "+inM2(sw)+" LB":""}</b></div></div>`;
