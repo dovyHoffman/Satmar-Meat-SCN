@@ -182,7 +182,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 .mb button{min-height:44px}.mbtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.mbtabs button{flex:1 1 0;font-size:15px;font-weight:600}.mbtabs .mbnew{flex:1 1 100%;background:var(--ok);border-color:var(--ok);color:#fff;font-size:17px;min-height:52px}
 @media(min-width:821px){.mbtabs .mbnew{flex:0 0 auto;padding:0 26px}.mbtabs button{flex:0 0 auto;padding:0 22px}}
 .mbks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}.mbk{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}.mbk b{font-size:24px}.mbk span{font-size:13px;color:var(--mut)}
-.mbrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:12px;min-height:58px}.mbrow>span{display:flex;flex-direction:column;min-width:0}.mbrow>span.mbact{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;flex-shrink:0}.mbsl .mbrow{border-radius:0;margin:0;border-bottom:1px solid #e4e7ec}.mbsl .mbrow:last-child{border-bottom:0}.mbrow small,.mbsp small,.mbacc small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}
+.mbrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:12px;min-height:58px}.mbrow>span{display:flex;flex-direction:column;min-width:0}.mbrow>span.mbact{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;flex-shrink:0}.mbsl .mbrow{border-radius:0;margin:0;border-bottom:1px solid #e4e7ec;flex-wrap:wrap}.mbsl .mbrow>span:first-child{flex:1 1 200px;min-width:180px}.mbsl .mbrow:last-child{border-bottom:0}.mbrow small,.mbsp small,.mbacc small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}
 .mbbar{display:flex;gap:8px;margin-bottom:12px}.mbbar input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
 .mbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}.mbgrid button{min-height:48px;font-size:15px}
 .mbf{display:grid;gap:10px;margin:12px 0}.mbf.mb2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.mbf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}.mbf input,.mbf select,.mbf textarea{font-size:16px;padding:10px 12px;color:var(--tx)}
@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b904">
+<meta name="build" content="b905">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b903;shipping:b904">
+<meta name="build-map" content="all:b887;meatbill:b905;shipping:b905">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6098,7 +6098,7 @@ function mbShipList(){
  const row=i=>{const a=mbAcc(i.account_id),s=mbShipState(i),late=(i.deliver_on||td)<td;return `<div class="mbrow" role="button" tabindex="0" style="cursor:pointer" onclick="mbShipOpen(${i.id})"><span><b>${esc(a.name)}</b><small>${late?'<span style="color:#b42318;font-weight:700">Late · </span>':""}${(i.deliver_on||td)==td?"Today":mbFD(i.deliver_on)} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${(i.ship||[]).length?" · "+(i.ship||[]).length+" deliver"+((i.ship||[]).length==1?"y":"ies")+" made":""}</small></span><span class="mbact">${phB(i)}${noP(i)}${mbPodMissing(i).map(n=>camB(i,n)).join("")}${prt(i)}${mbTag(s[0],s[1])}</span></div>`};
  const now=ord.filter(i=>(i.deliver_on||td)<=td),later=ord.filter(i=>(i.deliver_on||td)>td);
  const day=Date.now()-864e5,done=MB.inv.filter(i=>!i.voided&&(i.status=="sent"||i.status=="hold")&&(i.ship||[]).length&&new Date(mbShipLast(i).at||0).getTime()>day).sort((a,b)=>String(mbShipLast(b).at).localeCompare(String(mbShipLast(a).at)));
- const camB=(i,n)=>`<button onclick="event.stopPropagation();mbPod(${i.id},${n})" style="padding:6px 12px;background:#fff;color:#1d5fd1;border:1.5px solid #1d5fd1">📷 Add photo${(i.ship||[]).length>1?" · delivery "+n:""}</button>`;
+ const camB=(i,n)=>`<button onclick="event.stopPropagation();mbPod(${i.id},${n})" style="padding:6px 12px;background:#fff;color:#1d5fd1;border:1.5px solid #1d5fd1">📷 Add photo${(i.ship||[]).length>1?" "+n:""}</button>`;
  const phB=i=>{const np=(i.ship||[]).filter(x=>x.pod&&x.pod.path).length;return np?`<button onclick="event.stopPropagation();mbPodGallery(${i.id})" style="padding:5px 11px;background:#ecfdf3;color:#157f3b;border:1.5px solid #157f3b;font-weight:700">📷 ✓ Photo${np>1?" ("+np+")":""}</button>`:""};
  const noP=i=>mbPodMissing(i).length?mbTag("No photo","#e8590c"):"";
  const podW=MB.inv.filter(i=>mbPodMissing(i).length).sort((a,b)=>String(mbShipLast(b).at).localeCompare(String(mbShipLast(a).at)));
