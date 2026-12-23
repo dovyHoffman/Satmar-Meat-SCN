@@ -202,7 +202,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b878">
+<meta name="build" content="b879">
 <script>
 (function(){var m=document.querySelector('meta[name=build]').content;function chk(){try{fetch(BASE+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var x=/name="build" content="([^"]+)"/.exec(t);if(!x||x[1]===m)return;if(!document.getElementById("newver")){var d=document.createElement("div");d.id="newver";d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#b42318;color:#fff;padding:10px 14px;text-align:center;font:600 14px system-ui,sans-serif;cursor:pointer";d.textContent="A newer version of this site is ready ("+x[1]+"; you are on "+m+"). Click here to update.";d.onclick=function(){try{sessionStorage.setItem("resume",JSON.stringify({t:Date.now(),view:S.view,sel:S.sel,b:S.b||null,rw:{page:RW.page,open:RW.open,tab:RW.tab,mode:RW.mode}}))}catch(e){}location.href=location.pathname+"?v="+x[1]+"&t="+Date.now()};document.body?document.body.appendChild(d):document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(d)})}}).catch(function(){})}catch(e){}}chk();setInterval(chk,180000)})();
 const F={raw:"Raw",rawnb:"Raw - No Beef",meals:"Meals",supper:"Supper",shabbos:"Shabbos"};
@@ -5993,7 +5993,8 @@ function mbShipOpen(iid){
   catch(e){busy=false;btns(true);mbMsg("sh_msg","Not saved: "+dberr(e),true)}};
  const pick=(short)=>new Promise(res=>{const m=mbModal(`<b style="font-size:19px">Less than ordered</b>
   <div style="margin:10px 0 14px;line-height:1.6">${short.map(x=>`<div>• <b>${esc(x.l.name)}</b>: missing ${esc(x.c.miss)}</div>`).join("")}</div>
-  <div class="mbgrid" style="grid-template-columns:1fr"><button data-k="later" class="pri">Later · send this now, the rest comes later (order stays open)</button><button data-k="bo">Back order · finish this order, the rest becomes a new order for tomorrow</button><button data-k="cancel">Cancel rest · finish this order, the missing items are cancelled</button><button data-k="back">Back to the order</button></div>`);
+  <div class="mbgrid" style="grid-template-columns:1fr"><button data-k="back" class="pri" autofocus>Back to the order</button><button data-k="later">Later · send this now, the rest comes later (order stays open)</button><button data-k="bo">Back order · finish this order, the rest becomes a new order for tomorrow</button><button data-k="cancel">Cancel rest · finish this order, the missing items are cancelled</button></div>`);
+  setTimeout(()=>{const f=m.querySelector('[data-k="back"]');if(f)f.focus()},0);
   m.onclick=e=>{const b=e.target.closest("[data-k]");if(b){m.remove();res(b.dataset.k)}else if(e.target==m){m.remove();res("back")}}});
  const proc=async()=>{if(busy)return;
   const cur=E.lines.map(l=>l.boxes.filter(w=>Number(w)>0).map(Number));
