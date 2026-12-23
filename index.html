@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b907">
+<meta name="build" content="b908">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b907;shipping:b907">
+<meta name="build-map" content="all:b887;meatbill:b908;shipping:b907">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5908,7 +5908,7 @@ function mbEdit(iid,aid){
  const draw=()=>{
   const a=E.account_id?mbAcc(E.account_id):null,tot=mbTotal(E.lines);
   document.getElementById("me_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">${sent?"Invoice #"+esc(E.inv_no):hold?"Waiting for price":E.id?"Order":"New order"}${ro?" "+mbTag("Void","#667085"):""}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>
-  ${a?`<div class="mbacc"><b>${esc(a.name)}</b><small>${esc([[a.addr,a.apt].filter(Boolean).join(", "),mbPh(a.phone)].filter(Boolean).join(" · "))}</small>${E.id?"":`<button id="me_ch">Change</button>`}</div>`:`<div class="mbf"><label>Account<input id="me_aq" placeholder="Type the customer name" autocomplete="off"></label></div><div id="me_al"></div>`}
+  ${a?`<div class="mbacc"><b>${esc(a.name)}</b><small>${esc([[a.addr,a.apt].filter(Boolean).join(", "),mbPh(a.phone)].filter(Boolean).join(" · "))}</small>${!E.id||(E.status=="order"&&!ro&&!shp)?`<button id="me_ch">Change</button>`:""}</div>`:`<div class="mbf"><label>Account<input id="me_aq" placeholder="Type the customer name" autocomplete="off"></label></div><div id="me_al"></div>`}
   <div class="mbf mb2"><label>Delivery date<input id="me_dd" type="date" value="${esc(E.deliver_on||"")}" ${ro?"disabled":""}></label><label>Note on slip<input id="me_nt" value="${esc(E.note)}" placeholder="optional" ${ro?"disabled":""}></label></div>
   <div id="me_ls">${E.lines.map((l,i)=>mbPerPc(l)?`${lineH(l,i)}</div>`:shp?`${lineH(l,i)}<div class="note" style="margin-top:6px">${(()=>{const S2=mbSent(l),sc=mbSentCnt(l);return S2.length||sc?"✓ Sent so far: "+(sc?esc(mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"}))+" · ":"")+S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"Not sent yet"})()} · weights are typed in Shipping</div></div>`:`${lineH(l,i)}
    ${boxB(l,i)}`).join("")}</div>
