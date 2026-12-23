@@ -59,6 +59,9 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (secret && req.headers.get("x-sync-secret") === secret) return { ok: true, owner: true, customers: true, billing: true };
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return { ok: false, owner: false, customers: false };
+  // b881: the scheduled check (GitHub Actions) calls with the project's service key
+  const srk = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (srk && jwt === srk) return { ok: true, owner: true, customers: true, billing: true, meat: true };
   const { data } = await sb.auth.getUser(jwt);
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
@@ -648,6 +651,47 @@ Deno.serve(async (req) => {
       await sb.from("meat_emails").insert({ invoice_id: invId, inv_no: String(body.inv_no || ""), to_list: to, cc_list: cc, ok: sent, error: err || null, sent_by: me.id ?? null });
       if (sent && invId) await sb.from("meat_invoices").update({ sent_at: new Date().toISOString(), sent_to: to.concat(cc).join(", ") }).eq("id", invId);
       return sent ? json({ ok: true, from: Deno.env.get("MEAT_SMTP_FROM") || user }) : json({ ok: false, error: "Not sent: " + err });
+    }
+
+    // ---- b881: orders waiting for a price (code-2 misc item). "meathold": email dov@ now for one order.
+    //      "meathold3": email dov@ for any not told yet, and moshe@ when one waits 3 days or more. Sent from ar@ (meat mailbox only).
+    if (body.mode === "meathold" || body.mode === "meathold3") {
+      if (!me.meat) return json({ ok: false, error: "not allowed" });
+      const user = Deno.env.get("MEAT_SMTP_USER"), pass = Deno.env.get("MEAT_SMTP_PASS");
+      if (!user || !pass) return json({ ok: false, error: "The meat mailbox (ar@) is not connected." });
+      const nm = (await import("npm:nodemailer@6.9.14")).default;
+      const tr = nm.createTransport({ host: Deno.env.get("MEAT_SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("MEAT_SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
+      const from = '"Satmar Meats" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + ">";
+      const esc = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
+      const unit = (l: any) => { const q = Number(l.cnt ?? l.oq) || 0; const u = l.ou === "lb" ? "LB" : l.ou === "pcs" ? "pcs" : (q == 1 ? "case" : "cases"); return q ? q + " " + u : (l.ord || ""); };
+      let q = sb.from("meat_invoices").select("id,account_id,deliver_on,held_at,hold_mail,lines,note").eq("status", "hold").eq("voided", false);
+      if (body.mode === "meathold") q = q.eq("id", Number(body.invoice_id) || -1);
+      const { data: H, error: he } = await q;
+      if (he) return json({ ok: false, error: he.message });
+      const ids = [...new Set((H || []).map((h: any) => h.account_id))];
+      const A = new Map<number, any>();
+      if (ids.length) { const r: any = await sb.from("meat_accounts").select("id,name").in("id", ids); (r.data || []).forEach((a: any) => A.set(a.id, a)); }
+      let dov = 0, moshe = 0; const errs: string[] = [];
+      for (const h of (H || []) as any[]) {
+        const open = (h.lines || []).filter((l: any) => l.misc == 2 && !(Number(l.price) > 0));
+        if (!open.length) continue;
+        const name = (A.get(h.account_id) || {}).name || "?", mail = { ...(h.hold_mail || {}) };
+        const list = open.map((l: any) => "<li><b>" + esc(l.name) + "</b> · " + esc(unit(l)) + "</li>").join("");
+        const txt = open.map((l: any) => "- " + l.name + " · " + unit(l)).join("\n");
+        const link = "https://office.satmarmeat.com/meatbill";
+        const days = h.held_at ? (Date.now() - new Date(h.held_at).getTime()) / 864e5 : 0;
+        const jobs: [string, string, string][] = [];
+        if (!mail.dov) jobs.push(["dov", "dov@satmarmeat.com", "Open price · " + name]);
+        if (body.mode === "meathold3" && days >= 3 && !mail.moshe) jobs.push(["moshe", "moshe@satmarmeat.com", "Order open 3 days, no price on " + open.map((l: any) => l.name).join(", ") + " · " + name]);
+        for (const [k, to, subject] of jobs) {
+          const intro = k == "dov" ? "This order was delivered, but the invoice is waiting for a price:" : "This order is waiting for a price for 3 days now. The customer got the order but no invoice yet:";
+          const html = '<div style="font:14px Arial,sans-serif;color:#111"><p>' + intro + "</p><p><b>" + esc(name) + "</b> · delivery " + esc(h.deliver_on || "") + " · order " + h.id + "</p><ul>" + list + '</ul><p>Open Meat Billing → Dashboard → <b>Waiting for price</b>, type the price and press <b>Invoice &amp; send</b>.</p><p><a href="' + link + '">' + link + "</a></p></div>";
+          try { await tr.sendMail({ from, to, subject: subject.slice(0, 200), html, text: intro + "\n\n" + name + " · delivery " + (h.deliver_on || "") + " · order " + h.id + "\n" + txt + "\n\n" + link }); mail[k] = new Date().toISOString(); k == "dov" ? dov++ : moshe++; }
+          catch (e) { errs.push(String((e as Error).message || e).slice(0, 120)); }
+        }
+        if (jobs.length) await sb.from("meat_invoices").update({ hold_mail: mail }).eq("id", h.id);
+      }
+      return json({ ok: !errs.length, waiting: (H || []).length, dov, moshe, error: errs[0] || undefined });
     }
 
     // ---- mode "sendinvoice": owner or billing. Emails an invoice (PDF attached) and records it. ----
