@@ -202,9 +202,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b899">
+<meta name="build" content="b900">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b899;shipping:b898">
+<meta name="build-map" content="all:b887;meatbill:b900;shipping:b900">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5675,22 +5675,23 @@ const mbPh=v=>{const p=cleanPhones(v);return p.length?fmtPh(p[0]):String(v||"").
 const mbMiscQ=l=>Number(l.cnt!=null?l.cnt:l.oq)||0;
 /* b894: products priced per piece (Products → Priced by). Those lines, like misc items, have no weights: pieces × price */
 const mbPerPc=l=>!l.misc&&(l.per?l.per=="pc":((MB.prod.find(p=>p.id==l.pid)||{}).per=="pc"));
-const mbNoW=l=>!!l.misc||mbPerPc(l);
+const mbNoW=l=>mbPerPc(l); /* b900: only per-piece products have no weights; misc items can have box weights */
+const mbMiscQ2=l=>l.misc&&l.ou=="lb"&&Number(l.lb)>0?Number(l.lb):mbMiscQ(l);
 const mbNoUnit=l=>!l.misc&&!mbPerPc(l)&&!l.ou&&/^\s*\d+(\.\d+)?\s*$/.test(String(l.ord||""));
-const mbLineAmt=l=>mbNoW(l)?mbR(mbMiscQ(l)*(Number(l.price)||0)*(l.disc?0.85:1)):mbR((Number(l.lb)||0)*(Number(l.price)||0));
+const mbLineAmt=l=>l.misc?mbR(mbMiscQ2(l)*(Number(l.price)||0)*(l.disc?0.85:1)):mbNoW(l)?mbR(mbMiscQ(l)*(Number(l.price)||0)):mbR((Number(l.lb)||0)*(Number(l.price)||0));
 /* b884: catering discount shown clearly: item at full price, "Catering discount 15%" line under it, Total before / discount / Total after */
 /* b896: "Loaded from QuickBooks <date>" is an office note from the import: never printed or shown to drivers */
 const mbNC=t=>String(t||"").replace(/\s*·?\s*Loaded from QuickBooks[^·]*/gi,"").replace(/^\s*·\s*/,"").trim();
-const mbLineGross=l=>mbNoW(l)?mbR(mbMiscQ(l)*(Number(l.price)||0)):mbLineAmt(l);
+const mbLineGross=l=>l.misc?mbR(mbMiscQ2(l)*(Number(l.price)||0)):mbLineAmt(l);
 const mbLineDisc=l=>l.misc&&l.disc?mbR(mbLineGross(l)-mbLineAmt(l)):0;
 const mbDiscTot=L=>mbR((L||[]).reduce((t,l)=>t+mbLineDisc(l),0));
 const mbAmtTxt=l=>mbLineDisc(l)?mbM(mbLineAmt(l))+" (−"+mbM(mbLineDisc(l))+")":mbM(mbLineAmt(l));
 const mbUnitW=u=>u=="lb"?"LB":u=="pcs"?"pc":"case";
 const mbNameTxt=l=>(l.code&&!l.misc?l.code+" · ":"")+(l.name||"Misc item");
-const mbQtyTxt=l=>l.misc?mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"}):mbPerPc(l)?mbOQTxt({q:mbMiscQ(l),u:"pcs"}):inM2(l.lb)+" LB";
+const mbQtyTxt=l=>l.misc?(l.ou=="lb"&&Number(l.lb)>0?inM2(l.lb)+" LB":mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})):mbPerPc(l)?mbOQTxt({q:mbMiscQ(l),u:"pcs"}):inM2(l.lb)+" LB";
 const mbPriceTxt=l=>"$"+inM2(l.price)+"/"+(l.misc?mbUnitW(l.ou):mbPerPc(l)?"pc":"LB");
 const mbSentCnt=l=>mbR((Array.isArray(l.sent)?l.sent:[]).reduce((t,s)=>t+(Number(s.cnt)||0),0));
-const mbIsCnt=l=>mbNoW(l)||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
+const mbIsCnt=l=>(l.misc&&l.ou!="lb")||mbNoW(l)||l.ou=="pcs"||(!l.ou&&(mbOQ(l)||{}).u=="pcs");
 const mbNeedPrice=L=>(L||[]).filter(l=>l.misc==2&&!(Number(l.price)>0));
 /* b826: a line can be weighed box by box: l.boxes = [12.4, 13.1, …]; l.lb is always their sum */
 const mbBoxes=l=>Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):(Number(l.lb)>0?[Number(l.lb)]:[]);
@@ -5819,6 +5820,7 @@ function mbVOne(id){
 function mbVProd(){
  const q=MB.pq.trim().toLowerCase(),L=MB.prod.filter(p=>!q||(p.code+" "+p.name).toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
  return `<div class="card"><div class="mbbar"><input id="mb_pq" placeholder="Search code or name" value="${esc(MB.pq)}" oninput="MB.pq=this.value;render()"><button class="pri" onclick="mbProdEdit(null)">+ Product</button></div>
+ ${!q||/^(1|2|m|mi|mis|misc)/.test(q)?`<div class="mbrow" style="background:#f9fafb"><span><b>1 · Misc item · price known</b><small>Type the name, how many and the price · catering discount · box weights optional</small></span><span class="note">fixed</span></div><div class="mbrow" style="background:#f9fafb"><span><b>2 · Misc item · price later</b><small>Type the name and how many · the invoice waits for the price</small></span><span class="note">fixed</span></div>`:""}
  ${L.length?L.map(p=>`<button class="mbrow" style="${p.active?"":"opacity:.55"}" onclick="mbProdEdit(${p.id})"><span><b>${esc(p.code)} · ${esc(p.name)}</b>${p.active?"":"<small>turned off</small>"}</span><b>${p.price_lb==null?"no price":mbM(p.price_lb)+(p.per=="pc"?" / pc":" / LB")}</b></button>`).join(""):`<p class="note">${MB.prod.length?"No product matches.":"No products yet. Press <b>+ Product</b>."}</p>`}</div>`}
 
 /* ---- small modal helper ---- */
@@ -5888,7 +5890,7 @@ function mbEdit(iid,aid){
  const src=iid?MB.inv.find(i=>i.id==iid):null;
  const E=src?{id:src.id,account_id:src.account_id,status:src.status,inv_no:src.inv_no,deliver_on:src.deliver_on||mbToday(),note:src.note||"",lines:JSON.parse(JSON.stringify(src.lines||[])),voided:src.voided,source:src.source}:{id:null,account_id:aid||null,status:"order",deliver_on:mbToday(),note:"",lines:[],voided:false,source:"office"};
  const shp=src&&src.status=="order"&&(src.ship||[]).length>0; /* b892: part delivered: sent weights are read-only here, Shipping finishes it */
- E.lines.forEach(l=>{if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(mbNoW(l)){l.boxes=[];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!l.misc)l.ou=l.ou||o.u}}return}if(shp){l.boxes=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];return}if(!Array.isArray(l.boxes)||!l.boxes.length)l.boxes=Number(l.lb)>0?[Number(l.lb)]:[null];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!mbNoUnit(l))l.ou=o.u}}});
+ E.lines.forEach(l=>{if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l.misc&&!shp){l.boxes=Array.isArray(l.boxes)&&l.boxes.length?l.boxes:[null];return}if(mbNoW(l)){l.boxes=[];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!l.misc)l.ou=l.ou||o.u}}return}if(shp){l.boxes=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];return}if(!Array.isArray(l.boxes)||!l.boxes.length)l.boxes=Number(l.lb)>0?[Number(l.lb)]:[null];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!mbNoUnit(l))l.ou=o.u}}});
  const syncLb=l=>{const b=l.boxes.filter(w=>Number(w)>0);l.lb=b.length?mbR(b.reduce((t,w)=>t+Number(w),0)):null};
  const boxHead=l=>{const n=l.boxes.filter(w=>Number(w)>0).length;return n?n+" box"+(n==1?"":"es")+" · "+inM2(l.lb||0)+" LB":"Type each box weight"};
  let focusAfter=null;
@@ -5896,10 +5898,11 @@ function mbEdit(iid,aid){
  const ro=E.voided,sent=E.status=="sent",hold=E.status=="hold";
  const unitSel=(l,i)=>`<select data-f="ou" data-i="${i}" style="font-size:16px;padding:8px 2px;width:74px;flex:0 0 74px;${!l.ou&&!l.misc?"border:2px solid #d92d20;color:#d92d20":""}" ${ro?"disabled":""}>${!l.ou&&!l.misc?`<option value="" selected disabled>Pick</option>`:""}${[["case","Cases"],["lb","LB"],["pcs","Pcs"]].map(u=>`<option value="${u[0]}" ${(l.misc?(l.ou||"case"):l.ou)==u[0]?"selected":""}>${u[1]}</option>`).join("")}</select>`;
  const qtyF=(l,i)=>`<label>Order<span style="display:flex;gap:6px"><input data-f="oq" data-i="${i}" inputmode="decimal" value="${Number(l.oq)>0?esc(l.oq):""}" placeholder="${Number(l.oq)>0?"":esc(l.ord||"how many")}" style="flex:1 1 50px;min-width:50px;width:auto" ${ro?"disabled":""}>${unitSel(l,i)}</span></label>`;
+ const boxB=(l,i)=>`<div class="mbbx"><div class="mbbxh"><span>LB per box</span><b id="me_bt${i}">${boxHead(l)}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}>${ro||l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}${ro?"":`<button class="mbbxa" data-ba="${i}">+ Box</button>`}</div></div></div>`;
  const lineH=(l,i)=>l.misc?`<div class="mbln"><div class="mblt"><b>Misc item · code ${l.misc}${l.misc==2&&!(Number(l.price)>0)?" "+mbTag("Price later","#b42318"):""}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
    <div class="mblf" style="grid-template-columns:1fr"><label>Item name<input data-f="name" data-i="${i}" value="${esc(l.name||"")}" placeholder="e.g. Platter" ${ro?"disabled":""}></label></div>
    <div class="mblf">${qtyF(l,i)}<label>$ per ${mbUnitW(l.ou)}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" placeholder="${l.misc==2?"price later":""}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>
-   ${l.misc==1?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-f="disc" data-i="${i}" style="width:22px;height:22px" ${l.disc?"checked":""} ${ro?"disabled":""}> Catering discount (15% off this item)</label>`:""}</div>`
+   ${l.misc==1?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-f="disc" data-i="${i}" style="width:22px;height:22px" ${l.disc?"checked":""} ${ro?"disabled":""}> Catering discount (15% off this item)</label>`:""}`
   :`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
    ${!l.ou&&!l.misc?`<p style="color:#d92d20;font-weight:700;margin:4px 0">Pick Cases / LB / Pcs for this item</p>`:""}<div class="mblf">${qtyF(l,i)}<label>$ / ${mbPerPc(l)?"pc":"LB"}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label>Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>`;
  const draw=()=>{
@@ -5907,8 +5910,8 @@ function mbEdit(iid,aid){
   document.getElementById("me_b").innerHTML=`<div class="mbhd"><b style="font-size:18px">${sent?"Invoice #"+esc(E.inv_no):hold?"Waiting for price":E.id?"Order":"New order"}${ro?" "+mbTag("Void","#667085"):""}</b><button data-x="1" aria-label="Close" style="font-size:20px;padding:2px 12px">×</button></div>
   ${a?`<div class="mbacc"><b>${esc(a.name)}</b><small>${esc([[a.addr,a.apt].filter(Boolean).join(", "),mbPh(a.phone)].filter(Boolean).join(" · "))}</small>${E.id?"":`<button id="me_ch">Change</button>`}</div>`:`<div class="mbf"><label>Account<input id="me_aq" placeholder="Type the customer name" autocomplete="off"></label></div><div id="me_al"></div>`}
   <div class="mbf mb2"><label>Delivery date<input id="me_dd" type="date" value="${esc(E.deliver_on||"")}" ${ro?"disabled":""}></label><label>Note on slip<input id="me_nt" value="${esc(E.note)}" placeholder="optional" ${ro?"disabled":""}></label></div>
-  <div id="me_ls">${E.lines.map((l,i)=>l.misc?lineH(l,i):mbPerPc(l)?`${lineH(l,i)}</div>`:shp?`${lineH(l,i)}<div class="note" style="margin-top:6px">${(()=>{const S2=mbSent(l),sc=mbSentCnt(l);return S2.length||sc?"✓ Sent so far: "+(sc?esc(mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"}))+" · ":"")+S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"Not sent yet"})()} · weights are typed in Shipping</div></div>`:`${lineH(l,i)}
-   <div class="mbbx"><div class="mbbxh"><span>LB per box</span><b id="me_bt${i}">${boxHead(l)}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}>${ro||l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}${ro?"":`<button class="mbbxa" data-ba="${i}">+ Box</button>`}</div></div></div>`).join("")}</div>
+  <div id="me_ls">${E.lines.map((l,i)=>mbPerPc(l)?`${lineH(l,i)}</div>`:shp?`${lineH(l,i)}<div class="note" style="margin-top:6px">${(()=>{const S2=mbSent(l),sc=mbSentCnt(l);return S2.length||sc?"✓ Sent so far: "+(sc?esc(mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"}))+" · ":"")+S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"Not sent yet"})()} · weights are typed in Shipping</div></div>`:`${lineH(l,i)}
+   ${boxB(l,i)}`).join("")}</div>
   ${ro?"":`<div class="mbf"><label>Add item<input id="me_iq" placeholder="Type item code or name" autocomplete="off" ${a?"":"disabled"}></label></div><div id="me_il"></div>`}
   <div class="mbtot"><span>Total</span><b id="me_tot">${mbM(tot)}</b></div>
   ${src&&(src.ship||[]).some(x=>x.pod&&x.pod.path)?`<p class="note">${(src.ship||[]).filter(x=>x.pod&&x.pod.path).map(x=>`<button onclick="mbPodView('${esc(x.pod.path)}')" style="padding:6px 12px;margin:0 6px 6px 0">📷 View photo${(src.ship||[]).length>1?" · delivery "+x.n:""}</button>`).join("")}</p>`:""}
@@ -5944,7 +5947,7 @@ function mbEdit(iid,aid){
     const np=G("me_np");if(np)np.onclick=()=>{window._mbAfterProd=p=>{addP(p)};mbProdEdit(null);setTimeout(()=>{const c=document.getElementById("mp_cd"),n=document.getElementById("mp_nm");if(/^\d+$/.test(q.value.trim()))c.value=q.value.trim();else if(n)n.value=q.value.trim()},0)}};
    q.onkeydown=e=>{if(e.key=="Enter"){const f=box.querySelector("[data-m],[data-p]");if(f){e.preventDefault();f.click()}}};
    box.onclick=e=>{const m=e.target.closest("[data-m]");if(m){addM(Number(m.dataset.m));return}const b=e.target.closest("[data-p]");if(b)addP(mbProd(Number(b.dataset.p)))}}
-  const addM=n=>{E.lines.push({misc:n,code:"",name:"",oq:null,ou:"case",ord:"",lb:null,boxes:[],price:null,disc:false});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="name"]');if(ins.length)ins[ins.length-1].focus()},0)};
+  const addM=n=>{E.lines.push({misc:n,code:"",name:"",oq:null,ou:"case",ord:"",lb:null,boxes:[null],price:null,disc:false});draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="name"]');if(ins.length)ins[ins.length-1].focus()},0)};
   const addP=p=>{if(!p)return;const pc=p.per=="pc";E.lines.push(Object.assign({pid:p.id,code:p.code,name:p.name,ord:"",oq:null,ou:pc?"pcs":"case",lb:null,boxes:pc?[]:[null],price:mbPriceFor(E.account_id,p.id)},pc?{per:"pc"}:{}));draw();setTimeout(()=>{const ins=d.querySelectorAll('input[data-f="oq"]');if(ins.length)ins[ins.length-1].focus()},0)};
   if(G("me_sv"))G("me_sv").onclick=()=>save(false);
   if(G("me_dn"))G("me_dn").onclick=()=>save(true);
@@ -5958,7 +5961,7 @@ function mbEdit(iid,aid){
    try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
  };
  const check=(full,canHold)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";const nn=E.lines.filter(l=>l.misc&&!String(l.name||"").trim());if(nn.length)return "Type the name of the misc item.";const nu=E.lines.filter(l=>!l.misc&&!l.ou);if(nu.length)return "Pick Cases / LB / Pcs for: "+nu.map(l=>l.name).join(", ");
-  if(full){const mq=E.lines.filter(l=>mbNoW(l)&&!(mbMiscQ(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!mbNoW(l)&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
+  if(full){const mq=E.lines.filter(l=>(l.misc||mbNoW(l))&&!(mbMiscQ2(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!l.misc&&!mbNoW(l)&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
  const save=async(done,goShip)=>{
   const er=check(done||sent,done&&!hold&&!sent);if(er){mbMsg("me_msg",er,true);return}
   const a=mbAcc(E.account_id),L=E.lines.map(l=>{if(!shp)syncLb(l);const x=Object.assign({},l,{pid:l.pid,code:l.code,name:l.misc?String(l.name||"").trim():l.name,ord:l.ord||"",lb:mbNoW(l)?null:l.lb==null?null:Number(l.lb),boxes:l.boxes.filter(w=>Number(w)>0).map(Number),price:l.price==null?null:Number(l.price)});if(done&&mbIsCnt(x)&&x.cnt==null&&Number(x.oq)>0)x.cnt=Number(x.oq);return x}),tot=mbTotal(L);
@@ -6027,7 +6030,7 @@ async function mbInvPdf(iv){
  await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo(doc,a,122,"Bill to")+20;
  const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
  doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","QTY","PRICE","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
- (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!mbNoW(l)?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
+ (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc&&!mbNoW(l)?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
   if(mbLineDisc(l)){y+=20;doc.setTextColor(180,35,24);row(["      Catering discount 15%","","","-$"+inM2(mbLineDisc(l))],y+12);doc.setTextColor(17)}y+=24;doc.line(40,y,572,y)});
  const dt=mbDiscTot(iv.lines);doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;
  if(dt){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Total before discount",48,y);doc.text("$"+inM2(mbR(Number(iv.total)+dt)),564,y,{align:"right"});y+=18;doc.setTextColor(180,35,24);doc.text("Catering discount 15%",48,y);doc.text("-$"+inM2(dt),564,y,{align:"right"});doc.setTextColor(17);y+=24}
@@ -6083,7 +6086,7 @@ const mbSent=l=>(Array.isArray(l.sent)?l.sent:[]).reduce((a,s)=>a.concat((s.boxe
 const mbSum=b=>mbR(b.reduce((t,w)=>t+Number(w),0));
 /* one item: what was sent before + what is weighed now, against the order */
 /* b881: Pcs items and misc items are counted (nc = how many now); cases by boxes; LB by weight. Same rules: ±1 (case/pc), 5% / 10 LB */
-function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=mbNoW(l)||!!(o&&o.u=="pcs"),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=mbNoW(l)?n:mbSum(all);let over=false,short=false,miss="";
+function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=(l.misc&&l.ou!="lb")||mbNoW(l)||!!(o&&o.u=="pcs"),all=sent.concat(cur||[]),n=cnt?mbR(sc+(Number(nc)||0)):all.length,w=mbNoW(l)?n:mbSum(all);let over=false,short=false,miss="";
  if(o){if(o.u=="lb"){over=w>o.q*1.05+0.001;short=w<o.q*0.95-0.001||o.q-w>=10;if(short)miss=inM2(mbR(o.q-w))+" LB"}
   else{over=n>=o.q+1;short=n<=o.q-1;if(short)miss=mbOQTxt({q:mbR(o.q-n),u:o.u})}}
  else if(!n&&!all.length){short=true;miss=l.ord||"all"}
@@ -6117,7 +6120,7 @@ function mbAddrSame(a){const s=String(a.ship_addr||"").trim();return !s||s.toLow
 function mbShipOpen(iid){
  const src=MB.inv.find(i=>i.id==iid);if(!src)return;
  const E={id:src.id,lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
- E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
+ E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}if(l.misc){const bm=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];l.boxes=bm.length?bm:[null];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
   if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"&&!mbNoUnit(l)?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
  const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
  const a=mbAcc(src.account_id),d=mbModal(`<div id="sh_b"></div>`,true);let focusAfter=null,busy=false;
@@ -6158,7 +6161,7 @@ function mbShipOpen(iid){
   const cur=E.lines.map(l=>l.boxes.filter(w=>Number(w)>0).map(Number)),C=E.lines.map((l,i)=>({l,i,c:mbShipChk(l,cur[i],l.nc)})),ncs=C.map(x=>x.c.cnt?Number(x.l.nc)||0:0);
   {const nuL=C.filter(x=>mbNoUnit(x.l)&&!x.l._done);if(nuL.length){mbMsg("sh_msg","Pick Cases / LB / Pcs for: "+nuL.map(x=>x.l.name).join(", "),true);return}}
   if(!cur.some(b=>b.length)&&!ncs.some(v=>v>0)){mbMsg("sh_msg","Type at least one box weight or how many first.",true);return}
-  const nw=C.filter(x=>!mbNoW(x.l)&&x.c.cnt&&ncs[x.i]>0&&!cur[x.i].length);if(nw.length){mbMsg("sh_msg","Type the box weight for: "+nw.map(x=>x.l.name).join(", "),true);return}
+  const nw=C.filter(x=>!x.l.misc&&!mbNoW(x.l)&&x.c.cnt&&ncs[x.i]>0&&!cur[x.i].length);if(nw.length){mbMsg("sh_msg","Type the box weight for: "+nw.map(x=>x.l.name).join(", "),true);return}
   const over=C.filter(x=>x.c.over);
   if(over.length&&!await uiConfirm("More than ordered\n"+over.map(x=>x.l.name+": ordered "+mbOQTxt(x.c.o)+", now "+(x.c.o.u=="lb"?inM2(x.c.w)+" LB":mbOQTxt({q:x.c.n,u:x.c.o.u}))).join("\n")+"\n\nKeep it like this?",{danger:false}))return;
   const short=C.filter(x=>x.c.short);let act="full";
