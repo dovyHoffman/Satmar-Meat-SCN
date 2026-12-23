@@ -634,6 +634,7 @@ Deno.serve(async (req) => {
       const pdf = String(body.pdf_b64 || ""), fname = String(body.filename || "Invoice.pdf").replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80);
       if (pdf.length > 6_000_000) return json({ ok: false, error: "The attachment is too large." });
       const own = !!(Deno.env.get("MEAT_SMTP_USER") && Deno.env.get("MEAT_SMTP_PASS"));
+      if (!own) return json({ ok: false, error: "Not emailed: the meat invoice mailbox (ar@satmarmeat.com) is not connected yet. Meat invoices are never sent from the meals mailbox." });
       const user = own ? Deno.env.get("MEAT_SMTP_USER")! : (Deno.env.get("SMTP_USER") || ""), pass = own ? Deno.env.get("MEAT_SMTP_PASS")! : (Deno.env.get("SMTP_PASS") || "");
       const fromName = String(body.from_name || "Satmar Meats").replace(/[<>"\r\n]/g, "").slice(0, 60);
       let sent = false, err = "";
