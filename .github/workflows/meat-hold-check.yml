@@ -8,17 +8,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
       - name: Check and email
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN: ${{ secrets.SUPABASE_DB_TOKEN }}
         run: |
           set -e
-          KEY=$(supabase projects api-keys --project-ref znszotxuhkxgbszhyqcp -o json | jq -r '.[] | select(.name=="service_role") | .api_key')
-          echo "::add-mask::$KEY"
-          test -n "$KEY"
+          CT=$(curl -sS -X POST "https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/database/query" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data '{"query":"select token from meat_cron where id=1"}' | jq -r '.[0].token')
+          echo "::add-mask::$CT"
+          test -n "$CT" && test "$CT" != "null"
           curl -sS -X POST "https://znszotxuhkxgbszhyqcp.supabase.co/functions/v1/scanovator-sync" \
-            -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -H "x-meat-cron: $CT" -H "Content-Type: application/json" \
             --data '{"mode":"meathold3"}' | jq -c '{ok,waiting,dov,moshe,error}'

@@ -57,11 +57,12 @@ const label = (iso: string | null) => {
 async function who(req: Request): Promise<{ ok: boolean; owner: boolean; customers: boolean; billing?: boolean; meat?: boolean; id?: string }> {
   const secret = Deno.env.get("SYNC_SECRET");
   if (secret && req.headers.get("x-sync-secret") === secret) return { ok: true, owner: true, customers: true, billing: true };
+  // b881: the scheduled "waiting for price" check (GitHub Actions) sends the private token from table meat_cron
+  const ct = req.headers.get("x-meat-cron");
+  if (ct) { const { data: r } = await sb.from("meat_cron").select("token").eq("id", 1).single(); if (r && r.token && r.token === ct) return { ok: true, owner: false, customers: false, meat: true, cron: true } as any; return { ok: false, owner: false, customers: false }; }
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return { ok: false, owner: false, customers: false };
-  // b881: the scheduled check (GitHub Actions) calls with the project's service key
-  const srk = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (srk && jwt === srk) return { ok: true, owner: true, customers: true, billing: true, meat: true };
+
   const { data } = await sb.auth.getUser(jwt);
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
@@ -130,6 +131,7 @@ Deno.serve(async (req) => {
     const me = await who(req);
     if (!me.ok) return json({ error: "not allowed" }, 403);
     const body = await req.json().catch(() => ({}));
+    if ((me as any).cron && body.mode !== "meathold3") return json({ error: "not allowed" }, 403);
 
     // ---- mode "photo": copy ONE picture when somebody opens it (any signed-in person with the Customers page) ----
     if (body.mode === "photo") {
