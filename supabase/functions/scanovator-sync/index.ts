@@ -149,7 +149,7 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
   const items = (iv.lines || []).map((l: any) => ({ name: (l.code && !l.misc ? l.code + " · " : "") + (l.name || "Misc item"), q: qty(l, useN) })).filter((x: any) => x.q);
   const ent = ship.find((x) => x.n == n);
   const rest = iv.status === "order" || /Back order:/.test(String(iv.note || ""));
-  const info = { ok: true, name: acc?.name || "", n, count: Math.max(ship.length, 1), date: ent?.at || iv.deliver_on || iv.inv_date, items, rest, photo: !!ent?.pod, photo_at: ent?.pod?.at || null, mailed: !!ent?.pod?.mail };
+  const info = { ok: true, name: acc?.name || "", n, count: Math.max(ship.length, 1), date: ent?.at || iv.deliver_on || iv.inv_date, items, rest, photo: !!ent?.pod?.path, photo_at: ent?.pod?.path ? ent.pod.at : null, mailed: !!ent?.pod?.mail, marked: ent?.pod && !ent.pod.path ? { by: ent.pod.by, at: ent.pod.at } : null };
   if (body.mode === "podinfo") {
     // b884: once a delivery has its photo, the QR shows that photo only (the slip is no longer in our hands)
     if (ent?.pod?.path) { const su = await sb.storage.from("meat-pod").createSignedUrl(ent.pod.path, 3600); (info as any).photo_url = su.data?.signedUrl || null; }
@@ -167,6 +167,7 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
   const old = ent?.pod;
   if (old?.path) return json({ ok: false, error: "This delivery already has its photo. It can't be changed." }, 409);
   const pod: any = { path, at, by };
+  if (old && !old.path && old.manual) pod.marked = { by: old.by, at: old.at, note: old.note || "" }; // b913: was marked delivered by office first
   if (old?.mail) pod.mail = old.mail;
   let ship2 = ship.slice();
   if (!ship2.length) ship2 = [{ n: 1, at: iv.deliver_on ? iv.deliver_on + "T12:00:00Z" : at, by: "office", pod }];
