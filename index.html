@@ -204,7 +204,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b920">
+<meta name="build" content="b921">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b917;shipping:b917;timings:b910">
 <script>
@@ -4494,6 +4494,9 @@ function rwBoxFor(w){if(rwPast(w)&&!RW.histTry&&S.real&&cust.length){RW.histTry=
  if(!rwIsNext(w)||!(S.real&&cust.length))return rwBoxNow();
  const now=Date.now();if(RW.nxC&&now-RW.nxC.t<2500)return RW.nxC.cn;
  try{nlSumLoad();const lab=nxLabel(),v=S.nlS,ts=NXT(),pub=!ts&&v&&(v.wk?v.wk==isoD(nwDate()):v.lab==lab),LV=(S.user&&/^(owner|admin)$/.test(S.user.role))?nlDashLive(ts):null,X=LV||(pub?v:nxCalc(ts)),cn={},tot={};
+  /* b921: the owner's screen publishes the split (with the New list counts) so phones and other users get it too; while the New list is still loading, look again in a few seconds */
+  if(LV&&LV.A&&!ts&&S.user.role=="owner")try{nlPubSched(Object.assign({wk:isoD(nwDate()),lab:lab},LV))}catch(e){}
+  if(!X.A&&!RW.nxRetry){RW.nxRetry=1;setTimeout(()=>{RW.nxRetry=0;RW.nxC=null;S.nlS=undefined;nlSumLoad();setTimeout(()=>{RW.nxC=null;render()},2500)},4000)}
   if(X.A){Object.keys(X.A).forEach(l=>cn[l]=Object.assign({},X.A[l]));Object.defineProperty(cn,"__dx",{value:X.AX||EXTRA,enumerable:false});RW.nxC={t:now,cn:cn};return cn}
   (X.L||[]).forEach(x=>{tot[x[0]]=+x[1]||0;cn[x[0]]={}});Object.defineProperty(cn,"__tot",{value:tot,enumerable:false});RW.nxC={t:now,cn:cn};return cn}catch(e){return rwBoxNow()}}
 function rwBoxNow(){if(!(S.real&&cust.length))return RW.bcn||null;const cn={};LET.forEach(l=>cn[l]={});cust.filter(c=>c.active).forEach(c=>String(cdOf(c)).split(" ").forEach(l=>{if(cn[l])cn[l][c.area]=(cn[l][c.area]||0)+1}));
