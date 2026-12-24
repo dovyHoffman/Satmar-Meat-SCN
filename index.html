@@ -204,7 +204,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <meta name="build" content="b911">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b909;shipping:b907;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b911;shipping:b911;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6165,7 +6165,7 @@ function mbShipOpen(iid){
  const E={id:src.id,lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
  E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}if(l.misc&&l.ou!="case"){const bm=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];l.boxes=bm.length?bm:[null];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
   if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"&&!mbNoUnit(l)?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
- const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
+ const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})${!mbNoW(l)&&u=="pcs"?` <span style="font-weight:400">· empty = all ${left>0?left:""}</span>`:""}<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
  const a=mbAcc(src.account_id),d=mbModal(`<div id="sh_b"></div>`,true);let focusAfter=null,busy=false;
  const blk=(t,name,addr,ph)=>`<div style="flex:1;min-width:200px"><small class="note">${t}</small><div><b>${esc(name)}</b></div><div>${esc(addr)}</div>${ph?`<div>${esc(ph)}</div>`:""}</div>`;
  const head=()=>{const ba=[a.addr,a.apt].filter(Boolean).join(", "),ph=mbPh(a.phone);return `<div class="mbacc" style="display:flex;gap:16px;flex-wrap:wrap">${mbAddrSame(a)?blk("Billing &amp; delivery",a.name,ba,ph):blk("Bill to",a.name,ba,ph)+blk("Deliver to",a.name,a.ship_addr,"")}</div>`};
@@ -6201,7 +6201,9 @@ function mbShipOpen(iid){
   setTimeout(()=>{const f=m.querySelector('[data-k="back"]');if(f)f.focus()},0);
   m.onclick=e=>{const b=e.target.closest("[data-k]");if(b){m.remove();res(b.dataset.k)}else if(e.target==m){m.remove();res("back")}}});
  const proc=async()=>{if(busy)return;
-  const cur=E.lines.map(l=>l.boxes.filter(w=>Number(w)>0).map(Number)),C=E.lines.map((l,i)=>({l,i,c:mbShipChk(l,cur[i],l.nc)})),ncs=C.map(x=>x.c.cnt?Number(x.l.nc)||0:0);
+  const cur=E.lines.map(l=>l.boxes.filter(w=>Number(w)>0).map(Number));
+  E.lines.forEach((l,i)=>{if(!mbNoW(l)&&!l._done&&cur[i].length&&!(Number(l.nc)>0)){const o=mbOQ(l);if(o&&o.u=="pcs"){const left=mbR(o.q-mbSentCnt(l));if(left>0)l.nc=left}}}); /* b911 */
+  const C=E.lines.map((l,i)=>({l,i,c:mbShipChk(l,cur[i],l.nc)})),ncs=C.map(x=>x.c.cnt?Number(x.l.nc)||0:0);
   {const nuL=C.filter(x=>mbNoUnit(x.l)&&!x.l._done);if(nuL.length){mbMsg("sh_msg","Pick Cases / LB / Pcs for: "+nuL.map(x=>x.l.name).join(", "),true);return}}
   if(!cur.some(b=>b.length)&&!ncs.some(v=>v>0)){mbMsg("sh_msg","Type at least one box weight or how many first.",true);return}
   const nw=C.filter(x=>!x.l.misc&&!mbNoW(x.l)&&x.c.cnt&&ncs[x.i]>0&&!cur[x.i].length);if(nw.length){mbMsg("sh_msg","Type the box weight for: "+nw.map(x=>x.l.name).join(", "),true);return}
