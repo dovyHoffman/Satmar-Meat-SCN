@@ -202,7 +202,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b910">
+<meta name="build" content="b911">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b909;shipping:b907;timings:b910">
 <script>
@@ -1006,6 +1006,8 @@ function prevCode(){
  const c=cust.find(x=>x.id==S.sel),v=nf_opt.value;
  nf_code.innerHTML=!v?'<span class="note">no change</span>':v=="mid"?`<span class="tag">${codesFor("meals",c.hh,c.area,true)}</span>`:`<span class="tag">${codesFor(unP(v)[0],c.hh,c.area,0,c.base)}</span>`+(c.mid?` <span class="note">leaves Middleton</span>`:"")}
 const leaveMid=a=>{a=a||{};const r=detectArea({st:a.st||a.street,city:a.city,zip:a.zip});return r=="Middleton"||r=="?"?"Lee":r};
+/* b911 (owner): a Middleton customer's area comes from the address, unless it was set by hand on the card (area_set); when the address gives no clear area, the saved area is used (not Lee) */
+const midArea=c=>{const sv=AREAL[c.area];if(c.area_set&&sv)return sv;const r=detectArea({st:c.street,city:c.city,zip:c.zip});return r=="?"?(sv||"Lee"):r=="Middleton"?"Lee":r};
 /* Area from the address. Bedford = the streets on the office list (a whole street, or only part of it: "678 & up", "65 & down"); the rest of Williamsburg is Lee.
    When the address is not clear enough (no house number on a street that is only partly Bedford, no zip, a zip outside Williamsburg) the answer is "?" and the office chooses. */
 const BEDST={kosciuszko:0,kosciusko:0,kosciuzko:0,stockton:0,stokton:0,martin:0,mlk:0,frankiun:0,franklyn:0,nostrnad:0,sandford:0,bartlett:0,bedford:["up",678],classon:0,dekalb:0,ellery:0,flushing:0,franklin:0,hart:0,hartg:0,heyward:["down",65],hopkins:0,kent:["up",755],lafayette:0,lynch:["down",62],marcy:["up",450],middleton:["down",5],myrtle:0,nostrand:0,norstand:0,park:0,pulaski:0,rutledge:["down",53],sanford:0,skillman:0,spencer:0,spenser:0,taaffe:0,taffe:0,tompkins:0,throop:["up",256],vernon:0,wallabout:["down",136],walworth:0,whipple:0,whyte:["up",751],willoughby:0};
@@ -2262,7 +2264,7 @@ async function fetchAllPar(table,cols,build){
   const n=Math.ceil(r0.count/1000)||1,jobs=[Promise.resolve(r0.data)];for(let i=1;i<n;i++){let q=sb.from(table).select(cols).range(i*1000,i*1000+999);if(build)q=build(q);jobs.push(q.then(r=>{if(r.error)throw r.error;return r.data}))}
   return (await Promise.all(jobs)).flat()}catch(e){return fetchAll(table,cols,build)}}
 const fdate=v=>{if(!v)return "";const t=new Date(v);return isNaN(t)?"":t.toLocaleString("en-US",{month:"numeric",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
-const CC_COLS="dob,box_cnt,raw_pick,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code,notes_es,notes_es_src";
+const CC_COLS="dob,box_cnt,raw_pick,area_set,id,agency,agency_ref,name,phone,legal_address,cell,email,cin,notes_labels,note2,street,apt,city,state,zip,notes,hh,enh,base,food,area,middleton,active,auth_end,door_lock,no_sms,no_sms_cell,box_code,notes_es,notes_es_src";
 const ccKey=()=>"sm_cc2_"+(S.user?S.user.id:"");
 const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const q=indexedDB.open("sm_cache",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}}))},
  async get(k){try{const d=await this.open();return await new Promise(r=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
@@ -2297,7 +2299,7 @@ async function custRows(){
  return rows}
 function custFrom(c,i){const a={st:c.street||"",city:c.city||"",state:c.state||"",zip:c.zip||""};
    return ({id:i,uuid:c.id,offFrom:c.off_from?new Date(c.off_from+"T00:00:00").getTime():0,name:c.name,ref:c.agency_ref,agency:c.agency,legal:c.legal_address||"",cell:c.cell||"",noSms:!!c.no_sms,rawPick:!!c.raw_pick,noSmsC:!!c.no_sms_cell,cin:c.cin||"",dob:c.dob||"",note2:c.note2||"",a:a,apt:c.apt||"",addr:addrStr(a,c.apt||""),phone:c.phone||"",email:c.email||"",
-    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?leaveMid({st:c.street,city:c.city,zip:c.zip}):(AREAL[c.area]||"Lee"),mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",es:c.notes_es||"",esSrc:c.notes_es_src||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})}
+    auth:c.auth_end?new Date(c.auth_end+"T00:00:00"):null,hh:c.hh,enh:c.enh||0,food:c.food,base:c.base,codes:[],area:c.middleton?midArea(c):(AREAL[c.area]||"Lee"),areaSet:!!c.area_set,mid:!!c.middleton,boxK:c.box_cnt||0,lock:c.door_lock||"",notes:c.notes_labels||"",es:c.notes_es||"",esSrc:c.notes_es_src||"",delivered:false,active:c.active,bc:String(c.box_code||"").trim(),weeks:[],pods:[]})}
   /* b829 (owner): Spanish delivery notes for Lee and Bedford. Translated with MyMemory (free, no key) in the owner/admin browser,
    only when the notes changed; at most ~4,000 characters a day per browser. Hand corrections on the card are kept. */
 function esArea(c){return /^(lee|bedford)$/i.test(String(c&&c.area||""))&&!c.mid}
@@ -4193,7 +4195,7 @@ async function saveNow(id){
  const raw=g("f_addr").value.trim(),same=raw===fmtA(c.a),ad=same?{street:c.a.st,city:c.a.city,state:c.a.state,zip:c.a.zip,apt:""}:parseAddrSmart(raw),apt=g("f_apt").value.trim();
  if(!same){const miss=addrMissing(ad);if(miss){ce.textContent=miss;return}if(!ad.state)ad.state="NY"}
  const ph=cleanPhones(g("f_phone").value);if(g("f_phone").value.trim()&&!ph.length){ce.textContent="Phone must be 10 digits.";return}
- const patch={phone:ph[0]?fmtPh(ph[0]):"",street:ad.street,apt:apt||ad.apt||"",city:ad.city,state:ad.state.toUpperCase(),zip:ad.zip,notes_labels:g("f_notes").value.trim(),note2:g("f_notes2").value.trim(),area:AREA_KEY[g("f_area").value]||"lee",legal_address:g("f_legal").value.trim(),no_sms:g("f_nosms").checked,no_sms_cell:g("f_nosmsc").checked};if(g("f_dob")){patch.dob=g("f_dob").value||null;patch.cin=g("f_cin").value.trim()}
+ const patch={phone:ph[0]?fmtPh(ph[0]):"",street:ad.street,apt:apt||ad.apt||"",city:ad.city,state:ad.state.toUpperCase(),zip:ad.zip,notes_labels:g("f_notes").value.trim(),note2:g("f_notes2").value.trim(),area:AREA_KEY[g("f_area").value]||"lee",legal_address:g("f_legal").value.trim(),...(c.mid&&g("f_area").value!==c.area?{area_set:true}:{}),no_sms:g("f_nosms").checked,no_sms_cell:g("f_nosmsc").checked};if(g("f_dob")){patch.dob=g("f_dob").value||null;patch.cin=g("f_cin").value.trim()}
  const cl=cleanPhones(g("f_cell").value);if(g("f_cell").value.trim()&&!cl.length){ce.textContent="Cell must be 10 digits.";return}patch.cell=cl[0]?fmtPh(cl[0]):"";
  let hh=Math.round(+g("f_hh").value),spN=null;const sp0=g("f_hhm")?hhSplitOf(c):null;
  if(sp0){const m=Math.round(+g("f_hhm").value),b=Math.round(+g("f_hhb").value);if(!(m>=1&&b>=1&&m+b<=30)){ce.textContent="Meals people and Box people must each be at least 1 (total up to 30).";return}hh=m+b;
@@ -4213,7 +4215,7 @@ async function saveNow(id){
    spMsg=" Billing for week "+spN.wk.slice(5).replace("-","/")+": Meals "+spN.m+" + Box "+spN.b+".";if(typeof billRelist=="function"&&BILL&&BILL.rowsBase)billRelist()}catch(e){spMsg=" The household was saved, but the Meals / Box split was NOT changed in billing: "+dberr(e)}}
  if("notes_es" in patch){c.es=patch.notes_es||"";c.esSrc=patch.notes_es_src||"";setTimeout(esFill,500)}
  const ac=addrStr({st:patch.street,city:patch.city,state:patch.state,zip:patch.zip},patch.apt)!==c.addr;
- c.phone=patch.phone;c.a={st:patch.street,city:patch.city,state:patch.state,zip:patch.zip};c.apt=patch.apt;c.addr=addrStr(c.a,c.apt);c.notes=patch.notes_labels;c.note2=patch.note2;c.area=g("f_area").value;c.cell=patch.cell;c.legal=patch.legal_address;c.noSms=patch.no_sms;c.noSmsC=patch.no_sms_cell;if(g("f_dob")){c.dob=patch.dob||"";c.cin=patch.cin}c.hh=patch.hh;c.base=patch.base;c.food=patch.food;if(patch.middleton!=null)c.mid=patch.middleton;if("raw_pick" in patch)c.rawPick=!!patch.raw_pick;
+ c.phone=patch.phone;c.a={st:patch.street,city:patch.city,state:patch.state,zip:patch.zip};c.apt=patch.apt;c.addr=addrStr(c.a,c.apt);c.notes=patch.notes_labels;c.note2=patch.note2;c.area=g("f_area").value;if(patch.area_set)c.areaSet=true;c.cell=patch.cell;c.legal=patch.legal_address;c.noSms=patch.no_sms;c.noSmsC=patch.no_sms_cell;if(g("f_dob")){c.dob=patch.dob||"";c.cin=patch.cin}c.hh=patch.hh;c.base=patch.base;c.food=patch.food;if(patch.middleton!=null)c.mid=patch.middleton;if("raw_pick" in patch)c.rawPick=!!patch.raw_pick;
  S.msg="Saved."+spMsg+(ac?" The address changed: please check that the area ("+c.area+") still matches the street.":" It is recorded in History.");S.err="";render()}
 function saveTop(id){const c=cust.find(x=>x.id==id),g=i=>document.getElementById(i);if(!c)return;
  const map=[["t_phone","nf_phone",c.phone],["t_cell","nf_cell",c.cell],["t_addr","nf_addr",fmtA(c.a)],["t_apt","nf_apt",c.apt],["t_notes","nf_notes",c.notes],["t_notes2","nf_notes2",c.note2]];let n=0;
