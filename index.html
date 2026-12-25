@@ -204,7 +204,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b926">
+<meta name="build" content="b927">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b925;shipping:b925;timings:b910">
 <script>
@@ -3211,7 +3211,10 @@ async function nlDelWeek(){
   NL.ws="cur";NL.view="draft";await nlSave();NL.msg="Tab Week "+lab+" deleted."}catch(e){NL.err="Not deleted: "+dberr(e)}
  render()}
 async function nlFinishWeek(keepMsg){
- if(NL.ws=="next"){const D1=NL.d;D1.label=D1.label||((NL.W.cur&&NL.W.cur.label)==nlMon(0)?nlMon(1):nlMon(0));await nlArchive(NL.W.prev);await nlSplitSave(D1);NL.W.prev=NL.W.cur;NL.W.cur=D1;NL.W.next=null;NL.ws="cur";try{const v={at:new Date().toISOString(),label:D1.label||""};const r=await sb.from("app_settings").upsert({key:"week_switch",value:v,updated_at:v.at});if(!r.error)S.wsw=v}catch(e){}NL.view="draft";NL.msg=(keepMsg?NL.msg+" ":"")+"Everything is approved. This list is now saved as the tab Week "+D1.label+". (Two-case families and skipped rows are held back by design.)"}
+ if(NL.ws=="next"){const D1=NL.d;D1.label=D1.label||((NL.W.cur&&NL.W.cur.label)==nlMon(0)?nlMon(1):nlMon(0));await nlArchive(NL.W.prev);await nlSplitSave(D1);NL.W.prev=NL.W.cur;NL.W.cur=D1;NL.W.next=null;NL.ws="cur";try{const v={at:new Date().toISOString(),label:D1.label||""};const r=await sb.from("app_settings").upsert({key:"week_switch",value:v,updated_at:v.at});if(!r.error)S.wsw=v}catch(e){}
+  /* b927 (owner, Dec 25): keep a copy of the Box settings used for this week (box_settings_hist, by week start), saved when the new week's list is approved */
+  try{const wk=isoD(new Date(dvWS())),cp={};for(let n=1;n<=10;n++)cp[n]=(SET[n]||[]).slice();const h=await sb.from("app_settings").select("value").eq("key","box_settings_hist").maybeSingle();const hv=(h.data&&h.data.value&&typeof h.data.value=="object")?h.data.value:{};hv[wk]={label:D1.label||"",at:new Date().toISOString(),by:(S.user&&S.user.name)||"",set:cp};await sb.from("app_settings").upsert({key:"box_settings_hist",value:hv,updated_at:new Date().toISOString()})}catch(e){}
+  NL.view="draft";NL.msg=(keepMsg?NL.msg+" ":"")+"Everything is approved. This list is now saved as the tab Week "+D1.label+". (Two-case families and skipped rows are held back by design.)"}
  else NL.msg=(keepMsg?NL.msg+" ":"")+"Everything in this week is approved.";
  await nlSave()}
 async function nlApplyDo(cat){
