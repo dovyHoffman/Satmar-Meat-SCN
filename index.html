@@ -204,7 +204,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b925">
+<meta name="build" content="b926">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b925;shipping:b925;timings:b910">
 <script>
@@ -3190,7 +3190,8 @@ function nlOk(k,items){const D=NL.d;if(!D)return false;
  /* b860: "Everything below" is green when every box under it is green (or has nothing that applies) */
  if(k=="all"&&!nlOk.in){nlOk.in=1;try{const R=nlCalc();return ["nw","on","off","nm","type","hh","two"].every(c=>{const it=c=="two"?nlRows(R,"two").map(x=>Object.assign({__two:1},x)):nlRows(R,c);return !it.some(x=>!x.sk&&!(x.r&&x.r.cases&&!x.__two)&&(!NL.co||nlCoX(x)==NL.co))||nlOk(c,it)})}finally{nlOk.in=0}}const A=nlApcOf(D),cs=[...new Set((items||[]).filter(x=>!x.sk&&!(x.r&&x.r.cases&&!x.__two)).map(nlCoX).filter(Boolean))];
  const cs2=NL.co?cs.filter(c=>c==NL.co):cs,want=cs2.length?cs2:(NL.co?[NL.co]:(D.ag||[]));return want.length>0&&want.every(co=>A[co]&&A[co][k])}
-function nlMark(ks){const D=NL.d,A=nlApcOf(D),cos=NL.co?[NL.co]:(D.ag||[]);cos.forEach(co=>{A[co]=A[co]||{};ks.forEach(k=>{A[co][k]=1;if(k=="nm"){A[co].swap=1;A[co].name=1;A[co].fill=1}})})}
+/* b926 (owner, Dec 25): approving a box also covers companies that are in it without a file this week (e.g. LT not uploaded yet: its customers are "not in the file") */
+function nlMark(ks){const D=NL.d,A=nlApcOf(D);let cos=NL.co?[NL.co]:(D.ag||[]).slice();if(!NL.co)try{const R=nlCalc();ks.forEach(k=>nlRows(R,k).forEach(x=>{const c=nlCoX(x);if(c&&cos.indexOf(c)<0)cos.push(c)}))}catch(e){}cos.forEach(co=>{A[co]=A[co]||{};ks.forEach(k=>{A[co][k]=1;if(k=="nm"){A[co].swap=1;A[co].name=1;A[co].fill=1}})})}
 function nlApprove(cat){
  cat=cat||"all";const ks=Array.isArray(cat)?cat:cat=="all"?["nw","nm","swap","name","fill","on","off"]:[cat],D=NL.d;if(!D||NL.busy)return;
  nlMark(ks);nlSave();
