@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b944">
+<meta name="build" content="b945">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -773,14 +773,21 @@ function phOpt(k,f){const el=document.getElementById("pho_"+k+"_"+f);if(!el||!ph
 function phApprove(k){if(!phAppr())return;const t=document.getElementById("ph_"+k).value;phPut(k,m=>{m.txt=t;m.status="approved";m.by_appr=S.user.name;m.at_appr=phNow()}).then(()=>{if(!PH.err)PH.msg=PHK.find(x=>x[0]==k)[1]+" approved."})}
 function phUnappr(k){if(!phAppr())return;phPut(k,m=>{m.status="draft";delete m.by_appr;delete m.at_appr})}
 /* b741: save the menu text straight into its Dataphone template ("1. Raw Menu", "2. Supper Menu", "3. Shabbos menu"). Saving a template never sends it. */
-async function phDpSave(k){const t=(document.getElementById("ph_"+k)||{}).value||"",nm={raw:"1. raw menu",supper:"2. supper menu",shabbos:"3. shabbos menu"}[k];if(!t.trim()||!nm)return;
- if(!await uiConfirm("Save this text into the Dataphone template “"+nm.replace(/\b\w/g,c=>c.toUpperCase())+"”? It replaces the text there. Nothing is sent to customers."))return;
+async function phDpSave(k,quiet){let ok=false;const t=(document.getElementById("ph_"+k)||{}).value||"",nm={raw:"1. raw menu",supper:"2. supper menu",shabbos:"3. shabbos menu"}[k];if(!t.trim()||!nm)return;
+ if(!quiet&&!await uiConfirm("Save this text into the Dataphone template “"+nm.replace(/\b\w/g,c=>c.toUpperCase())+"”? It replaces the text there. Nothing is sent to customers."))return;
  PH.dp=k;PH.err="";PH.msg="";render();
  try{const {data:ss}=await sb.auth.getSession(),call=async b=>{const r=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+ss.session.access_token},body:JSON.stringify(b)});return r.json()};
   const L=await call({mode:"smstpl"});if(!L.ok)throw new Error(L.error||"Could not read the Dataphone templates");const tp=(L.templates||[]).find(x=>String(x.name).trim().toLowerCase()==nm);if(!tp)throw new Error("The Dataphone template “"+nm+"” was not found");
   const r=await call({mode:"smstplsave",id:tp.id,body:t});if(!r.ok)throw new Error(r.error||"Not saved");
-  {const ke=PH.ed[k];await phPut(k,m=>{m.dp={by:S.user.name,at:phNow()}});if(ke!=null)PH.ed[k]=ke}PH.msg="Saved into the Dataphone template “"+tp.name+"”"+(r.same?" ✓ (checked)":" (saved, but the check did not match - please look in Dataphone)")+". Nothing was sent.";try{LG("Phone menus","Dataphone template "+tp.name,"","saved")}catch(e){}}
- catch(e){PH.err="Dataphone: "+(e.message||e)}PH.dp=null;render()}
+  {const ke=PH.ed[k];await phPut(k,m=>{m.dp={by:S.user.name,at:phNow()}});if(ke!=null)PH.ed[k]=ke}PH.msg="Saved into the Dataphone template “"+tp.name+"”"+(r.same?" ✓ (checked)":" (saved, but the check did not match - please look in Dataphone)")+". Nothing was sent.";try{LG("Phone menus","Dataphone template "+tp.name,"","saved")}catch(e){}ok=true}
+ catch(e){PH.err="Dataphone: "+(e.message||e)}PH.dp=null;render();return ok}
+/* b945 (owner, Dec 27): one button "Save: Text & Phone" = the text into the Dataphone template + the recording to the office phone.
+   A small text change after the recording does not block the phone upload. */
+async function phSendAll(k){const r=phCur(),m=(r&&r[k])||{},rec=!!(PH.audio[k]||(m.sent&&m.sent.length)),nm=PHK.find(x=>x[0]==k)[1];
+ if(!await uiConfirm("Save: Text & Phone - "+nm+"?\n• The text goes into the Dataphone template (nothing is sent to customers).\n"+(rec?"• The recording goes to the office phone ("+PHX[k].join(" and ")+"). The old audio is kept as a backup.":"• No recording yet, so the office phone is not changed."),{danger:0,ok:"Save"}))return;
+ const ok=await phDpSave(k,1),dm=PH.msg;if(!rec)return;
+ await phPut(k,x=>{x.pbx={st:"wait",req:Date.now(),by:S.user.name,at:phNow()}});phPbxPoll();
+ PH.msg=(ok?dm+" ":"")+"Office phone: uploading (up to 1 minute).";phRender()}
 async function phCopy(k,open){const t=document.getElementById("ph_"+k).value;let ok=false;
  try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(e2){}}
  if(open){const w=window.open("https://elevenlabs.io/app/speech-synthesis/text-to-speech","_blank");
@@ -794,8 +801,8 @@ function phPanel(k,nm){const r=phCur(),m=(r&&r[k])||{},st=m.status=="approved"?"
  <label class="note" style="display:block;margin-top:6px">Surprise box line (empty = none)<textarea id="pho_${k}_sur" class="phfit" rows="2" ${ed?"":"disabled"} style="width:100%" onchange="phOpt('${k}','sur')">${esc(d.sur)}</textarea></label>
  <textarea id="ph_${k}" class="phfit" rows="14" style="width:100%;margin-top:6px;overflow:hidden" ${ed?"":"readonly"} oninput="PH.ed['${k}']=this.value;phFit();phDirtyUI('${k}',this)">${esc(tx)}</textarea>
  <div class="phb"> ${m.sent&&m.sent.length?`<p class="note" style="margin:4px 0 0">Last sent for recording: ${esc(m.sent[m.sent.length-1].by)} · ${esc(m.sent[m.sent.length-1].at)}</p>`:""}${m.stale?`<p class="note" style="margin:2px 0 0;color:#b54708;font-weight:600">The text changed after this recording - press Record again for the new text.</p>`:""}${m.dp?`<p class="note" style="margin:2px 0 0">Saved to Dataphone template: ${esc(m.dp.by)} · ${esc(m.dp.at)}</p>`:""}${phPbxLine(m)}
- ${PH.audio[k]?`<div class="pha"><audio controls src="${esc(PH.audio[k].url)}" style="width:100%"></audio><div class="bar" style="margin-top:6px"><a class="phdl" href="${esc(PH.audio[k].dl||PH.audio[k].url)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</a>${ed?`<button data-phrec="${k}" ${!dirty&&!PH.rec?"":"disabled"} title="Make the recording again from the saved text. The new file replaces this one with the same name." onclick="phRec('${k}',1)">${PH.rec==k?"Making the recording…":"Record again"}</button>`:""}${ed?`<button onclick="phPbx('${k}')" ${m.pbx&&m.pbx.st=="wait"||PH.busy?"disabled":""} title="Upload this recording to the office phone system (replaces the audio of ${esc(PHX[k].join(" and "))})">${m.pbx&&m.pbx.st=="wait"?"Uploading…":"Office phone"}</button>`:""}</div></div>`:""}
-<div class="bar">${ed?`<button onclick="phSave('${k}')" ${PH.busy?"disabled":""}>Save${dirty?" *":""}</button>`:""}${ed&&m.txt!=null?`<button title="Back to the automatic text" onclick="phAutoBack('${k}')">Auto text</button>`:""}${S.user&&S.user.role=="owner"?`<button onclick="phDpSave('${k}')" ${PH.dp==k?"disabled":""} title="Save this text into the Dataphone template (it is not sent to anyone)">${PH.dp==k?"Saving…":"Dataphone"}</button>`:""}
+ ${PH.audio[k]?`<div class="pha"><audio controls src="${esc(PH.audio[k].url)}" style="width:100%"></audio><div class="bar" style="margin-top:6px"><a class="phdl" href="${esc(PH.audio[k].dl||PH.audio[k].url)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</a>${ed?`<button data-phrec="${k}" ${!dirty&&!PH.rec?"":"disabled"} title="Make the recording again from the saved text. The new file replaces this one with the same name." onclick="phRec('${k}',1)">${PH.rec==k?"Making the recording…":"Record again"}</button>`:""}</div></div>`:""}
+<div class="bar">${ed?`<button onclick="phSave('${k}')" ${PH.busy?"disabled":""}>Save${dirty?" *":""}</button>`:""}${ed&&m.txt!=null?`<button title="Back to the automatic text" onclick="phAutoBack('${k}')">Auto text</button>`:""}${S.user&&S.user.role=="owner"?`<button onclick="phSendAll('${k}')" ${PH.dp==k||m.pbx&&m.pbx.st=="wait"?"disabled":""} title="Save the text into the Dataphone template and upload the recording to the office phone (nothing is sent to customers)">${PH.dp==k?"Saving…":m.pbx&&m.pbx.st=="wait"?"Uploading…":"Save: Text & Phone"}</button>`:""}
  ${ed&&!PH.audio[k]?`<button class="pri" data-phrec="${k}" ${!dirty?"":`disabled style="opacity:.45;cursor:not-allowed" title="Save the text first"`} onclick="${PH.el&&PH.el.hasKey?`phRec('${k}')`:`phCopy('${k}',1)`}">${PH.rec==k?"Recording…":"🎙 Record"}</button>`:""}</div>
 </div></div>`}
 function phFit(){document.querySelectorAll("textarea.phfit").forEach(t=>{t.style.height="auto";t.style.height=(t.scrollHeight+4)+"px"})}
@@ -835,8 +842,7 @@ function phPbxLine(m){const q=m&&m.pbx;if(!q)return"";
  :q.st=="ok"?`<p class="note" style="margin:2px 0 0;color:#067647">Office phone: uploaded ✓ ${esc(q.done||"")} (asked by ${esc(q.by)})</p>`
  :`<p class="note" style="margin:2px 0 0;color:#b42318;font-weight:600">Office phone: NOT uploaded - ${esc(q.error||"failed")} (${esc(q.done||"")})</p>`}
 async function phPbx(k){const r=phCur(),m=(r&&r[k])||{};if(!PH.audio[k])return;
- if(m.stale){PH.err="The text changed after this recording. Press Record again first, then upload to the office phone.";phRender();return}
- if(!await uiConfirm("Upload the "+PHK.find(x=>x[0]==k)[1]+" recording to the office phone system? It replaces the audio of "+PHX[k].join(" and ")+". The old audio is kept as a backup."))return;
+  if(!await uiConfirm("Upload the "+PHK.find(x=>x[0]==k)[1]+" recording to the office phone system? It replaces the audio of "+PHX[k].join(" and ")+". The old audio is kept as a backup."))return;
  await phPut(k,m=>{m.pbx={st:"wait",req:Date.now(),by:S.user.name,at:phNow()}});phPbxPoll()}
 function phPbxPoll(){if(PH.pbxT)return;PH.pbxT=setInterval(async()=>{const r=phCur(),w=r&&PHK.some(x=>r[x[0]]&&r[x[0]].pbx&&r[x[0]].pbx.st=="wait");
  if(S.view!="recording"||!w){clearInterval(PH.pbxT);PH.pbxT=0;return}await phLoad();phRender()},10000)}
