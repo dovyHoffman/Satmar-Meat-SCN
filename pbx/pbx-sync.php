@@ -86,11 +86,21 @@ try {
   foreach ((array)$r['jobs'] as $job) {
     $menu = $job['menu']; $mp3 = "$dir/$menu.mp3"; $wav = "$dir/$menu.wav";
     try {
+      if (!empty($job['copy'])) {
+        // take the audio the first recording plays now (its .wav, else any format sox reads) and use it under the fixed name
+        $src = recFile($job['targets'][0]); $from = '';
+        foreach (array('wav', 'WAV', 'sln', 'ulaw', 'gsm', 'g722') as $e) { $g = glob('/var/lib/asterisk/sounds/*/' . $src . '.' . $e); if ($g) { $from = $g[0]; break; } }
+        if ($from === '') throw new Exception("No audio file found for $src");
+        if (substr($from, -4) === '.wav') { if (!copy($from, $wav)) throw new Exception('Could not copy ' . $from); }
+        else sh('sox ' . escapeshellarg($from) . ' -r 8000 -c 1 -b 16 ' . escapeshellarg($wav));
+        if (!is_file($wav) || filesize($wav) < 2000) throw new Exception('Could not copy the old audio');
+      } else {
       $c = curl_init($job['url']); $fh = fopen($mp3, 'w');
-      curl_setopt_array($c, array(CURLOPT_FILE => $fh, CURLOPT_TIMEOUT => 120, CURLOPT_FOLLOWLOCATION => 1));
-      $ok = curl_exec($c); $code = curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c); fclose($fh);
-      if (!$ok || $code != 200 || filesize($mp3) < 2000) throw new Exception("Could not download the recording ($code)");
-      convert($mp3, $wav);
+        curl_setopt_array($c, array(CURLOPT_FILE => $fh, CURLOPT_TIMEOUT => 120, CURLOPT_FOLLOWLOCATION => 1));
+        $ok = curl_exec($c); $code = curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c); fclose($fh);
+        if (!$ok || $code != 200 || filesize($mp3) < 2000) throw new Exception("Could not download the recording ($code)");
+        convert($mp3, $wav);
+      }
       if (!empty($job['file'])) {
         // fixed file name every week (custom/supperMenu ...): write it, then point the recordings to it.
         // If a recording pointed somewhere else, the phone system needs "Apply Config" once (the red button is turned on).

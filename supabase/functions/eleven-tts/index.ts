@@ -65,6 +65,8 @@ async function pbx(req: Request, tok: string) {
     const jobs = [];
     for (const menu of Object.keys(PBX_TARGETS)) {
       const q = v[menu]?.pbx; if (!q || q.st !== "wait") continue;
+      // copy: use the audio the recording already plays on the phone system (e.g. last week's Raw) under the fixed name
+      if (q.copy) { jobs.push({ menu, req: q.req, copy: true, targets: PBX_TARGETS[menu], file: PBX_FILE[menu] }); continue; }
       const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
       const a = await sb.storage.from("menu-recordings").createSignedUrl(path, 600);
       if (!a.data?.signedUrl) continue;
