@@ -817,6 +817,32 @@ Deno.serve(async (req) => {
       return json({ ok: !errs.length, waiting: (H || []).length, dov, moshe, error: errs[0] || undefined });
     }
 
+    // ---- modes "gsheetset" / "sheets" (b949): new delivery tabs into the Labels and BP Google Sheets through the owner's Apps Script web app.
+    //      The script URL and its secret live only in private_keys (never in the website). The script only adds tabs. ----
+    if (body.mode === "gsheetset") {
+      if (!me.owner) return json({ ok: false, error: "Owner only." });
+      const url = String(body.url || "").trim(), sec = String(body.secret || "").trim();
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url) || sec.length < 20) return json({ ok: false, error: "That does not look like the script link and key." });
+      const now = new Date().toISOString();
+      const e1 = (await sb.from("private_keys").upsert({ name: "gsheet_url", value: url, updated_at: now })).error, e2 = (await sb.from("private_keys").upsert({ name: "gsheet_secret", value: sec, updated_at: now })).error;
+      if (e1 || e2) return json({ ok: false, error: (e1 || e2)!.message });
+      return json({ ok: true });
+    }
+    if (body.mode === "sheets") {
+      if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can do this." });
+      const g = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
+      const url = await g("gsheet_url"), sec = await g("gsheet_secret");
+      if (!url || !sec) return json({ ok: false, error: "The Google Sheets connection is not set up yet." });
+      const book = String(body.book || ""); if (!["labels", "bp"].includes(book) && !body.ping) return json({ ok: false, error: "Unknown sheet." });
+      const tabs = (Array.isArray(body.tabs) ? body.tabs : []).slice(0, 6);
+      try {
+        const r = await fetch(url, { method: "POST", headers: { "content-type": "text/plain;charset=utf-8" }, body: JSON.stringify({ secret: sec, ping: !!body.ping, book, tabs, replace: !!body.replace }), redirect: "follow" });
+        const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch (_) { /* not JSON */ }
+        if (!j) return json({ ok: false, error: "Google answered " + r.status + " without a result (" + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160) + ")" });
+        return json(j);
+      } catch (e) { return json({ ok: false, error: "Could not reach Google: " + String((e as Error).message || e).slice(0, 200) }); }
+    }
+
     // ---- mode "grocerymail" (b948): the weekly BG labels email to the grocery, from the regular mailbox (meals@). Delivery page users. ----
     if (body.mode === "grocerymail") {
       if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can send this." });
