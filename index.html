@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b946">
+<meta name="build" content="b947">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -846,6 +846,11 @@ async function phPbx(k){const r=phCur(),m=(r&&r[k])||{};if(!PH.audio[k])return;
  await phPut(k,m=>{m.pbx={st:"wait",req:Date.now(),by:S.user.name,at:phNow()}});phPbxPoll()}
 function phPbxPoll(){if(PH.pbxT)return;PH.pbxT=setInterval(async()=>{const r=phCur(),w=r&&PHK.some(x=>r[x[0]]&&r[x[0]].pbx&&r[x[0]].pbx.st=="wait");
  if(S.view!="recording"||!w){clearInterval(PH.pbxT);PH.pbxT=0;return}await phLoad();phRender()},10000)}
+/* b947: no box; a red line only when the phone helper has not checked in for 10 minutes (owner also gets the reinstall link). */
+function phPbxWarn(){if(!phEdit())return"";if(!PH.pbxSeenL||Date.now()-(PH.pbxSeenAt||0)>5*60e3){PH.pbxSeenAt=Date.now();setTimeout(phPbxSeen,0)}const s=PH.pbxSeen;
+ if(PH.pbxCmd)return `<div class="card">${phPbxBox()}</div>`;
+ if(!s||(s.at&&Date.now()-s.at<10*60e3))return"";
+ return `<div class="card" style="border:2px solid #b42318"><p style="margin:0;color:#b42318;font-weight:600">Office phone helper not connected${s.at?" since "+esc(s.ny):""} - uploads will wait until it is back.</p>${S.user.role=="owner"?`<p class="note" style="margin:4px 0 0">Usually the phone system is off or has no internet. If the phone system was reset or replaced: <a href="#" onclick="event.preventDefault();phPbxKey()">make a new install key</a>.</p>`:""}</div>`}
 async function phPbxSeen(){PH.pbxSeenL=1;try{const r=await sb.from("app_settings").select("value").eq("key","pbx_seen").limit(1);PH.pbxSeen=(r.data&&r.data[0]&&r.data[0].value)||{}}catch(e){PH.pbxSeen={}}phRender()}
 function phPbxBox(){if(!PH.pbxSeenL)setTimeout(phPbxSeen,0);const s=PH.pbxSeen,on=s&&s.at&&Date.now()-s.at<10*60e3;
  if(PH.pbxCmd&&on&&s.at>PH.pbxAt)PH.pbxCmd="";/* b946: the install line is hidden as soon as the helper is connected with it */
@@ -854,7 +859,7 @@ function phPbxBox(){if(!PH.pbxSeenL)setTimeout(phPbxSeen,0);const s=PH.pbxSeen,o
  ${PH.pbxCmd?`<p class="note" style="margin:0 0 4px">Run this once on the phone system as root. It is shown only now:</p><input readonly value="${esc(PH.pbxCmd)}" onclick="this.select()" style="width:100%;font:12px monospace">`:(s&&s.at?`<p class="note" style="margin:0">To install the helper again: <a href="#" onclick="event.preventDefault();phPbxKey()">make a new install key</a> (the current one stops working).</p>`:`<button onclick="phPbxKey()" ${PH.busy?"disabled":""}>Make install key</button>`)}</div>`}
 async function phPbxKey(){if(PH.pbxSeen&&PH.pbxSeen.at&&!await uiConfirm("Make a new key? The helper already installed stops working until it is installed again with the new key.",{danger:1}))return;
  PH.busy=true;phRender();try{const j=await phFn({action:"pbxtoken"});PH.pbxCmd="curl -fsSL https://office.satmarmeat.com/pbx/install.sh | bash -s -- "+j.token;PH.pbxAt=Date.now()}catch(e){PH.err="Key not made: "+String(e.message||e)}PH.busy=false;phRender()}
-function vRecording(){return `<div class="card"><h2 style="margin:0">Recording</h2><p class="note" style="margin:4px 0 0">Make the three phone menus here: edit the text, approve it, then create the recording. Everyone on the Menu page sees the result and can copy or share it.</p></div><div class="card">${phHtml()}</div>${S.user.role=="owner"?`<div class="card">${phPbxBox()}</div>`:""}${(!PH.el&&!PH.elL&&setTimeout(phElLoad,0),"")}`}
+function vRecording(){return `<div class="card"><h2 style="margin:0">Recording</h2><p class="note" style="margin:4px 0 0">Make the three phone menus here: edit the text, approve it, then create the recording. Everyone on the Menu page sees the result and can copy or share it.</p></div><div class="card">${phHtml()}</div>${phPbxWarn()}${(!PH.el&&!PH.elL&&setTimeout(phElLoad,0),"")}`}
 function phHtml(){setTimeout(phFit,30);if(PH.row===undefined&&!PH.loading)setTimeout(phLoad,0);
  return `<div class="phm"><div class="phh"><b>Phone menus · week of ${esc(phF(phMon()))}</b><span class="note"> Made from this week's menu. Edit, then Approve. Nothing is recorded until it is approved.</span></div>${PH.msg?`<p class="msg">${esc(PH.msg)}</p>`:""}${PH.err?`<p class="err">${esc(PH.err)}</p>`:""}<div class="phg">${PHK.map(x=>phPanel(x[0],x[1])).join("")}</div></div>`}
 function menuPick(k){S.mcode=k;render();setTimeout(()=>{const e=document.querySelector(".mcard");if(e)e.scrollIntoView({block:"start"})},60)}
