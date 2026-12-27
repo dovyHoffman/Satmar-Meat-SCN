@@ -7,12 +7,18 @@
 //   {action:"speak", menu:"supper", text}  -> {url, dl, name, voice} (mp3 saved in private bucket menu-recordings)
 //   {action:"get", menu}                   -> {url, dl, name} or {none:true}  owner / admin / manager,
 //        and only if that menu is APPROVED for this week and the text is exactly the approved text.
+//   {action:"pbxtoken"}                    -> {token} OWNER only: makes the key for the office phone helper (shown once)
+//
+// Office phone system (FreePBX at the office, b943). The helper on the phone system calls every minute with
+// header x-pbx-token (no user sign-in). It can ONLY read the menu recordings marked "send to office phone":
+//   {pbx:"next"}                           -> {jobs:[{menu, req, url, targets:[recording names]}]}
+//   {pbx:"done", menu, req, ok, error}     -> {ok:true}
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization, content-type, apikey, x-client-info",
+  "access-control-allow-headers": "authorization, content-type, apikey, x-client-info, x-pbx-token",
 };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const VOICE_NAME = "Liam";
@@ -37,9 +43,48 @@ async function links(menu: string) {
   return { url: a.data?.signedUrl || "", dl: d.data?.signedUrl || "", name };
 }
 
+const PBX_TARGETS: Record<string, string[]> = {
+  supper: ["260420-500-meals-1-1"],
+  shabbos: ["260420-500-meals-1-2"],
+  raw: ["260420-500-meals-1-3", "260202-meals-2"],
+};
+const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+const nyNow = () => new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+
+async function pbx(req: Request, tok: string) {
+  const want = (await sb.from("private_keys").select("value").eq("name", "pbx_token").maybeSingle()).data?.value;
+  if (!want || (await sha(tok)) !== want) return j({ error: "Not allowed." }, 403);
+  const body = await req.json().catch(() => ({}));
+  await sb.from("app_settings").upsert({ key: "pbx_seen", value: { at: Date.now(), ny: nyNow() }, updated_at: new Date().toISOString() });
+  const { data: row } = await sb.from("app_settings").select("value").eq("key", "phone_menus").maybeSingle();
+  const v = (row?.value || {}) as any;
+  if (v.week !== weekLabel()) return j({ jobs: [] });
+  if (body.pbx === "next") {
+    const jobs = [];
+    for (const menu of Object.keys(PBX_TARGETS)) {
+      const q = v[menu]?.pbx; if (!q || q.st !== "wait") continue;
+      const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
+      const a = await sb.storage.from("menu-recordings").createSignedUrl(path, 600);
+      if (!a.data?.signedUrl) continue;
+      jobs.push({ menu, req: q.req, url: a.data.signedUrl, targets: PBX_TARGETS[menu] });
+    }
+    return j({ jobs, targets: PBX_TARGETS });
+  }
+  if (body.pbx === "done") {
+    const menu = String(body.menu || ""), q = v[menu]?.pbx;
+    if (!q || String(q.req) !== String(body.req)) return j({ ok: true, stale: true });
+    q.st = body.ok ? "ok" : "err"; q.done = nyNow(); q.error = body.ok ? "" : String(body.error || "failed").slice(0, 300);
+    const { error } = await sb.from("app_settings").upsert({ key: "phone_menus", value: v, updated_at: new Date().toISOString() });
+    return error ? j({ error: error.message }, 500) : j({ ok: true });
+  }
+  return j({ error: "Unknown action." }, 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    const ptok = req.headers.get("x-pbx-token");
+    if (ptok) return await pbx(req, ptok);
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u } = await sb.auth.getUser(jwt);
     if (!u?.user) return j({ error: "Sign in first." }, 401);
@@ -51,6 +96,12 @@ Deno.serve(async (req) => {
     if (body.action !== "get" && !["owner", "admin", "manager"].includes(role)) return j({ error: "Not allowed." }, 403);
     const getKey = async () => (await sb.from("private_keys").select("value").eq("name", "elevenlabs").maybeSingle()).data?.value as string | undefined;
 
+    if (body.action === "pbxtoken") {
+      if (role !== "owner") return j({ error: "Only the owner can make the office phone key." }, 403);
+      const t = Array.from(crypto.getRandomValues(new Uint8Array(24))).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { error } = await sb.from("private_keys").upsert({ name: "pbx_token", value: await sha(t), updated_at: new Date().toISOString(), updated_by: p.name || "" });
+      return error ? j({ error: "Not saved: " + error.message }, 500) : j({ token: t });
+    }
     if (body.action === "status") return j({ hasKey: !!(await getKey()), voice: VOICE_NAME });
 
     if (body.action === "setkey") {
