@@ -507,6 +507,20 @@ Deno.serve(async (req) => {
       const e164 = (x: string) => { let d = String(x || "").replace(/\D/g, ""); if (d.length === 11 && d[0] === "1") d = d.slice(1); return d.length === 10 ? "+1" + d : ""; };
       const numsOf = (x: string) => String(x || "").split(/[\/,;|\n]+|\s{2,}|\s+or\s+/i).map(e164).filter(Boolean);
       const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+      // b929 (owner, Dec 27): after the household text goes out (by hand or Auto), or the Auto send is held back, email a short report.
+      // To: sms_report (default dov@satmarmeat.com). From the regular mailbox (SMTP_USER). Counts only, no names or numbers.
+      const smsReport = async (subject: string, lines: string[]) => {
+        try {
+          const to = (await getSec("sms_report")) || "dov@satmarmeat.com";
+          const u = Deno.env.get("SMTP_USER"), pw = Deno.env.get("SMTP_PASS");
+          if (!u || !pw || !to) return "no mailbox";
+          const nm = (await import("npm:nodemailer@6.9.14")).default;
+          const tr = nm.createTransport({ host: Deno.env.get("SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user: u, pass: pw }, connectionTimeout: 15000, socketTimeout: 30000 });
+          const esc = (x: string) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
+          await tr.sendMail({ from: '"Satmar Meats SMS" <' + u + ">", to, subject: subject.slice(0, 200), text: lines.join("\n"), html: '<div style="font:14px Arial,sans-serif;color:#111">' + lines.map((l) => "<p style=\"margin:4px 0\">" + esc(l) + "</p>").join("") + "</div>" });
+          return "sent";
+        } catch (e) { return "mail error: " + String((e as Error).message || e).slice(0, 120); }
+      };
       const DEFAULT_TXT = "Message from Satmar Meat: Your authorize family Size is: {{household}} This is the household size authorized by our system. If this number is incorrect, please contact your agency. The menu for this week will be available on our system Monday at 929-250-1110 Ext. 6. The menu will be updated every Monday. Thank you for contacting the Satmar Meat - SCN Program.";
       const dpFetch = async (path: string, init: any = {}) => {
         const key = await getSec("dataphone_key");
@@ -547,7 +561,7 @@ Deno.serve(async (req) => {
       };
       if (body.mode === "smsstatus") {
         const { data: log } = await sb.from("sms_log").select("created_at,kind,label,n_sent,n_invalid,note,by_name").order("created_at", { ascending: false }).limit(8);
-        return json({ ok: true, hasKey: !!(await getSec("dataphone_key")), account_id: await getSec("dataphone_account"), from: (await getSec("dataphone_from")) || "+19292501110", defaultText: DEFAULT_TXT, template: await getSec("sms_template"), auto: await getSec("sms_auto"), monitor: await getSec("sms_monitor"), block: await getSec("sms_block"), log: log || [] });
+        return json({ ok: true, hasKey: !!(await getSec("dataphone_key")), account_id: await getSec("dataphone_account"), from: (await getSec("dataphone_from")) || "+19292501110", defaultText: DEFAULT_TXT, template: await getSec("sms_template"), auto: await getSec("sms_auto"), report: (await getSec("sms_report")) || "dov@satmarmeat.com", monitor: await getSec("sms_monitor"), block: await getSec("sms_block"), log: log || [] });
       }
       if (body.mode === "smssave") {
         const k = String(body.key || "").trim();
@@ -555,6 +569,7 @@ Deno.serve(async (req) => {
         if (body.account_id != null) await setSec("dataphone_account", String(body.account_id).trim());
         if (body.block != null) await setSec("sms_block", String(body.block));
         if (body.template != null) await setSec("sms_template", String(body.template));
+        if (body.report != null) await setSec("sms_report", String(body.report).trim());
         if (body.auto != null && typeof body.auto === "object") { const a = body.auto as any; await setSec("sms_auto", JSON.stringify({ on: !!a.on, dow: Math.min(6, Math.max(0, Number(a.dow) || 0)), hh: Math.min(23, Math.max(0, Number(a.hh) || 0)), mm: Math.min(59, Math.max(0, Number(a.mm) || 0)), by: String(a.by || ""), at: new Date().toISOString() })); }
         if (body.monitor != null) { const m = String(body.monitor).trim(); await setSec("sms_monitor", m ? e164(m) : ""); }
         if (body.from) await setSec("dataphone_from", e164(body.from) || "+19292501110");
@@ -631,7 +646,7 @@ Deno.serve(async (req) => {
         const { msgs } = await build(t0);
         const { data: last } = await sb.from("sms_log").select("n_sent").eq("kind", "send").gt("n_sent", 100).order("created_at", { ascending: false }).limit(1);
         const ln = last && last[0] ? Number(last[0].n_sent) : 0;
-        if (!msgs.length || (ln && Math.abs(msgs.length - ln) / ln > 0.2)) { await sb.from("sms_log").insert({ kind: "auto skipped", label: "Auto " + nyDay, day: nyDay, n_sent: 0, n_invalid: 0, note: "Not sent: the list has " + msgs.length + " numbers, last send had " + ln + " (more than 20% different). Check the list and send by hand.", by_name: "Auto" }); return json({ ok: false, error: "size check", now: msgs.length, last: ln }); }
+        if (!msgs.length || (ln && Math.abs(msgs.length - ln) / ln > 0.2)) { await sb.from("sms_log").insert({ kind: "auto skipped", label: "Auto " + nyDay, day: nyDay, n_sent: 0, n_invalid: 0, note: "Not sent: the list has " + msgs.length + " numbers, last send had " + ln + " (more than 20% different). Check the list and send by hand.", by_name: "Auto" }); const mailed = await smsReport("Household text NOT sent (Auto)", ["Automatic household text · " + nyDay, "Not sent: the list has " + msgs.length.toLocaleString("en-US") + " numbers, last send had " + ln.toLocaleString("en-US") + " (more than 20% different).", "Check the list and send by hand: office.satmarmeat.com → Settings → SMS system"]); return json({ ok: false, error: "size check", now: msgs.length, last: ln, mailed }); }
         body.mode = "smssend"; body.template = t0; body.force = false; delete body.hh; delete body.test_to; (body as any).__auto = 1;
       }
       const tpl = String(body.template || DEFAULT_TXT);
@@ -700,7 +715,12 @@ Deno.serve(async (req) => {
         let by = (body as any).__auto ? "Auto" : ""; if (!by && me.id) try { const { data: p } = await sb.from("profiles").select("name").eq("id", me.id).maybeSingle(); by = p?.name || ""; } catch (_) { /* ignore */ }
         if (H && H.mode === "nm" && !test && sent > 0 && picked.size) await sb.from("app_settings").upsert({ key: "sms_nm_sent", value: { ids: [...new Set([...nmSent, ...picked])], at: new Date().toISOString() } }, { onConflict: "key" });
         await sb.from("sms_log").insert({ kind: H ? (test ? (H.mode === "nm" ? "new meals test" : "hh test") : (H.mode === "nm" ? "new meals send" : "hh send")) : test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
-        return json({ ok: !err, sent, invalid, error: err, total: list.length });
+        let mailed = "";
+        if (!H && !test) {
+          const f = (n: number) => n.toLocaleString("en-US");
+          mailed = await smsReport((err ? "Household text STOPPED: " : "Household text: ") + f(sent) + " went out, " + f(invalid) + " failed", ["Household text · " + nyDay + " · sent by " + (by || "?"), f(sent) + " went out (accepted by Dataphone)", f(invalid) + " failed (invalid numbers)", "Total on the list: " + f(list.length), ...(err ? ["Problem: " + err.slice(0, 300)] : []), "Details: office.satmarmeat.com → Settings → SMS system → History"]);
+        }
+        return json({ ok: !err, sent, invalid, error: err, total: list.length, mailed });
       }
       return json({ ok: false, error: "unknown sms mode" });
     }
