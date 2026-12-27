@@ -204,9 +204,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b930">
+<meta name="build" content="b931">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b930;shipping:b925;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b931;shipping:b925;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5793,7 +5793,8 @@ function mbOrdList(){const R=mbOrdRows(),tot=mbR(R.filter(i=>!i.voided).reduce((
  return `
  ${R.length?R.slice(0,MO.n).map(i=>{const a=mbAcc(i.account_id),ph=(i.ship||[]).some(x=>x.pod);const np=(i.ship||[]).filter(x=>x.pod&&x.pod.path).length;return `<div class="mbrow" role="button" tabindex="0" style="cursor:pointer" onclick="mbEdit(${i.id})"><span><b>${esc(a.name)}</b><small>${i.status=="sent"?"Invoice #"+esc(i.inv_no):i.status=="hold"?"Order · invoice after price":"Order"} · ${esc(mbFD(mbOrdDate(i)))} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}</small></span><span class="mbact"><span class="mbdl">${mbDelCell(i)}${i.voided?`<button class="mbpill act" onclick="event.stopPropagation();mbReorder(${i.id})">↻ Reorder</button>`:""}${i.status=="sent"&&!i.voided?`<button class="mbpill" title="View invoice" onclick="event.stopPropagation();mbViewInv(${i.id})">👁 View</button>`:""}</span><span class="mbam"><b>${mbM(i.total)}</b>${tag(i)}</span></span></div>`}).join("")+(R.length>MO.n?`<button onclick="MO.n+=150;mbOrdDraw()">Show more (${R.length-MO.n} more)</button>`:""):`<p class="note">Nothing found.</p>`}`}
 /* b930: View invoice in a popup: pages drawn as pictures (works on phones too), Share / Send email / Download / Print / Close */
-function loadPdfJs(){return window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s.onload=()=>{try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}ok()};s.onerror=()=>no(new Error("The invoice viewer could not be loaded. Check the internet connection."));document.head.appendChild(s)})}
+function loadPdfJs(){const ld=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(new Error("The invoice viewer could not be loaded. Check the internet connection."));document.head.appendChild(s)}),B="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+ return (window.pdfjsLib?Promise.resolve():ld(B+"pdf.min.js")).then(()=>window.pdfjsWorker?null:ld(B+"pdf.worker.min.js")) /* worker runs on the page: a worker from another site is blocked */}
 async function mbViewInv(id){const iv=MB.inv.find(x=>x.id==id);if(!iv)return;const a=mbAcc(iv.account_id),name=mbInvFile(iv);
  const d=mbModal(`<div class="mbvih"><b style="font-size:18px">Invoice #${esc(iv.inv_no)} · ${esc(a.name)}</b><button data-x="1" title="Close" style="font-size:18px;padding:4px 12px">✕</button></div>
  <div class="mbvib"><button class="pri" id="vi_sh">↗ Share</button><button id="vi_em">✉ Send email</button><button id="vi_dl">⬇ Download</button><button id="vi_pr">🖨 Print</button><button data-x="1">Close</button></div>
