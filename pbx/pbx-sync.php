@@ -91,7 +91,8 @@ try {
       $ok = curl_exec($c); $code = curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c); fclose($fh);
       if (!$ok || $code != 200 || filesize($mp3) < 2000) throw new Exception("Could not download the recording ($code)");
       convert($mp3, $wav);
-      foreach ($job['targets'] as $n) place($wav, recFile($n));
+      $bases = array(); foreach ($job['targets'] as $n) $bases[recFile($n)] = 1;   // both Raw recordings use the same file: replace it once
+      foreach (array_keys($bases) as $b) place($wav, $b);
       call(array('pbx' => 'done', 'menu' => $menu, 'req' => $job['req'], 'ok' => true));
       lg("$menu OK -> " . implode(', ', $job['targets']));
     } catch (Exception $e) {
