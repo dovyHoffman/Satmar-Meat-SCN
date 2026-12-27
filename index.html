@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b941">
+<meta name="build" content="b942">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -331,7 +331,12 @@ function rwResume(nv){const rs=JSON.parse(sessionStorage.getItem("resume")||"nul
  S.view=rs.view;S.sel=rs.sel||null;if(rs.b)S.b=rs.b;if(rs.rw)Object.assign(RW,rs.rw)}
 function rwStick(){const t=document.querySelector(".rwwrap>.rwtop");document.documentElement.style.setProperty("--rwtop",(t&&getComputedStyle(t).position=="sticky"?t.offsetHeight:0)+"px")}
 addEventListener("resize",()=>{try{rwStick()}catch(e){}});
-function render(){setTimeout(()=>{const P=document.getElementById("cpop"),A=document.activeElement;if(S.cardPop&&P&&!(A&&P.contains(A)&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName)))cpPaint()},0);
+/* b942 (owner, Dec 27): while a recording (audio) on the page is playing, background refreshes wait until it is paused or ends,
+   so the player is not rebuilt (it stopped and jumped back to the start). A click or key press by the user still refreshes right away. */
+const RND={pend:0,act:0};["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{RND.act=Date.now()},true));
+const mediaPlaying=()=>{try{const a=document.getElementById("app");return !!a&&[...a.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended)}catch(e){return false}};
+["pause","ended"].forEach(ev=>document.addEventListener(ev,()=>{if(RND.pend&&!mediaPlaying()){RND.pend=0;render()}},true));
+function render(){if(mediaPlaying()&&Date.now()-RND.act>1500){RND.pend=1;return}RND.pend=0;setTimeout(()=>{const P=document.getElementById("cpop"),A=document.activeElement;if(S.cardPop&&P&&!(A&&P.contains(A)&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName)))cpPaint()},0);
  const u=S.user,app=document.getElementById("app");
  let keep=null;try{const ae=document.activeElement;if(ae&&app.contains(ae)&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!="checkbox"&&ae.type!="radio"&&(ae.id||ae.placeholder))keep={id:ae.id,ph:ae.placeholder,v:S.view,s:ae.selectionStart,e:ae.selectionEnd,val:ae.value,kv:ae.dataset.keepv}}catch(e){}
  document.body.classList.toggle("anon",!u);
