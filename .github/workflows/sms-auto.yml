@@ -1,0 +1,24 @@
+# b928: every 15 minutes asks the server whether the automatic household text is due (day + time set by the owner on the SMS page).
+# The server decides; it sends at most once a day. Prints only the answer (no numbers or names).
+name: Automatic household text
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the server
+        env:
+          TOKEN: ${{ secrets.SUPABASE_DB_TOKEN }}
+        run: |
+          set -e
+          CT=$(curl -sS -X POST "https://api.supabase.com/v1/projects/znszotxuhkxgbszhyqcp/database/query" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data '{"query":"select token from meat_cron where id=1"}' | jq -r '.[0].token')
+          echo "::add-mask::$CT"
+          test -n "$CT" && test "$CT" != "null"
+          curl -sS -X POST "https://znszotxuhkxgbszhyqcp.supabase.co/functions/v1/scanovator-sync" \
+            -H "x-meat-cron: $CT" -H "Content-Type: application/json" \
+            --data '{"mode":"smsauto"}' | jq -c '{ok,skip,sent,invalid,error}'

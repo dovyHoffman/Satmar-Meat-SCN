@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
     const me = await who(req);
     if (!me.ok) return json({ error: (me as any).why || "not allowed" }, 403);
     const body = await req.json().catch(() => ({}));
-    if ((me as any).cron && body.mode !== "meathold3") return json({ error: "not allowed" }, 403);
+    if ((me as any).cron && body.mode !== "meathold3" && body.mode !== "smsauto") return json({ error: "not allowed" }, 403);
 
     // ---- mode "photo": copy ONE picture when somebody opens it (any signed-in person with the Customers page) ----
     if (body.mode === "photo") {
@@ -220,7 +220,7 @@ Deno.serve(async (req) => {
       if (p) { paths[idx] = p; await sb.from("deliveries").update({ photo_paths: paths }).eq("order_id", d.order_id); }
       return json({ ok: true, path: p || "", info: p ? "" : photoInfo });
     }
-    if (!me.owner && body.mode !== "sendinvoice" && body.mode !== "sendmeat" && body.mode !== "meathold" && body.mode !== "meathold3") return json({ error: "not allowed" }, 403);
+    if (!me.owner && body.mode !== "sendinvoice" && body.mode !== "sendmeat" && body.mode !== "meathold" && body.mode !== "meathold3" && !((me as any).cron && body.mode === "smsauto")) return json({ error: "not allowed" }, 403);
     // ---- mode "probe": owner only, read only. Sends the given extra search fields to Scanovator to learn what it accepts (e.g. a date filter without phones). Returns counts and field names only. ----
     if (body.mode === "probe") {
       const r = await fetch(body.list ? "https://api.scanovator.com/v2/orders/list" : API, { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...(body.list ? {} : { page: 1, limit: 5 }), ...(body.q || {}) }) });
@@ -547,7 +547,7 @@ Deno.serve(async (req) => {
       };
       if (body.mode === "smsstatus") {
         const { data: log } = await sb.from("sms_log").select("created_at,kind,label,n_sent,n_invalid,note,by_name").order("created_at", { ascending: false }).limit(8);
-        return json({ ok: true, hasKey: !!(await getSec("dataphone_key")), account_id: await getSec("dataphone_account"), from: (await getSec("dataphone_from")) || "+19292501110", defaultText: DEFAULT_TXT, template: await getSec("sms_template"), monitor: await getSec("sms_monitor"), block: await getSec("sms_block"), log: log || [] });
+        return json({ ok: true, hasKey: !!(await getSec("dataphone_key")), account_id: await getSec("dataphone_account"), from: (await getSec("dataphone_from")) || "+19292501110", defaultText: DEFAULT_TXT, template: await getSec("sms_template"), auto: await getSec("sms_auto"), monitor: await getSec("sms_monitor"), block: await getSec("sms_block"), log: log || [] });
       }
       if (body.mode === "smssave") {
         const k = String(body.key || "").trim();
@@ -555,6 +555,7 @@ Deno.serve(async (req) => {
         if (body.account_id != null) await setSec("dataphone_account", String(body.account_id).trim());
         if (body.block != null) await setSec("sms_block", String(body.block));
         if (body.template != null) await setSec("sms_template", String(body.template));
+        if (body.auto != null && typeof body.auto === "object") { const a = body.auto as any; await setSec("sms_auto", JSON.stringify({ on: !!a.on, dow: Math.min(6, Math.max(0, Number(a.dow) || 0)), hh: Math.min(23, Math.max(0, Number(a.hh) || 0)), mm: Math.min(59, Math.max(0, Number(a.mm) || 0)), by: String(a.by || ""), at: new Date().toISOString() })); }
         if (body.monitor != null) { const m = String(body.monitor).trim(); await setSec("sms_monitor", m ? e164(m) : ""); }
         if (body.from) await setSec("dataphone_from", e164(body.from) || "+19292501110");
         return json({ ok: true });
@@ -612,6 +613,26 @@ Deno.serve(async (req) => {
           if (acct && !(await getSec("dataphone_account"))) await setSec("dataphone_account", String(acct));
           return json({ ok: r.status === 200, status: r.status, numbers: list.map((d: any) => d.did || d.number || d.phone_number).filter(Boolean), account_found: !!acct, keys_seen: list[0] ? Object.keys(list[0]) : [], error: r.status === 200 ? "" : r.t });
         } catch (e) { return json({ ok: false, error: String((e as Error).message || e) }); }
+      }
+      // b928 (owner, Dec 27): "smsauto" = the scheduled household text. The owner picks the day and time on the SMS page (sms_auto).
+      // It sends the saved message once, at or after that time on that day (New York time). Never twice on a day; if the list is
+      // more than 20% bigger or smaller than the last send, it does not send and writes the reason in History (once a day).
+      if (body.mode === "smsauto") {
+        let A: any = {}; try { A = JSON.parse((await getSec("sms_auto")) || "{}"); } catch (_) { A = {}; }
+        if (!A.on) return json({ ok: true, skip: "auto is off" });
+        const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+        const g = (t: string) => (parts.find((x) => x.type === t) || { value: "" }).value;
+        const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(g("weekday")), mins = (Number(g("hour")) % 24) * 60 + Number(g("minute"));
+        if (dow !== Number(A.dow) || mins < Number(A.hh) * 60 + Number(A.mm)) return json({ ok: true, skip: "not the time yet" });
+        const { data: dup } = await sb.from("sms_log").select("id,kind").eq("day", nyDay).in("kind", ["send", "auto skipped"]).limit(5);
+        if (dup && dup.length) return json({ ok: true, skip: "already done today" });
+        const t0 = (await getSec("sms_template")) || DEFAULT_TXT;
+        if (!t0.includes("{{household}}")) { await sb.from("sms_log").insert({ kind: "auto skipped", label: "Auto " + nyDay, day: nyDay, n_sent: 0, n_invalid: 0, note: "The saved message has no {{household}}. Nothing was sent.", by_name: "Auto" }); return json({ ok: false, error: "no {{household}}" }); }
+        const { msgs } = await build(t0);
+        const { data: last } = await sb.from("sms_log").select("n_sent").eq("kind", "send").gt("n_sent", 100).order("created_at", { ascending: false }).limit(1);
+        const ln = last && last[0] ? Number(last[0].n_sent) : 0;
+        if (!msgs.length || (ln && Math.abs(msgs.length - ln) / ln > 0.2)) { await sb.from("sms_log").insert({ kind: "auto skipped", label: "Auto " + nyDay, day: nyDay, n_sent: 0, n_invalid: 0, note: "Not sent: the list has " + msgs.length + " numbers, last send had " + ln + " (more than 20% different). Check the list and send by hand.", by_name: "Auto" }); return json({ ok: false, error: "size check", now: msgs.length, last: ln }); }
+        body.mode = "smssend"; body.template = t0; body.force = false; delete body.hh; delete body.test_to; (body as any).__auto = 1;
       }
       const tpl = String(body.template || DEFAULT_TXT);
       if (!tpl.includes("{{household}}")) return json({ ok: false, error: "The message must contain {{household}}." });
@@ -676,7 +697,7 @@ Deno.serve(async (req) => {
             sent += Number(r.j?.data?.sent ?? chunk.length); invalid += (r.j?.data?.invalid || []).length;
           } catch (e) { err = String((e as Error).message || e); break; }
         }
-        let by = ""; try { const { data: p } = await sb.from("profiles").select("name").eq("id", me.id).maybeSingle(); by = p?.name || ""; } catch (_) { /* ignore */ }
+        let by = (body as any).__auto ? "Auto" : ""; if (!by && me.id) try { const { data: p } = await sb.from("profiles").select("name").eq("id", me.id).maybeSingle(); by = p?.name || ""; } catch (_) { /* ignore */ }
         if (H && H.mode === "nm" && !test && sent > 0 && picked.size) await sb.from("app_settings").upsert({ key: "sms_nm_sent", value: { ids: [...new Set([...nmSent, ...picked])], at: new Date().toISOString() } }, { onConflict: "key" });
         await sb.from("sms_log").insert({ kind: H ? (test ? (H.mode === "nm" ? "new meals test" : "hh test") : (H.mode === "nm" ? "new meals send" : "hh send")) : test ? "test" : "send", label, day: nyDay, n_sent: sent, n_invalid: invalid, note: err.slice(0, 300), by_name: by });
         return json({ ok: !err, sent, invalid, error: err, total: list.length });
