@@ -36,21 +36,22 @@ function convert($in, $out) {
   if (have('ffmpeg')) sh('ffmpeg -y -loglevel error -i ' . escapeshellarg($in) . ' -ar 8000 -ac 1 -acodec pcm_s16le ' . escapeshellarg($out));
   if (!okWav($out) && have('mpg123') && have('sox')) { sh('mpg123 -q -w ' . escapeshellarg($tmp) . ' ' . escapeshellarg($in)); sh('sox ' . escapeshellarg($tmp) . ' -r 8000 -c 1 -b 16 ' . escapeshellarg($out)); }
   if (!okWav($out) && have('sox')) sh('sox ' . escapeshellarg($in) . ' -r 8000 -c 1 -b 16 ' . escapeshellarg($out));
-  // last: FreePBX's own converter (the one the Recordings page uses) to a temp file, then make it 8 kHz mono with sox
-  if (!okWav($out)) { try { boot(); $m = \FreePBX::Media(); $m->load($in); $m->convert($tmp); } catch (Exception $e) {}
-    if (is_file($tmp)) { if (okWav($tmp)) rename($tmp, $out); elseif (have('sox')) sh('sox ' . escapeshellarg($tmp) . ' -r 8000 -c 1 -b 16 ' . escapeshellarg($out)); } }
   @unlink($tmp);
   if (!okWav($out)) throw new Exception('Could not convert the mp3 to phone format (8 kHz)');
 }
-function boot() {
-  static $done = false; if ($done) return; $done = true;
-  global $bootstrap_settings; $bootstrap_settings = array('freepbx_auth' => false);
-  include_once '/etc/freepbx.conf';
+// Database login from /etc/freepbx.conf (read as text; the FreePBX framework itself is not loaded).
+function db() {
+  static $pdo = null; if ($pdo) return $pdo;
+  $c = (string)@file_get_contents('/etc/freepbx.conf'); $v = array();
+  foreach (array('AMPDBUSER', 'AMPDBPASS', 'AMPDBHOST', 'AMPDBNAME') as $k)
+    $v[$k] = preg_match('/\[[\'"]' . $k . '[\'"]\]\s*=\s*[\'"]([^\'"]*)[\'"]/', $c, $m) ? $m[1] : '';
+  if ($v['AMPDBUSER'] === '') throw new Exception('Cannot read the database login in /etc/freepbx.conf');
+  $pdo = new PDO('mysql:host=' . ($v['AMPDBHOST'] ?: 'localhost') . ';dbname=' . ($v['AMPDBNAME'] ?: 'asterisk') . ';charset=utf8', $v['AMPDBUSER'], $v['AMPDBPASS'], array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+  return $pdo;
 }
 // System Recording display name -> sound file base, e.g. custom/260420-500-meals-1-1
 function recFile($name) {
-  boot();
-  $st = \FreePBX::Database()->prepare('SELECT filename FROM recordings WHERE displayname = ?');
+  $st = db()->prepare('SELECT filename FROM recordings WHERE displayname = ?');
   $st->execute(array($name)); $f = $st->fetchColumn();
   if (!$f) throw new Exception("Recording \"$name\" not found on the phone system");
   if (strpos($f, '&') !== false) throw new Exception("Recording \"$name\" has more than one file; not changed");
@@ -89,7 +90,7 @@ try {
       curl_setopt_array($c, array(CURLOPT_FILE => $fh, CURLOPT_TIMEOUT => 120, CURLOPT_FOLLOWLOCATION => 1));
       $ok = curl_exec($c); $code = curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c); fclose($fh);
       if (!$ok || $code != 200 || filesize($mp3) < 2000) throw new Exception("Could not download the recording ($code)");
-      boot(); convert($mp3, $wav);
+      convert($mp3, $wav);
       foreach ($job['targets'] as $n) place($wav, recFile($n));
       call(array('pbx' => 'done', 'menu' => $menu, 'req' => $job['req'], 'ok' => true));
       lg("$menu OK -> " . implode(', ', $job['targets']));
