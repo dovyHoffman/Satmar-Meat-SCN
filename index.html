@@ -206,7 +206,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <meta name="build" content="b934">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b933;shipping:b925;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b934;shipping:b925;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5795,10 +5795,10 @@ function mbOrdList(){const R=mbOrdRows(),tot=mbR(R.filter(i=>!i.voided).reduce((
 /* b930: View invoice in a popup: pages drawn as pictures (works on phones too), Share / Send email / Download / Print / Close */
 function loadPdfJs(){const ld=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(new Error("The invoice viewer could not be loaded. Check the internet connection."));document.head.appendChild(s)}),B="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
  return (window.pdfjsLib?Promise.resolve():ld(B+"pdf.min.js")).then(()=>window.pdfjsWorker?null:ld(B+"pdf.worker.min.js")) /* worker runs on the page: a worker from another site is blocked */}
-async function mbViewInv(id){const iv=MB.inv.find(x=>x.id==id);if(!iv)return;const a=mbAcc(iv.account_id),name=mbInvFile(iv);
+async function mbViewInv(id,all){const iv=MB.inv.find(x=>x.id==id);if(!iv)return;const a=mbAcc(iv.account_id),name=mbInvFile(iv);
  const d=mbModal(`<div class="mbvih"><b style="font-size:18px">Invoice #${esc(iv.inv_no)} · ${esc(a.name)}</b><button data-x="1" title="Close" style="font-size:18px;padding:4px 12px">✕</button></div>
  <div class="mbvib"><button class="pri" id="vi_sh">↗ Share</button><button id="vi_em">✉ Send email</button><button id="vi_dl">⬇ Download</button><button id="vi_pr">🖨 Print</button><button data-x="1">Close</button></div>
- <p id="vi_st" class="note" style="margin:6px 0">Opening the invoice…</p><div id="vi_pg" class="mbvip"></div>`,true);d.firstChild.classList.add("mbviw");
+ <p id="vi_st" class="note" style="margin:6px 0">Opening the invoice…</p><div id="vi_pg" class="mbvip"></div>`,true);d.firstChild.classList.add("mbviw");if(all)d.addEventListener("click",e=>{if(e.target==d||(e.target.dataset&&e.target.dataset.x)){document.querySelectorAll(".mbov").forEach(x=>x.remove());render()}}); /* b934: opened from the order page: Close closes that too */
  const G=x=>document.getElementById(x),st=(t,bad)=>{const e=G("vi_st");if(e){e.textContent=t;e.style.color=bad?"#b42318":""}};let doc,blob;
  try{doc=await mbInvPdf(iv);blob=doc.output("blob");await loadPdfJs();const pdf=await window.pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise,box=G("vi_pg");if(!box)return;
   for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n),vp=pg.getViewport({scale:2}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;box.appendChild(c)}
@@ -6033,7 +6033,7 @@ function mbEdit(iid,aid){
   if(G("me_del"))G("me_del").onclick=async()=>{if(!E.id){d.remove();return}if(!await uiConfirm("Delete this order for "+(mbAcc(E.account_id).name||"")+"?\nIt is taken off all lists (kept in History as cancelled).",{ok:"Delete"}))return;
    try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).eq("status","order").select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not deleted: "+dberr(e),true)}};
   if(G("me_sl"))G("me_sl").onclick=()=>mbSlip(Object.assign({},src||{},E,{lines:E.lines}));
-  if(G("me_pdf"))G("me_pdf").onclick=()=>mbViewInv(E.id);
+  if(G("me_pdf"))G("me_pdf").onclick=()=>mbViewInv(E.id,true);
   if(G("me_rs"))G("me_rs").onclick=async()=>{const iv=MB.inv.find(x=>x.id==E.id);if(!await uiConfirm("Email invoice #"+iv.inv_no+" again to "+(mbAcc(iv.account_id).email||"(no email)")+"?"))return;const r=await mbSend(iv);mbMsg("me_msg",r.ok?"Sent ✓":r.error,!r.ok)};
   if(G("me_vd"))G("me_vd").onclick=async()=>{if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance.":"Cancel this order?\nIt stays in History."))return;
    try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
@@ -6070,7 +6070,7 @@ async function mbAfter(iv){
  <div class="mbgrid"><button class="pri" id="ma_sl">Print delivery slip</button><button id="ma_sp">Share slip (PDF)</button><button id="ma_pdf">👁 View invoice</button><button data-x="1">Close</button></div>`);
  document.getElementById("ma_sl").onclick=()=>mbSlip(iv);
  document.getElementById("ma_sp").onclick=async()=>{try{await mbSharePdf(await mbSlipPdf(iv),"Delivery slip "+iv.inv_no+".pdf")}catch(e){alert(String(e.message||e))}};
- document.getElementById("ma_pdf").onclick=()=>mbViewInv(iv.id);
+ document.getElementById("ma_pdf").onclick=()=>mbViewInv(iv.id,true);
  if(a.email){const r=await mbSend(iv),s=document.getElementById("ma_st");if(s){s.textContent=r.ok?"Emailed ✓ to "+[a.email,a.cc].filter(Boolean).join(", "):r.error;s.style.color=r.ok?"var(--ok)":"#b42318"}}}
 
 /* b881: an order waiting for a price: tell dov@ (from ar@); the scheduled check tells moshe@ after 3 days */
