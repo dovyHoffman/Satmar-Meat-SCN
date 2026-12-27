@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b940">
+<meta name="build" content="b941">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -718,7 +718,8 @@ function phAuto(k){
  const o=Object.assign({},phDefOpt(k),phOpts(k)),L=[],gb="Between "+phDay(1)+", and "+phDay(2)+", a grocery box will be delivered";
  L.push("Meals and Grocery Menu for This Week,");
  if(k=="supper"){
-  const H=phUniq(phLines("H")),hk={};H.forEach(x=>hk[phKey(x)]=1);const E=phUniq(phLines("E")).filter(x=>!hk[phKey(x)]),F=phUniq(phLines("F"));
+  /* b941 (owner, Dec 27): an item already said in the supper box (H) or in "Additional" (E) is not repeated in the "families of 2" list */
+  const H=phUniq(phLines("H")),hk={};H.forEach(x=>hk[phKey(x)]=1);const E=phUniq(phLines("E")).filter(x=>!hk[phKey(x)]);E.forEach(x=>hk[phKey(x)]=1);const F=phUniq(phLines("F")).filter(x=>!hk[phKey(x)]);
   L.push(phDay(0)+", a supper box will be delivered.");if(H.length)L.push(phJoin(H)+".");
   if(E.length){L.push("Additional for "+(phWho(phHH(["E","F"],[0,2]))||"families 2 and up")+":");L.push(phJoin(E)+".")}
   if(F.length){L.push("For "+(phWho(phHH(["F"],[0,2]))||"families of 2 only")+":");L.push(phJoin(F)+".")}
