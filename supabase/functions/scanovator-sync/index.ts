@@ -67,7 +67,7 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
   if (!p || !p.active) return { ok: false, owner: false, customers: false };
-  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") || (p.pages || []).includes("shipping") };
+  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), delivery: p.role === "owner" || (p.pages || []).includes("delivery"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") || (p.pages || []).includes("shipping") };
 }
 
 async function search(phones: string[], page: number) {
@@ -815,6 +815,29 @@ Deno.serve(async (req) => {
         if (jobs.length) await sb.from("meat_invoices").update({ hold_mail: mail }).eq("id", h.id);
       }
       return json({ ok: !errs.length, waiting: (H || []).length, dov, moshe, error: errs[0] || undefined });
+    }
+
+    // ---- mode "grocerymail" (b948): the weekly BG labels email to the grocery, from the regular mailbox (meals@). Delivery page users. ----
+    if (body.mode === "grocerymail") {
+      if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can send this." });
+      const okMail = (e: string) => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
+      const clean = (a: unknown) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean);
+      const to = clean(body.to), cc = clean(body.cc);
+      if (!to.length) return json({ ok: false, error: "Add at least one email address." });
+      const bad = to.concat(cc).filter((e) => !okMail(e));
+      if (bad.length) return json({ ok: false, error: "These do not look like email addresses: " + bad.join(", ") });
+      if (to.length + cc.length > 10) return json({ ok: false, error: "Too many addresses." });
+      const xl = String(body.xlsx_b64 || ""), xlName = String(body.xlsx_name || "Labels.xlsx").replace(/[^A-Za-z0-9._ &-]/g, "_").slice(0, 80);
+      if (!xl || xl.length > 6_000_000) return json({ ok: false, error: "The file is missing or too large." });
+      const subject = String(body.subject || "Labels").slice(0, 200), text = String(body.text || "").slice(0, 8000);
+      const html = '<div style="font:14px Arial,sans-serif;color:#111;white-space:pre-wrap">' + text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]) + "</div>";
+      if (!Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) return json({ ok: false, error: "The mailbox password is not set in Supabase (SMTP_USER / SMTP_PASS)." });
+      try {
+        const nm = (await import("npm:nodemailer@6.9.14")).default;
+        const tr = nm.createTransport({ host: Deno.env.get("SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user: Deno.env.get("SMTP_USER"), pass: Deno.env.get("SMTP_PASS") }, connectionTimeout: 15000, socketTimeout: 30000 });
+        await tr.sendMail({ from: '"Satmar Meat" <' + Deno.env.get("SMTP_USER") + ">", to: to.join(", "), cc: cc.join(", ") || undefined, subject, text, html, attachments: [{ filename: xlName, content: xl, encoding: "base64" }] });
+        return json({ ok: true });
+      } catch (e) { return json({ ok: false, error: String((e as Error).message || e).slice(0, 300) }); }
     }
 
     // ---- mode "sendinvoice": owner or billing. Emails an invoice (PDF attached) and records it. ----

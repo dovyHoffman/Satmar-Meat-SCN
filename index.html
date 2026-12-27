@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b947">
+<meta name="build" content="b948">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5325,7 +5325,14 @@ window.addEventListener("popstate",()=>{if(S.user)routeFromHash()});
 
 /* ===== Delivery page: choose admin notes (areas), food types, companies and dates; confirm; file for Scanovator ===== */
 const DAREAS=["Lee","Bedford","BP","Monsey","Monroe","Middleton"];
-const DV={areas:{},dt:{},foods:{},cos:{},off:{},sent:{},showSent:false,q:"",pg:0,loaded:false,busy:false};
+const DV={areas:{},dt:{},foods:{},cos:{},off:{},sent:{},showSent:false,q:"",pg:0,loaded:false,busy:false,mode:""};
+/* b948 (owner, Dec 27): Grocery list (BG). D boxes of every area go to Bedross Grocery (BG_ tab + email), never to Scanovator.
+   Lee/Bedford never get D on a regular list (the grocery delivers it). BP/Upstate get D on their regular (A) line too, because Motty
+   delivers it from 25 Waverly Ave. So a BG list is counted separately (sentG) and does not take the D off the A line for BP/Upstate. */
+const BGCASE="SCN - Satmar Meat",BGWAV="Deliver to 25 Waverly Ave";
+const BGCOLS=[["last name","last name"],["First Name","First Name"],["Street Address","Street Address"],["AptNum","AptNum"],["City","City"],["State","State"],["Zip","Zip"],["PHONE","PHONE"],["Cell1","Cell1"],["Cases","Cases"],["case description","case description"],["Notes","Notes "],["Delivery_at","Delivery_at"],["Application ID","Application ID"],["picture_required","picture_required"],["admin_notes","admin_notes"]];
+const dvHK=bg=>bg?{H:BGCOLS.map(x=>x[0]),K:BGCOLS.map(x=>x[1])}:{H:DCOLS,K:DCOLS};
+const dvBgLine=l=>!!(l&&l["case description"]==BGCASE);
 const DCOLS=["last name","First Name","Street Address","AptNum","City","State","Zip","PHONE","Cell1","Cases","case description","Total Family","Notes ","Delivery_at","Notes 2","Auth End","Application ID","Mothers DOB","admin_notes","Food Type","picture_required","Full Address","NEW","Type food","Company","#cin","online_order_id"];
 const pad2=n=>String(n).padStart(2,"0");
 const isoD=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
@@ -5340,9 +5347,10 @@ function dvFood(c){
  return ({meals:"Meals",supper:"Supper",shabbos:"Shabbos",raw:"Meals - Raw",rawnb:"Meals - Raw No Beef"})[c.food]||"Meals"}
 const dvAllL=c=>String(cdOf(c)).trim().split(/\s+/).filter(Boolean);
 const dvTicked=c=>{const m=DV.foods[dvG(c).id]||{};return Object.keys(m).filter(k=>m[k])};
-const dvLetters=c=>{const a=dvAllL(c),t=dvTicked(c);return t.length?a.filter(l=>t.indexOf(l)>=0):a};
+const dvMainG=c=>dvG(c).id=="main";
+const dvLetters=c=>{let a=dvAllL(c);if(DV.mode=="bg")return a.filter(l=>l=="D");if(dvMainG(c))a=a.filter(l=>l!="D");const t=dvTicked(c);return t.length?a.filter(l=>t.indexOf(l)>=0):a};
 /* letters of this customer not yet created in the same delivery week (counted one by one, so "3,3" with one 3 created leaves one 3) */
-const dvLeftN=(c,d)=>{const wk=dvWkS(d),seen={};return dvLetters(c).filter(l=>{seen[l]=(seen[l]||0)+1;return seen[l]>((DV.sentWn||{})[c.uuid+"|"+wk+"|"+l]||0)})};
+const dvLeftN=(c,d)=>{const wk=dvWkS(d),seen={},N=DV.mode=="bg"?(DV.sentG||{}):(DV.sentWn||{});return dvLetters(c).filter(l=>{seen[l]=(seen[l]||0)+1;return seen[l]>(N[c.uuid+"|"+wk+"|"+l]||0)})};
 const dvLeft=(c,d)=>DV.showSent?dvLetters(c):dvLeftN(c,d);
 const dvWkS=d=>{const p=String(d).split("-");return isoD(wkKey(new Date(+p[0],+p[1]-1,+p[2],12)))};
 function dvRows(){
@@ -5352,6 +5360,7 @@ function dvRows(){
   {const t=dvTicked(c);if(t.length&&!dvAllL(c).some(l=>t.indexOf(l)>=0))return}
   if(Object.keys(DV.cos).some(k=>DV.cos[k])&&!DV.cos[c.agency])return;
   if(q&&(c.name+" "+c.ref+" "+c.addr+" "+c.phone).toLowerCase().indexOf(q)<0)return;
+  if(DV.mode=="bg"?!dvLetters(c).length:(dvAllL(c).length&&!dvLetters(c).length))return;
   const d=dvDate(c);
   if(c.auth&&isoD(c.auth)<d)out.expired++;
   const was=dvLetters(c).length>0&&dvLeftN(c,d).length==0;
@@ -5368,7 +5377,7 @@ function dvLine(c,d){
  const nm=String(c.name||"").replace(/,+\s*$/,"").replace(/,/g," ").trim().replace(/\s+/g," "),sp=nm.indexOf(" ");
  /* RY: the label carries the full name exactly as saved on the customer (RY asked; splitting cut it). Others: first word / rest as before. */
  const ry=c.agency=="RY",full0=String(c.name||"").trim().replace(/\s+/g," ");
- return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":(esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||""),"Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref}}
+ return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":(esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||""),"Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref,...(DV.mode=="bg"?{"case description":BGCASE,"Notes ":dvMainG(c)?((esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||"")):BGWAV}:{})}}
 function dvPick(){return dvRows().rows.filter(r=>!DV.off[r.c.uuid||r.c.id])}
 async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
@@ -5383,10 +5392,37 @@ async function loadSends1(days){
  try{const qd=q=>q.gte("delivery_date",isoD(new Date(Date.now()-days*864e5))).order("id");let rows;try{rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at,line,pic_url",qd),40000)}catch(e0){rows=await dvTO(fetchAll("delivery_sends","id,customer_id,delivery_date,letters,batch,created_at",qd),40000)}
   try{const dd=await sb.from("app_settings").select("value").eq("key","delivery_deleted").limit(1);DV.del=(dd.data&&dd.data[0]&&dd.data[0].value&&typeof dd.data[0].value=="object")?dd.data[0].value:{}}catch(e){DV.del=DV.del||{}}
   rows=rows.filter(r=>!(DV.del||{})[r.batch||r.delivery_date]);
-  DV.sent={};DV.sentW={};DV.sentWn={};DV.hist=rows;rows.forEach(r=>String(r.letters||"").split(",").filter(Boolean).forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;DV.sentW[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn[k]=(DV.sentWn[k]||0)+1}}));DV.loaded=true;DV.err="";if(full){DV.full=true;DV.errFull=""}}
+  DV.sent={};DV.sentW={};DV.sentWn={};DV.sentG={};DV.hist=rows;const cA={};cust.forEach(c=>{if(c.uuid)cA[c.uuid]=c});
+  rows.forEach(r=>{const bg=dvBgLine(r.line)||/^BG_/i.test(String((DV.names||{})[r.batch]||"")),cc=cA[r.customer_id],mainA=cc?dvMainG(cc):/^(Lee|Bedford)$/.test(String((r.line||{}).admin_notes||""));
+   String(r.letters||"").split(",").filter(Boolean).forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;DV.sentW[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;
+    if(bg)DV.sentG[k]=(DV.sentG[k]||0)+1;if(!bg||mainA)DV.sentWn[k]=(DV.sentWn[k]||0)+1})});DV.loaded=true;DV.err="";if(full){DV.full=true;DV.errFull=""}}
  catch(e){const m="Could not read what was already sent ("+(/took too long/.test(String(e&&e.message))?e.message:dberr(e))+"). If this says the table is missing, the database update for this page has not been run yet.";if(full)DV.errFull=m;else DV.err=m}
  if(!DV.arch)try{const r=await sb.rpc("archive_tabs");if(!r.error)DV.arch=(r.data||[])}catch(e){}
  if(S.view=="delivery"||S.view=="delivery_prev")render()}
+function dvMode(m){if(DV.busy)return;DV.mode=m;DV.off={};DV.pg=0;DV.ask=null;DV.done=null;render()}
+/* Grocery email (b948): same as the owner's Monday email to Bedross, sent from meals@ only when Send is pressed. Addresses are kept in app_settings "grocery_mail". */
+const GM_DEF={to:["brg11211@gmail.com","sales@bedrossgrocery.com"],cc:["dov@satmarmeat.com"]};
+async function gmOpen(rows,fn){let A=GM_DEF;try{const r=await sb.from("app_settings").select("value").eq("key","grocery_mail").limit(1);const v=r.data&&r.data[0]&&r.data[0].value;if(v&&v.to&&v.to.length)A=v}catch(e){}
+ const ds=[...new Set(rows.map(r=>r.d))].sort(),d0=ds[0]||TODAY(),p=d0.split("-"),md=p[1]+"/"+p[2],w=rows.filter(r=>!dvMainG(r.c)),wc={};w.forEach(r=>{const a=r.c.area||"?";wc[a]=(wc[a]||0)+1});
+ const wl=w.length?"Please deliver "+w.length+" to 25 Waverly Ave ("+Object.keys(wc).map(a=>a+" "+wc[a]).join(", ")+").":"";
+ DV.gm={to:A.to.join(", "),cc:(A.cc||[]).join(", "),subject:"Labels "+md,text:"Hello,\n\nAttached are the labels for "+md+": "+rows.length+" deliveries."+(wl?" "+wl:"")+"\n\nHow much is this week's D box?\n\nThank you,\nDov Hoffman",rows:rows.map(r=>dvLine(r.c,r.d)),fn:fn,busy:0,err:"",ok:0};render();
+ setTimeout(()=>{const e=document.getElementById("gm_box");if(e)e.scrollIntoView({block:"center"})},80)}
+function gmHtml(){const g=DV.gm;if(!g)return"";
+ return `<div id="gm_box" class="card" style="border:2px solid #2f6fdf;margin-top:10px"><h3 style="margin:0 0 6px">Email to the grocery</h3>${g.ok?`<p style="color:var(--ok);font-weight:600">✓ Sent from meals@satmarmeat.com.</p><button onclick="DV.gm=null;render()">Close</button>`:`
+  <label class="note">To<input id="gm_to" value="${esc(g.to)}" oninput="DV.gm.to=this.value" style="width:100%"></label>
+  <label class="note">CC<input id="gm_cc" value="${esc(g.cc)}" oninput="DV.gm.cc=this.value" style="width:100%"></label>
+  <label class="note">Subject<input value="${esc(g.subject)}" oninput="DV.gm.subject=this.value" style="width:100%"></label>
+  <label class="note">Message<textarea rows="9" oninput="DV.gm.text=this.value" style="width:100%">${esc(g.text)}</textarea></label>
+  <p class="note" style="margin:4px 0">Attached: <b>${esc(g.fn)}.xlsx</b> (${g.rows.length} rows, grocery columns). From meals@satmarmeat.com.</p>
+  ${g.err?`<p class="err">${esc(g.err)}</p>`:""}<div class="bar"><button class="pri" onclick="gmSend()" ${g.busy?"disabled":""}>${g.busy?"Sending…":"Send"}</button><button onclick="DV.gm=null;render()" ${g.busy?"disabled":""}>Don't send</button></div>`}</div>`}
+async function gmSend(){const g=DV.gm;if(!g||g.busy)return;const sp=v=>String(v||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),to=sp(g.to),cc=sp(g.cc);if(!to.length){g.err="Add at least one address.";render();return}
+ g.busy=1;g.err="";render();
+ try{await loadXlsx();const C=dvHK(true),ws=XLSX.utils.json_to_sheet(g.rows.map(o=>{const x={};C.H.forEach((h,i)=>x[h]=o[C.K[i]]);return x}),{header:C.H}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
+  const b64=XLSX.write(wb,{type:"base64",bookType:"xlsx"});
+  const {data:ss}=await sb.auth.getSession(),r=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+ss.session.access_token},body:JSON.stringify({mode:"grocerymail",to,cc,subject:g.subject,text:g.text,xlsx_b64:b64,xlsx_name:g.fn+".xlsx"})}),j=await r.json().catch(()=>({}));
+  if(!j.ok)throw new Error(j.error||"Not sent");
+  g.ok=1;try{await sb.from("app_settings").upsert({key:"grocery_mail",value:{to,cc},updated_at:new Date().toISOString()})}catch(e){}try{LG("Delivery","Grocery email",g.fn,"sent to "+to.join(", "))}catch(e){}}
+ catch(e){g.err="Not sent: "+String(e.message||e)}g.busy=0;render()}
 function dvTog(map,k,v){DV[map][k]=v;DV.pg=0;render()}
 function dvAreaDt(a,v){DV.dt[a]=v||dvTomorrow();DV.pg=0;render()}
 function dvLetAll(g,v,ls){const m=DV.foods[g]=DV.foods[g]||{};(ls||[]).forEach(l=>{m[l]=v});DV.pg=0;render()}
@@ -5408,12 +5444,12 @@ function vDelivery(){
  const grpBox=g=>{const on=!!DV.areas[g.id],n=cust.filter(c=>c.active&&g.areas.indexOf(c.area)>=0).length,ls=Object.keys(gl[g.id]).sort(),d=DV.dt[g.id]||dtm,sel=DV.foods[g.id]||{},any=ls.some(l=>sel[l]);
   return `<div class="dva${on?" on":""}"><div class="dvh"><label class="sw"><input type="checkbox" ${on?"checked":""} onchange="dvTog('areas','${g.id}',this.checked)"><i></i></label><div><b>${esc(g.name)}</b><div class="note">${n.toLocaleString()} customers</div></div></div>
    <div class="dvd"><span class="note">Delivery date</span><input type="date" value="${d}" onchange="dvAreaDt('${g.id}',this.value)"><span class="dvday">${dvDay(d)}${d==dtm?" · tomorrow":""}</span></div>
-   <div class="note" style="margin:10px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Box type · <b>${any?"only the ticked":"all boxes"}</b>${ls.length?`<button type="button" style="margin-left:auto;padding:2px 10px;min-height:26px;font-size:12px" onclick="dvLetAll('${g.id}',${ls.every(l=>sel[l])?"false":"true"},${JSON.stringify(ls).replace(/"/g,"&quot;")})">${ls.every(l=>sel[l])?"Clear all":"Select all"}</button>`:""}</div><div class="chps">${ls.map(l=>`<label class="chp"><input type="checkbox" ${sel[l]?"checked":""} onchange="dvLet('${g.id}',${JSON.stringify(l).replace(/"/g,"&quot;")},this.checked)"><span>${esc(l)}</span><small>${gl[g.id][l]}</small></label>`).join("")||'<span class="note">no customers</span>'}</div></div>`};
+   <div class="note" style="margin:10px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Box type · <b>${any?"only the ticked":"all boxes"}</b>${ls.length?`<button type="button" style="margin-left:auto;padding:2px 10px;min-height:26px;font-size:12px" onclick="dvLetAll('${g.id}',${ls.every(l=>sel[l])?"false":"true"},${JSON.stringify(ls).replace(/"/g,"&quot;")})">${ls.every(l=>sel[l])?"Clear all":"Select all"}</button>`:""}</div>${DV.mode=="bg"?`<div class="note">D boxes only (${gl[g.id]["D"]||0})</div>`:""}<div class="chps" ${DV.mode=="bg"?'style="display:none"':""}>${ls.map(l=>`<label class="chp"><input type="checkbox" ${sel[l]?"checked":""} onchange="dvLet('${g.id}',${JSON.stringify(l).replace(/"/g,"&quot;")},this.checked)"><span>${esc(l)}</span><small>${gl[g.id][l]}</small></label>`).join("")||'<span class="note">no customers</span>'}</div></div>`};
  const chk=(map,k)=>`<label class="ck"><input type="checkbox" ${DV[map][k]?"checked":""} onchange="dvTog('${map}',${JSON.stringify(k).replace(/"/g,"&quot;")},this.checked)"> ${esc(k)}</label>`;
  const head=["Last name","First name","Street","Apt","City","State","Zip","Phone","Cell","Cases","Case description","HH","Notes","Delivery at","Notes 2","Application ID","Admin notes","Food type","Type","Company"];
  const body=vis.map(r=>{const o=dvLine(r.c,r.d),k=r.c.uuid||r.c.id;
   return `<tr class="${r.was?"was":""}"><td><input type="checkbox" style="width:auto" ${DV.off[k]?"":"checked"} onchange="dvOff('${k}',this.checked)"></td>${[o["last name"],o["First Name"],o["Street Address"],o["AptNum"],o["City"],o["State"],o["Zip"],o["PHONE"],o["Cell1"],o["Cases"],o["case description"],o["Total Family"],o["Notes "],o["Delivery_at"],o["Notes 2"],o["Application ID"],o["admin_notes"],o["Food Type"],o["Type food"],o["Company"]].map(v=>`<td title="${esc(v)}">${esc(v)}</td>`).join("")}${r.was?`<td><span class="ctag t-ok">already sent</span></td>`:"<td></td>"}</tr>`}).join("");
- return dvTabs()+`<div class="card"><h2>Delivery</h2><p class="note">Choose what goes out, check the list, then confirm. The file has the same columns as the Delivery tab in your Meal Sheet. The delivery date starts as tomorrow.</p>
+ return dvTabs()+`<div class="card"><h2>Delivery</h2><div class="bar" style="margin:4px 0 8px"><button class="${DV.mode=="bg"?"":"pri"}" onclick="dvMode('')">Regular lists</button><button class="${DV.mode=="bg"?"pri":""}" onclick="dvMode('bg')">Grocery D boxes (BG)</button></div><p class="note">${DV.mode=="bg"?"All D boxes of the chosen areas, for Bedross Grocery. The file has the grocery columns; BP and Upstate say <b>Deliver to 25 Waverly Ave</b>. After you confirm, the email to the grocery opens (it is sent only when you press Send). The D stays on the BP/Upstate A line.":"Choose what goes out, check the list, then confirm. The file has the same columns as the Delivery tab in your Meal Sheet. The delivery date starts as tomorrow. Lee/Bedford D boxes are not on regular lists (they go on the grocery list)."}</p>
   <div class="mgl" style="margin-top:6px">1 · Admin notes, delivery date and box type <button onclick="dvAll(true)">All</button> <button onclick="dvAll(false)">None</button></div>
   <div class="dvg">${DGROUPS.map(grpBox).join("")}</div>
 </div>
@@ -5425,20 +5461,21 @@ function vDelivery(){
   <div class="bar"><button onclick="DV.pg=${pg-1};render()" ${pg?"":"disabled"}>Previous</button><span class="note" style="align-self:center">Page ${pg+1} of ${pages}</span><button onclick="DV.pg=${pg+1};render()" ${pg<pages-1?"":"disabled"}>Next</button></div>`:`<p class="no">Nobody matches these choices.</p>`}
   ${DV.err?`<p class="err">${esc(DV.err)} <button onclick="DV.err='';loadSends().then(()=>render())">Try again</button></p>`:""}
   <div class="bar" style="margin-top:10px;flex-wrap:wrap"><button class="pri" onclick="dvConfirm()" ${pick.length&&!DV.busy&&DV.loaded?"":"disabled"}>${DV.busy?"Working…":"Confirm "+pick.length.toLocaleString()+" deliveries and download the Excel file"}</button>
-   <button onclick="dvConfirm('up')" ${pick.length&&!DV.busy&&DV.loaded?"":"disabled"}>Upload to Scanovator</button><button onclick="dvFile('csv',false)" ${pick.length?"":"disabled"}>Preview file (CSV)</button></div>
+   ${DV.mode=="bg"?"":`<button onclick="dvConfirm('up')" ${pick.length&&!DV.busy&&DV.loaded?"":"disabled"}>Upload to Scanovator</button>`}<button onclick="dvFile('csv',false)" ${pick.length?"":"disabled"}>Preview file (CSV)</button></div>
   ${DV.ask?`<div id="dv_ask" class="card" style="border-color:#e07b00;margin-top:10px"><b>Confirm ${DV.ask.n.toLocaleString()} deliveries?</b><div class="note" style="margin:6px 0">${DV.ask.days.map(esc).join("<br>")}</div><div class="bar" style="margin:6px 0;align-items:center;flex-wrap:wrap"><span class="note">File name</span><input id="dv_fn" value="${esc(DV.ask.name||"")}" oninput="DV.ask.name=this.value" style="width:200px">${DVP.map(x=>`<button title="${esc(x[1])}" onclick="dvPfxSet('${x[0]}')">${x[0]}</button>`).join("")}</div><p class="note" style="margin:6px 0">You can type any name. It is the file name and the name under Previous deliveries (you can rename it there later). They will be recorded as sent and ${DV.ask.mode=="up"?"the CSV file will download and the Scanovator upload page will open":"the Excel file will download"}.</p><button class="pri" onclick="dvRun('${DV.ask.mode}')">Yes, ${DV.ask.mode=="up"?"upload to Scanovator":"confirm and download"}</button> <button onclick="DV.ask=null;render()">Cancel</button></div>`:""}
-  ${DV.done?`<div class="card" style="border-color:var(--ok);margin-top:10px"><b style="color:var(--ok)">✓ ${DV.done.n.toLocaleString()} deliveries recorded as sent. The file ${esc(DV.done.file)} was downloaded (check your Downloads folder).</b><p class="note" style="margin:6px 0">Next, in Scanovator: choose that file, click <b>Auto fill fields</b>, then <b>Upload &amp; Create Orders</b>.</p><a class="pri" style="display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none" href="https://dashboard.scanovator.com/orders_csv" target="_blank" rel="noopener">Open Scanovator upload page</a> <button onclick="DV.done=null;render()">Close</button></div>`:""}
+  ${gmHtml()}${DV.done&&DV.done.bg?`<div class="card" style="border-color:var(--ok);margin-top:10px"><b style="color:var(--ok)">✓ ${DV.done.n.toLocaleString()} grocery deliveries recorded. The file ${esc(DV.done.file)} was downloaded.</b> <button onclick="DV.done=null;render()">Close</button></div>`:""}${DV.done&&!DV.done.bg?`<div class="card" style="border-color:var(--ok);margin-top:10px"><b style="color:var(--ok)">✓ ${DV.done.n.toLocaleString()} deliveries recorded as sent. The file ${esc(DV.done.file)} was downloaded (check your Downloads folder).</b><p class="note" style="margin:6px 0">Next, in Scanovator: choose that file, click <b>Auto fill fields</b>, then <b>Upload &amp; Create Orders</b>.</p><a class="pri" style="display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none" href="https://dashboard.scanovator.com/orders_csv" target="_blank" rel="noopener">Open Scanovator upload page</a> <button onclick="DV.done=null;render()">Close</button></div>`:""}
   <p class="note"><b>Upload to Scanovator</b> records the list, downloads the CSV and opens Scanovator's upload page: choose the file, click "Auto fill fields", then "Upload &amp; Create Orders". The Excel button does the same recording but downloads Excel. It never changes the customers.</p></div>`}
-function dvCsvText(rows){const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return [DCOLS.map(q).join(",")].concat(rows.map(r=>{const o=dvLine(r.c,r.d);return DCOLS.map(k=>q(o[k])).join(",")})).join("\r\n")}
+function dvCsvText(rows){const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},C=dvHK(DV.mode=="bg");return [C.H.map(q).join(",")].concat(rows.map(r=>{const o=dvLine(r.c,r.d);return C.K.map(k=>q(o[k])).join(",")})).join("\r\n")}
 async function dvHash(txt){try{const cs=new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip")),buf=new Uint8Array(await new Response(cs).arrayBuffer());let b="";for(let i=0;i<buf.length;i+=8192)b+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));const h=btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return h.length<1500000?"#satmar="+h:""}catch(e){return ""}}
 async function dvFile(kind,real,pre,fn){
  DV.lastFile="";
  const rows=pre||dvPick();if(!rows.length)return;
  const data=rows.map(r=>dvLine(r.c,r.d)),ds=[...new Set(rows.map(r=>r.d))].sort().join("_"),name=(fn&&real?fn:"Delivery_"+ds+(real?"":"_preview"));
  try{
+  const C=dvHK(DV.mode=="bg");
   if(kind=="csv"){const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-   const t=[DCOLS.map(q).join(",")].concat(data.map(o=>DCOLS.map(k=>q(o[k])).join(","))).join("\r\n"),b=new Blob(["﻿"+t],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name+".csv";document.body.appendChild(a);a.click();a.remove()}
-  else{await loadXlsx();const ws=XLSX.utils.json_to_sheet(data,{header:DCOLS}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Delivery");XLSX.writeFile(wb,name+".xlsx")}
+   const t=[C.H.map(q).join(",")].concat(data.map(o=>C.K.map(k=>q(o[k])).join(","))).join("\r\n"),b=new Blob(["﻿"+t],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name+".csv";document.body.appendChild(a);a.click();a.remove()}
+  else{await loadXlsx();const ws=XLSX.utils.json_to_sheet(data.map(o=>{const x={};C.H.forEach((h,i)=>x[h]=o[C.K[i]]);return x}),{header:C.H}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Delivery");XLSX.writeFile(wb,name+".xlsx")}
   DV.lastFile=name+"."+kind;
   S.msg=(real?"File downloaded: ":"Preview downloaded: ")+name+"."+kind;S.err=""}
  catch(e){S.err="Could not make the file: "+(e.message||e);S.msg=""}
@@ -5493,11 +5530,11 @@ function vWait0(){
  <div class="wrap"><table><tr><th>ID</th><th>Name</th><th>Delivery address</th><th>Phone</th><th>Area</th><th>Box</th><th>Status</th></tr>
  ${vis.map(c=>`<tr class="row" onclick="go('card',${c.id})"><td>${esc(c.ref)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.addr||"")}</td><td>${esc(c.phone||"")}</td><td>${esc(dvAr(c))}</td><td>${esc(cdOf(c))}</td><td>${delTag(c,0)}</td></tr>`).join("")||`<tr><td colspan="7" class="no">${all.length?"Nobody matches these filters.":W.st=="done"?"Nobody has been fully delivered yet.":"Everyone on this week's list has been delivered."}</td></tr>`}</table></div>
  ${pages>1?`<div class="bar"><button ${pg<1?"disabled":""} onclick="DV.w.pg=${pg-1};render()">← Previous</button><span class="note">Page ${pg+1} of ${pages}</span><button ${pg>=pages-1?"disabled":""} onclick="DV.w.pg=${pg+1};render()">Next →</button></div>`:""}</div>`}
-const DVP=[["E_","Suppers (Monday)"],["A_","A / B / meat boxes"],["MN_","Middleton (Wednesday)"],["3&5_","Thursday deliveries"]];
-function dvDefName(ds){const d=ds[0]||"",p=d.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]),wd=dt.getDay(),pf=wd==1?"E_":wd==3?"MN_":wd==4?"3&5_":"A_";return pf+(+p[1])+"_"+(+p[2])}
+const DVP=[["E_","Suppers (Monday)"],["A_","A / B / meat boxes"],["MN_","Middleton (Wednesday)"],["3&5_","Thursday deliveries"],["BG_","Grocery D boxes"]];
+function dvDefName(ds){const d=ds[0]||"",p=d.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]),wd=dt.getDay(),pf=DV.mode=="bg"?"BG_":wd==1?"E_":wd==3?"MN_":wd==4?"3&5_":"A_";return pf+(+p[1])+"_"+(+p[2])}
 async function dvSaveNames(){try{await sb.from("app_settings").upsert({key:"delivery_names",value:DV.names||{},updated_at:new Date().toISOString()})}catch(e){}}
 async function dvLoadNames(){try{const r=await sb.from("app_settings").select("value").eq("key","delivery_names").limit(1);const v=r.data&&r.data[0]&&r.data[0].value;if(v&&typeof v=="object"){DV.names=Object.assign({},v,DV.names||{});render()}}catch(e){}}
-function dvPfxSet(pf){const e=document.getElementById("dv_fn");if(!e)return;e.value=e.value.replace(/^(E_|A_|MN_|3&5_)/,"");e.value=pf+e.value;DV.ask.name=e.value}
+function dvPfxSet(pf){const e=document.getElementById("dv_fn");if(!e)return;e.value=e.value.replace(/^(E_|A_|MN_|3&5_|BG_)/,"");e.value=pf+e.value;DV.ask.name=e.value}
 function dvTabsList(){
  /* One entry per confirmed list = one file, exactly as it was downloaded (all box types together). */
  const m={};(DV.hist||[]).forEach(r=>{if(!r.line)return;const k="b:"+(r.batch||r.delivery_date);(m[k]=m[k]||{k:k,bk:r.batch||r.delivery_date,rows:[],ds:{},at:r.created_at}).rows.push(r);m[k].ds[r.delivery_date]=1;if(r.created_at&&r.created_at<m[k].at)m[k].at=r.created_at});
@@ -5598,7 +5635,7 @@ async function dvDelBatch(k){
 function dvRenameSave(){const k=DV.ren,t=dvAllTabs().find(x=>x.k==k),e=document.getElementById("dv_rn");if(!t||!e)return;const nm=e.value.trim().replace(/[\\\/:*?"<>|]+/g,"-").slice(0,80);if(!nm)return;DV.names=DV.names||{};DV.names[t.bk]=nm;DV.ren=null;dvSaveNames();render()}
 function dvPrevCsv(k){
  const t=dvAllTabs().find(x=>x.k==k),L=t&&dvTabLines(t);if(!L)return;
- const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},pod=r=>{const l=picFor(r,t.d);return l?l.join(" "):""},txt=[["POD links"].concat(DCOLS).map(q).join(",")].concat(L.map(r=>[q(pod(r))].concat(DCOLS.map(c=>q(r[c]))).join(","))).join("\r\n"),
+ const q=v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},pod=r=>{const l=picFor(r,t.d);return l?l.join(" "):""},C=dvHK(dvBgLine(L[0])),txt=[["POD links"].concat(C.H).map(q).join(",")].concat(L.map(r=>[q(pod(r))].concat(C.K.map(c=>q(r[c]))).join(","))).join("\r\n"),
  a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+txt],{type:"text/csv"}));a.download=(t.name||t.k)+".csv";document.body.appendChild(a);a.click();a.remove()}
 async function cinFile(f){
  if(!f)return;S.cn={};render();
@@ -5658,10 +5695,10 @@ async function dvRun(mode){
  try{const batch=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const recs=rows.filter(r=>r.c.uuid).map(r=>({batch:batch,customer_id:r.c.uuid,delivery_date:r.d,admin_note:r.c.area,letters:dvLeft(r.c,r.d).join(","),line:dvLine(r.c,r.d)}));
   for(let i=0;i<recs.length;i+=500){const x=await sb.from("delivery_sends").insert(recs.slice(i,i+500));if(x.error)throw x.error}
-  recs.forEach(r=>r.letters.split(",").forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;(DV.sentW=DV.sentW||{})[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn=DV.sentWn||{};DV.sentWn[k]=(DV.sentWn[k]||0)+1}}));(DV.hist=DV.hist||[]).push(...recs.map(r=>Object.assign({created_at:new Date().toISOString()},r)));
+  const bgRun=DV.mode=="bg";recs.forEach(r=>{const cc=rows.find(x=>x.c.uuid==r.customer_id),mainA=cc&&dvMainG(cc.c);r.letters.split(",").forEach(l=>{DV.sent[r.customer_id+"|"+r.delivery_date+"|"+l]=1;(DV.sentW=DV.sentW||{})[r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l]=1;{const k=r.customer_id+"|"+dvWkS(r.delivery_date)+"|"+l;DV.sentWn=DV.sentWn||{};DV.sentG=DV.sentG||{};if(bgRun)DV.sentG[k]=(DV.sentG[k]||0)+1;if(!bgRun||mainA)DV.sentWn[k]=(DV.sentWn[k]||0)+1}})});(DV.hist=DV.hist||[]).push(...recs.map(r=>Object.assign({created_at:new Date().toISOString()},r)));
   LG("Delivery","Confirmed",""," "+rows.length+" deliveries ("+Object.keys(byD).sort().map(usD).join(", ")+")");
   DV.names=DV.names||{};DV.names[batch]=fn;dvSaveNames();DV.sum=null;DV.busy=false;await dvFile(up?"csv":"xlsx",true,rows,fn);
-  DV.done={n:rows.length,file:DV.lastFile||(up?"CSV":"Excel")};render();
+  DV.done={n:rows.length,file:DV.lastFile||(up?"CSV":"Excel"),bg:DV.mode=="bg"};if(DV.mode=="bg")gmOpen(rows,fn);render();
   if(up){S.msg="CSV downloaded. On the Scanovator page: choose the file, click Auto fill fields, then Upload & Create Orders.";if(w)w.location="https://dashboard.scanovator.com/orders_csv"+(await dvHash(dvCsvText(rows)));else{S.err="Your browser blocked the Scanovator page. Use the Open Scanovator upload page button below."}render()}
   setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),50);return}
  catch(e){if(w)w.close();S.err="Not saved, nothing was marked as sent: "+dberr(e)}
