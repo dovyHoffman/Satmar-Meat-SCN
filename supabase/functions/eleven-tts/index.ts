@@ -48,6 +48,8 @@ const PBX_TARGETS: Record<string, string[]> = {
   shabbos: ["260420-500-meals-1-2"],
   raw: ["260420-500-meals-1-3", "260202-meals-2"],
 };
+// Fixed sound file on the phone system for each menu (custom/<name>), the same every week (owner, Dec 27).
+const PBX_FILE: Record<string, string> = { supper: "supperMenu", shabbos: "shabbosMenu", raw: "rawMenu" };
 const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 const nyNow = () => new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
 
@@ -66,9 +68,9 @@ async function pbx(req: Request, tok: string) {
       const path = weekLabel().replace("/", "-") + "/" + menu + ".mp3";
       const a = await sb.storage.from("menu-recordings").createSignedUrl(path, 600);
       if (!a.data?.signedUrl) continue;
-      jobs.push({ menu, req: q.req, url: a.data.signedUrl, targets: PBX_TARGETS[menu] });
+      jobs.push({ menu, req: q.req, url: a.data.signedUrl, targets: PBX_TARGETS[menu], file: PBX_FILE[menu] });
     }
-    return j({ jobs, targets: PBX_TARGETS });
+    return j({ jobs, targets: PBX_TARGETS, files: PBX_FILE });
   }
   if (body.pbx === "done") {
     const menu = String(body.menu || ""), q = v[menu]?.pbx;
