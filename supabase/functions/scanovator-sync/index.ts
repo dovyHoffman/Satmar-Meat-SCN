@@ -861,7 +861,7 @@ Deno.serve(async (req) => {
       const subject = String(body.subject || "Labels").slice(0, 200), text = String(body.text || "").slice(0, 8000);
       // b969 (owner): Outlook dropped the line breaks (white-space:pre-wrap). Same look as the satmarmeatai email: one block per paragraph, <br> inside.
       const escH = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]);
-      const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">' + text.replace(/\r/g, "").split(/\n\s*\n/).map((p) => '<p style="margin:0 0 14px">' + escH(p).replace(/\n/g, "<br>") + "</p>").join("") + "</div>";
+      const html = text.replace(/\r/g, "").trim().split(/\n\s*\n/).map((p) => "<p>" + escH(p).replace(/\n/g, "<br>") + "</p>").join("\n");
       if (!Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) return json({ ok: false, error: "The mailbox password is not set in Supabase (SMTP_USER / SMTP_PASS)." });
       try {
         const nm = (await import("npm:nodemailer@6.9.14")).default;

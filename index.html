@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b968">
+<meta name="build" content="b970">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b970;shipping:b967;timings:b910">
 <script>
@@ -5423,7 +5423,7 @@ function dvLine(c,d){
  const nm=String(c.name||"").replace(/,+\s*$/,"").replace(/,/g," ").trim().replace(/\s+/g," "),sp=nm.indexOf(" ");
  /* RY: the label carries the full name exactly as saved on the customer (RY asked; splitting cut it). Others: first word / rest as before. */
  const ry=c.agency=="RY",full0=String(c.name||"").trim().replace(/\s+/g," ");
- return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":(esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||""),"Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref,...(DV.mode=="bg"?{"case description":BGCASE,"Notes ":dvMainG(c)?((esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||"")):BGWAV}:{})}}
+ return {"last name":ry?full0:sp<0?nm:nm.slice(0,sp),"First Name":ry?"":sp<0?"":nm.slice(sp+1),"Street Address":st,"AptNum":apt,"City":city,"State":a.state||"","Zip":a.zip||"","PHONE":PH[0]||String(c.phone||"").replace(/\D/g,""),"Cell1":PH[1]||(PH.length?"":String(c.cell||"").replace(/\D/g,"")),"Cases":L.length,"case description":L.join(","),"Total Family":c.hh,"Notes ":(esArea(c)&&esCur(c)&&c.es)?c.es:(c.notes||""),"Delivery_at":usD(d),"Notes 2":c.note2||"","Auth End":c.auth?usD(isoD(c.auth)):"","Application ID":c.ref,"Mothers DOB":"","admin_notes":c.area,"Food Type":dvFood(c),"picture_required":1,"Full Address":full,"NEW":"","Type food":c.base=="box"?"Box":"Meals","Company":c.agency,"#cin":c.cin||"","online_order_id":c.ref,...(DV.mode=="bg"?{"case description":BGCASE,"Notes ":dvMainG(c)?(c.notes||""):BGWAV}:{})}}   /* b970 (owner): grocery file like last week's: notes in English */
 function dvPick(){return dvRows().rows.filter(r=>!DV.off[r.c.uuid||r.c.id])}
 async function loadSends(){
  if(!S.real||!sb)return;dvLoadNames();
@@ -5527,7 +5527,8 @@ function gmHtml(){const g=DV.gm;if(!g)return"";
   ${g.err?`<p class="err">${esc(g.err)}</p>`:""}<div class="bar"><button class="pri" onclick="gmSend()" ${g.busy?"disabled":""}>${g.busy?"Sending…":"Send"}</button><button onclick="DV.gm=null;render()" ${g.busy?"disabled":""}>Don't send</button></div>`}</div>`}
 async function gmSend(){const g=DV.gm;if(!g||g.busy)return;const sp=v=>String(v||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),to=sp(g.to),cc=sp(g.cc);if(!to.length){g.err="Add at least one address.";render();return}
  g.busy=1;g.err="";render();
- try{await loadXlsx();const C=dvHK(true),ws=XLSX.utils.json_to_sheet(g.rows.map(o=>{const x={};C.H.forEach((h,i)=>x[h]=o[C.K[i]]);return x}),{header:C.H}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
+ try{await loadXlsx();const C=dvHK(true),gk=o=>String(o["Notes "]||"")!=BGWAV?0:o.admin_notes=="BP"?1:2,rs=g.rows.map((o,i)=>[o,i]).sort((x,y)=>gk(x[0])-gk(y[0])||x[1]-y[1]).map(x=>x[0]);   /* b970: like last week: Williamsburg first, then BP, then Monsey/Monroe */
+  const ws=XLSX.utils.json_to_sheet(rs.map(o=>{const x={};C.H.forEach((h,i)=>x[h]=o[C.K[i]]);return x}),{header:C.H}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
   const b64=XLSX.write(wb,{type:"base64",bookType:"xlsx"});
   const {data:ss}=await sb.auth.getSession(),r=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+ss.session.access_token},body:JSON.stringify({mode:"grocerymail",to,cc,subject:g.subject,text:g.text,xlsx_b64:b64,xlsx_name:g.fn+".xlsx"})}),j=await r.json().catch(()=>({}));
   if(!j.ok)throw new Error(j.error||"Not sent");
