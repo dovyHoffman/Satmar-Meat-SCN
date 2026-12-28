@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b951">
+<meta name="build" content="b952">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5408,6 +5408,7 @@ function dvSheetTabs(lines,fn){lines=(lines||[]).filter(Boolean);const bg=dvBgLi
  if(!bg){const isB=o=>o.admin_notes=="BP",isU=o=>/^(Monsey|Monroe|Monsey\/Monroe)$/.test(String(o.admin_notes||"")),
   mk=o=>BPH.map(h=>h=="last name First Name Application ID #cin"?[o["last name"],o["First Name"],o["Application ID"],o["#cin"]].join(" "):(h=="Tracking Link"||h=="Picture"||h=="Changes")?"":o[h]),B=lines.filter(isB),U=lines.filter(isU);
   if(/^A_/i.test(fn)){const rest=fn.replace(/^A_/i,"");if(B.length)out.bp.push({name:"A_BP_"+rest,header:BPH,rows:B.map(mk)});if(U.length)out.bp.push({name:"A_Upstate_"+rest,header:BPH,rows:U.map(mk)})}
+  else if(/^(E_|3&5_|3&G_)/i.test(fn)){if(B.length)out.bp.push({name:fn,header:BPH,rows:B.map(mk)})}   /* b952 (owner): E and 3&5 lists: BP rows only */
   else if(B.length+U.length)out.bp.push({name:fn,header:BPH,rows:B.concat(U).map(mk)})}
  return out}
 async function dvFnCall(b){const {data:ss}=await sb.auth.getSession(),r=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+ss.session.access_token},body:JSON.stringify(b)});return r.json().catch(()=>({ok:false,error:"no answer ("+r.status+")"}))}
@@ -5426,7 +5427,7 @@ function dvSxRetry(key,b,rep){const st=(DV.sx||{})[key];if(!st)return;if(rep&&!c
 const dvOid=(cid,d,l)=>("S"+String(d).replace(/-/g,"").slice(2)+"-"+String(cid).replace(/-/g,"").slice(0,10)+"-"+String(l).replace(/[^A-Za-z0-9]/g,"")).slice(0,40);
 function dvApiOrder(o,cid,d,l){const n0=v=>v==null?"":v,cs=Number(o.Cases)||1,mn=String(o["case description"]||"").split(",").every(x=>/^MN/i.test(x.trim())),n=v=>n0(v);
  /* Middleton (MN) orders went to Scanovator without phone numbers and notes (the MN tabs had those columns blank) - same here */
- if(mn)o=Object.assign({},o,{PHONE:"",Cell1:"","Notes ":""});
+ if(mn)o=Object.assign({},o,{"Notes ":""});   /* b952 (owner): MN may carry the phone */
  return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:1,notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
   custom_fields:{"Total Family":n(o["Total Family"]),"Cases":cs,"case description":n(o["case description"]),"Notes 2":n(o["Notes 2"]),"Application ID":n(o["Application ID"]),"Mothers DOB":n(o["Mothers DOB"]),"Food Type":n(o["Food Type"]),"admin_notes":n(o.admin_notes),"Type food":n(o["Type food"]),"Company":n(o.Company),"#cin":n(o["#cin"]),"online_order_id":n(o.online_order_id)}}}
 async function dvApiSave(key,A){try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);if(r.error)throw r.error;const v=(r.data&&r.data[0]&&r.data[0].value)||{};
