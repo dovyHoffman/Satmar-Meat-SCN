@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b960">
+<meta name="build" content="b962">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5436,9 +5436,10 @@ function dvApiOrder(o,cid,d,l,oid){const n0=v=>v==null?"":v,cs=Number(o.Cases)||
  if(mn)o=Object.assign({},o,{"Notes ":""});   /* b952 (owner): MN may carry the phone */
  return {order_id:oid||dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,case_descriptions:String(o["case description"]||"").split(",").map(x=>x.trim()).filter(Boolean),notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
   custom_fields:{"Total Family":n(o["Total Family"]),"Cases":cs,"case description":n(o["case description"]),"Notes 2":n(o["Notes 2"]),"Application ID":n(o["Application ID"]),"Mothers DOB":n(o["Mothers DOB"]),"Food Type":n(o["Food Type"]),"admin_notes":n(o.admin_notes),"Type food":n(o["Type food"]),"Company":n(o.Company),"#cin":n(o["#cin"]),"online_order_id":n(o.online_order_id)}}}
-function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);
-  return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",u:String(o.AptNum||""),cd:String(o["case description"]||"")}};
- const p=k(a),q=k(b);return p.s.localeCompare(q.s,undefined,{numeric:true})||p.n-q.n||p.x.localeCompare(q.x)||p.u.localeCompare(q.u,undefined,{numeric:true})||p.cd.localeCompare(q.cd,undefined,{numeric:true})}
+/* b962 (owner, as in his A_12_22 tab): sorted by address, then by case description, with case description as the LAST sort,
+   i.e. grouped by case description and, inside it, by the Street Address text (plain text order like a sheet sort: "1 MIDWAY", "100 ROSS", "1023 57TH"). */
+function dvAddrCmp(a,b){const o=a.line||{},q=b.line||{},t=(x,y)=>x<y?-1:x>y?1:0,ca=String(o["case description"]||"").toUpperCase(),cb=String(q["case description"]||"").toUpperCase(),sa=String(o["Street Address"]||"").trim().toUpperCase(),sb2=String(q["Street Address"]||"").trim().toUpperCase();
+ return t(ca,cb)||t(sa,sb2)||t(String(o.AptNum||"").toUpperCase(),String(q.AptNum||"").toUpperCase())}
 /* b960 (owner): the list is sent to Scanovator ON THE SERVER (closing the page or the computer does not stop it).
    The page only starts it and shows the progress the server saves in app_settings "delivery_api". */
 async function dvApiRun(key,recs,fn){DV.ax=DV.ax||{};const A=DV.ax[key]={fn:fn,total:recs?recs.length:(DV.ax[key]&&DV.ax[key].total)||0,okN:0,failN:0,bad:[],busy:1,err:""};render();
