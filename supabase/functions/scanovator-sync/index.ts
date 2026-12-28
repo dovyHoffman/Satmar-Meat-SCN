@@ -945,7 +945,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: r.status, message: j?.message, errors: j?.errors, data: (Array.isArray(j?.data) ? j.data : []).slice(0, 2) });
     }
     if (body.mode === "create") {
-      // b950: creates orders in Scanovator through its API (people with the Delivery page). Up to 25 per call, 5 at a time.
+      // b950: creates orders in Scanovator through its API (people with the Delivery page). Up to 25 per call, one at a time (b955).
       // Same order_id again = Scanovator updates that order (no duplicate), so a retry is safe. Field names checked with test orders on 12/27:
       // fname/lname/street_address/unit/city/state/zip/phone/cell1/total_boxes/cases/notes/admin_notes/deliveryAt (YYYY-MM-DD)/picture_required/online_order_id + custom_fields.
       if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can create orders." });
@@ -953,17 +953,25 @@ Deno.serve(async (req) => {
       const results: any[] = new Array(list.length);
       const one = async (o: any, n: number) => {
         try {
-          const r = await fetch("https://api.scanovator.com/v2/orders/create", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...o }),
-          });
-          const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch (_) { /* text */ }
+          // b955: Scanovator answers "Too Many Attempts" (429) when orders come too fast: one at a time, and wait and try again on 429
+          let r: Response, t = "";
+          for (let tr = 0; ; tr++) {
+            r = await fetch("https://api.scanovator.com/v2/orders/create", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...o }),
+            });
+            t = await r.text();
+            if ((r.status !== 429 && !/too many attempts/i.test(t)) || tr >= 4) break;
+            const ra = Number(r.headers.get("retry-after")) || 0;
+            await new Promise((z) => setTimeout(z, Math.max(ra * 1000, 3000 * (tr + 1))));
+          }
+          let j: any = null; try { j = JSON.parse(t); } catch (_) { /* text */ }
           const ok = r.ok && j && (j.success === true || j.accepted === true);
           results[n] = { order_id: o.order_id, ok, status: r.status, message: j?.message || (ok ? "" : t.slice(0, 200)) };
         } catch (e) { results[n] = { order_id: o.order_id, ok: false, error: String((e as Error).message || e).slice(0, 200) }; }
       };
-      for (let k = 0; k < list.length; k += 5) await Promise.all(list.slice(k, k + 5).map((o: any, x: number) => one(o, k + x)));
+      for (let k = 0; k < list.length; k++) { await one(list[k], k); await new Promise((z) => setTimeout(z, 250)); }
       return json({ ok: true, results });
     }
 
