@@ -945,22 +945,25 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: r.status, message: j?.message, errors: j?.errors, data: (Array.isArray(j?.data) ? j.data : []).slice(0, 2) });
     }
     if (body.mode === "create") {
-      // Creates orders in Scanovator through its API (owner only). Used first for one clearly marked test order.
+      // b950: creates orders in Scanovator through its API (people with the Delivery page). Up to 25 per call, 5 at a time.
+      // Same order_id again = Scanovator updates that order (no duplicate), so a retry is safe. Field names checked with test orders on 12/27:
+      // fname/lname/street_address/unit/city/state/zip/phone/cell1/total_boxes/cases/notes/admin_notes/deliveryAt (YYYY-MM-DD)/picture_required/online_order_id + custom_fields.
+      if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can create orders." });
       const list = (Array.isArray(body.orders) ? body.orders : []).slice(0, 25);
-      const results: unknown[] = [];
-      for (const o of list) {
+      const results: any[] = new Array(list.length);
+      const one = async (o: any, n: number) => {
         try {
           const r = await fetch("https://api.scanovator.com/v2/orders/create", {
             method: "POST",
             headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...o }),
           });
-          const t = await r.text();
-          results.push({ order_id: o.order_id, status: r.status, body: t.slice(0, 600) });
-        } catch (e) {
-          results.push({ order_id: o.order_id, error: String((e as Error).message || e) });
-        }
-      }
+          const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch (_) { /* text */ }
+          const ok = r.ok && j && (j.success === true || j.accepted === true);
+          results[n] = { order_id: o.order_id, ok, status: r.status, message: j?.message || (ok ? "" : t.slice(0, 200)) };
+        } catch (e) { results[n] = { order_id: o.order_id, ok: false, error: String((e as Error).message || e).slice(0, 200) }; }
+      };
+      for (let k = 0; k < list.length; k += 5) await Promise.all(list.slice(k, k + 5).map((o: any, x: number) => one(o, k + x)));
       return json({ ok: true, results });
     }
 
