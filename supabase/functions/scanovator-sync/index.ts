@@ -859,7 +859,9 @@ Deno.serve(async (req) => {
       const xl = String(body.xlsx_b64 || ""), xlName = String(body.xlsx_name || "Labels.xlsx").replace(/[^A-Za-z0-9._ &-]/g, "_").slice(0, 80);
       if (!xl || xl.length > 6_000_000) return json({ ok: false, error: "The file is missing or too large." });
       const subject = String(body.subject || "Labels").slice(0, 200), text = String(body.text || "").slice(0, 8000);
-      const html = '<div style="font:14px Arial,sans-serif;color:#111;white-space:pre-wrap">' + text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]) + "</div>";
+      // b969 (owner): Outlook dropped the line breaks (white-space:pre-wrap). Same look as the satmarmeatai email: one block per paragraph, <br> inside.
+      const escH = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]);
+      const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">' + text.replace(/\r/g, "").split(/\n\s*\n/).map((p) => '<p style="margin:0 0 14px">' + escH(p).replace(/\n/g, "<br>") + "</p>").join("") + "</div>";
       if (!Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) return json({ ok: false, error: "The mailbox password is not set in Supabase (SMTP_USER / SMTP_PASS)." });
       try {
         const nm = (await import("npm:nodemailer@6.9.14")).default;
