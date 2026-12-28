@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b956">
+<meta name="build" content="b957">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5432,7 +5432,7 @@ const dvOid=(cid,d,l)=>("S"+String(d).replace(/-/g,"").slice(2)+"-"+String(cid).
 function dvApiOrder(o,cid,d,l){const n0=v=>v==null?"":v,cs=Number(o.Cases)||1,mn=String(o["case description"]||"").split(",").every(x=>/^MN/i.test(x.trim())),n=v=>n0(v);
  /* Middleton (MN) orders went to Scanovator without phone numbers and notes (the MN tabs had those columns blank) - same here */
  if(mn)o=Object.assign({},o,{"Notes ":""});   /* b952 (owner): MN may carry the phone */
- return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:1,notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
+ return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
   custom_fields:{"Total Family":n(o["Total Family"]),"Cases":cs,"case description":n(o["case description"]),"Notes 2":n(o["Notes 2"]),"Application ID":n(o["Application ID"]),"Mothers DOB":n(o["Mothers DOB"]),"Food Type":n(o["Food Type"]),"admin_notes":n(o.admin_notes),"Type food":n(o["Type food"]),"Company":n(o.Company),"#cin":n(o["#cin"]),"online_order_id":n(o.online_order_id)}}}
 function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);
   return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",u:String(o.AptNum||""),cd:String(o["case description"]||"")}};
