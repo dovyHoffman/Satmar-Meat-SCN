@@ -957,7 +957,6 @@ Deno.serve(async (req) => {
       for (let f = 0; ; f += 1000) { const { data, error } = await sb.from("delivery_sends").select("id,delivery_date,letters,line").eq("batch", batch).order("id").range(f, f + 999); if (error) return json({ ok: false, error: error.message }); rows.push(...(data || [])); if ((data || []).length < 1000) break; }
       if (!rows.length) return json({ ok: false, error: "This list has no saved rows." });
       const ms = parseInt(batch.slice(0, -4), 36), base = isNaN(ms) ? 0 : ms % 1e8;
-      const all = rows.map((r: any, i: number) => ({ ...r, oid: "7" + String(base).padStart(8, "0") + String(i + 1).padStart(4, "0") }));
       const getSt = async () => ((await sb.from("app_settings").select("value").eq("key", "delivery_api").maybeSingle()).data?.value || {}) as any;
       let cur = (await getSt())[batch] || {};
       if (body.start && cur.running && Date.now() - Date.parse(cur.beat || "1970") < 150000) return json({ ok: true, running: true });
@@ -965,7 +964,7 @@ Deno.serve(async (req) => {
       const fn = String(body.fn || cur.fn || "");
       const save = async (running: boolean) => {
         const st = await getSt();
-        st[batch] = { n: all.length, ok: [...okSet], fail: Object.keys(fail), errs: Object.values(fail).slice(0, 3), bad: bad.slice(0, 50), fn, at: new Date().toISOString(), beat: new Date().toISOString(), running, done: !running };
+        st[batch] = { v: v2 ? 2 : 1, n: all.length, ok: [...okSet], fail: Object.keys(fail), errs: Object.values(fail).slice(0, 3), bad: bad.slice(0, 50), fn, at: new Date().toISOString(), beat: new Date().toISOString(), running, done: !running };
         Object.keys(st).sort((a, b) => String(st[b].at || "").localeCompare(String(st[a].at || ""))).slice(60).forEach((k) => delete st[k]);
         await sb.from("app_settings").upsert({ key: "delivery_api", value: st, updated_at: new Date().toISOString() });
       };
@@ -977,6 +976,10 @@ Deno.serve(async (req) => {
         return { order_id: r.oid, online_order_id: n0(o.online_order_id), fname: n0(o["First Name"]), lname: n0(o["last name"]), street_address: n0(o["Street Address"]), unit: n0(o.AptNum), city: n0(o.City), state: n0(o.State), zip: n0(o.Zip), phone: n0(o.PHONE), cell1: n0(o.Cell1), total_boxes: cs, cases: cs, deliveryAt: r.delivery_date, picture_required: true, case_descriptions: L, notes: mn ? "" : n0(o["Notes "]), admin_notes: n0(o.admin_notes),
           custom_fields: { "Total Family": n0(o["Total Family"]), "Cases": cs, "case description": n0(o["case description"]), "Notes 2": n0(o["Notes 2"]), "Application ID": n0(o["Application ID"]), "Mothers DOB": n0(o["Mothers DOB"]), "Food Type": n0(o["Food Type"]), "admin_notes": n0(o.admin_notes), "Type food": n0(o["Type food"]), "Company": n0(o.Company), "#cin": n0(o["#cin"]), "online_order_id": n0(o.online_order_id) } };
       };
+      // b961 (owner): order numbers follow the address order (so Scanovator's list by order number is by address, then case description).
+      // Lists sent before b961 (E_12_28, MN_12_30) keep their numbers (row order), so a resend never makes second orders.
+      const v2 = !cur.n || cur.v === 2;
+      const all = (v2 ? rows.slice().sort(cmp) : rows).map((r: any, i: number) => ({ ...r, oid: "7" + String(base).padStart(8, "0") + String(i + 1).padStart(4, "0") }));
       const todo = all.filter((r) => !okSet.has(r.oid)).sort(cmp);
       const t0 = Date.now(); let k = 0;
       await save(true);
