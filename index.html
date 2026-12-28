@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b958">
+<meta name="build" content="b959">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5404,7 +5404,7 @@ async function loadSends1(days){
    (A lists split into A_BP_ and A_Upstate_ tabs, other lists one tab). The script only adds tabs; an existing name is never overwritten without asking. */
 const LABH=DCOLS.filter(k=>k!="online_order_id");
 const BPH=["last name","First Name","last name First Name Application ID #cin","Street Address","AptNum","City","State","Zip","PHONE","Cell1","Cases","case description","Total Family","Notes ","Delivery_at","Application ID","admin_notes","Food Type","Tracking Link","Picture","Type food","Company","#cin","Changes"];
-function dvSheetTabs(lines,fn){lines=(lines||[]).filter(Boolean);const bg=dvBgLine(lines[0]),C=dvHK(bg),H=bg?C.H:LABH,K=bg?C.K:LABH,out={labels:[{name:fn,header:H,rows:lines.map(o=>K.map(k=>o[k]))}],bp:[]};
+function dvSheetTabs(lines,fn){lines=(lines||[]).filter(Boolean).map(l=>({line:l})).sort(dvAddrCmp).map(x=>x.line);   /* b959 (owner): tabs sorted by address, then case description */const bg=dvBgLine(lines[0]),C=dvHK(bg),H=bg?C.H:LABH,K=bg?C.K:LABH,out={labels:[{name:fn,header:H,rows:lines.map(o=>K.map(k=>o[k]))}],bp:[]};
  if(!bg){const isB=o=>o.admin_notes=="BP",isU=o=>/^(Monsey|Monroe|Monsey\/Monroe)$/.test(String(o.admin_notes||"")),
   mk=o=>BPH.map(h=>h=="last name First Name Application ID #cin"?[o["last name"],o["First Name"],o["Application ID"],o["#cin"]].join(" "):(h=="Tracking Link"||h=="Picture"||h=="Changes")?"":o[h]),B=lines.filter(isB),U=lines.filter(isU);
   if(/^A_/i.test(fn)){const rest=fn.replace(/^A_/i,"");if(B.length)out.bp.push({name:"A_BP_"+rest,header:BPH,rows:B.map(mk)});if(U.length)out.bp.push({name:"A_Upstate_"+rest,header:BPH,rows:U.map(mk)})}
@@ -5428,11 +5428,13 @@ function dvSxHtml(key){const st=(DV.sx||{})[key];if(!st)return"";const nm={label
 function dvSxRetry(key,b,rep){const st=(DV.sx||{})[key];if(!st)return;if(rep&&!confirm("Write the tab again? The tab that is there now is renamed \"(old …)\", nothing is deleted."))return;dvSheetsRun(key,st.lines,st.fn,b,rep)}
 /* b958: case_descriptions = one letter per box (the label prints it, like the CSV upload). b950 (owner, Dec 27): Confirm creates the orders in Scanovator through its API (no CSV upload). Order number = list date + customer + boxes,
    so sending the same order again only updates it in Scanovator (checked with test orders), never a second order. BG (grocery) lists never go. */
+/* b959 (owner): short number order IDs like the CSV ones (barcode readable): 7 + 8 digits of the list's time + 4-digit row. Same list again = same numbers. */
+const dvNumOid=(key,i)=>{const ms=parseInt(String(key).slice(0,-4),36);const b=isNaN(ms)?Math.abs([...String(key)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)):ms;return "7"+String(b%1e8).padStart(8,"0")+String(i+1).padStart(4,"0")};
 const dvOid=(cid,d,l)=>("S"+String(d).replace(/-/g,"").slice(2)+"-"+String(cid).replace(/-/g,"").slice(0,10)+"-"+String(l).replace(/[^A-Za-z0-9]/g,"")).slice(0,40);
-function dvApiOrder(o,cid,d,l){const n0=v=>v==null?"":v,cs=Number(o.Cases)||1,mn=String(o["case description"]||"").split(",").every(x=>/^MN/i.test(x.trim())),n=v=>n0(v);
+function dvApiOrder(o,cid,d,l,oid){const n0=v=>v==null?"":v,cs=Number(o.Cases)||1,mn=String(o["case description"]||"").split(",").every(x=>/^MN/i.test(x.trim())),n=v=>n0(v);
  /* Middleton (MN) orders went to Scanovator without phone numbers and notes (the MN tabs had those columns blank) - same here */
  if(mn)o=Object.assign({},o,{"Notes ":""});   /* b952 (owner): MN may carry the phone */
- return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,case_descriptions:String(o["case description"]||"").split(",").map(x=>x.trim()).filter(Boolean),notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
+ return {order_id:oid||dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,case_descriptions:String(o["case description"]||"").split(",").map(x=>x.trim()).filter(Boolean),notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
   custom_fields:{"Total Family":n(o["Total Family"]),"Cases":cs,"case description":n(o["case description"]),"Notes 2":n(o["Notes 2"]),"Application ID":n(o["Application ID"]),"Mothers DOB":n(o["Mothers DOB"]),"Food Type":n(o["Food Type"]),"admin_notes":n(o.admin_notes),"Type food":n(o["Type food"]),"Company":n(o.Company),"#cin":n(o["#cin"]),"online_order_id":n(o.online_order_id)}}}
 function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);
   return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",u:String(o.AptNum||""),cd:String(o["case description"]||"")}};
@@ -5440,12 +5442,12 @@ function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Addre
 async function dvApiSave(key,A){try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);if(r.error)throw r.error;const v=(r.data&&r.data[0]&&r.data[0].value)||{};
   v[key]={n:A.total,fail:Object.keys(A.fail),bad:A.bad.slice(0,50),at:new Date().toISOString(),fn:A.fn,done:!A.busy};Object.keys(v).sort((a,b)=>(v[b].at||"").localeCompare(v[a].at||"")).slice(60).forEach(x=>delete v[x]);
   const u=await sb.from("app_settings").upsert({key:"delivery_api",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;A.saveErr=""}catch(e){A.saveErr="progress not saved: "+dberr(e)}}
-async function dvApiRun(key,recs,fn,retry){DV.ax=DV.ax||{};const old=DV.ax[key],oid=r=>dvOid(r.customer_id,r.delivery_date,r.letters);
+async function dvApiRun(key,recs,fn,retry){DV.ax=DV.ax||{};const old=DV.ax[key];recs.forEach((r,i)=>{if(!r.oid)r.oid=dvNumOid(key,i)});const oid=r=>r.oid;
  const A=DV.ax[key]=retry&&old?old:{fn:fn,total:recs.length,fail:{},bad:[],recs:recs};A.recs=recs;A.busy=1;A.err="";A.done=0;
  const todo=(retry?recs.filter(r=>A.fail[oid(r)]||!old):recs.slice()).sort(dvAddrCmp);   /* b953 (owner): sent to Scanovator sorted by address, then case description */
  todo.forEach(r=>{A.fail[oid(r)]=A.fail[oid(r)]||"not sent yet"});render();await dvApiSave(key,A);
  for(let i=0;i<todo.length;i+=25){const ch=todo.slice(i,i+25);
-  try{const j=await dvFnCall({mode:"create",orders:ch.map(r=>dvApiOrder(r.line||{},r.customer_id,r.delivery_date,r.letters))});
+  try{const j=await dvFnCall({mode:"create",orders:ch.map(r=>dvApiOrder(r.line||{},r.customer_id,r.delivery_date,r.letters,r.oid))});
    if(!j.ok||!Array.isArray(j.results))throw new Error(j.error||"no answer");
    j.results.forEach((x,n)=>{const r=ch[n],id=oid(r);if(x&&x.ok){delete A.fail[id];if(/bad address/i.test(String(x.message||""))){const o=r.line||{};A.bad.push((o["last name"]||"")+" "+(o["First Name"]||"")+", "+(o["Street Address"]||""))}}else A.fail[id]=(x&&(x.message||x.error))||"failed"})}
   catch(e){ch.forEach(r=>{A.fail[oid(r)]="not sent ("+String(e.message||e).slice(0,80)+")"});A.err=String(e.message||e)}
