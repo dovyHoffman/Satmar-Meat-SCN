@@ -57,6 +57,9 @@ const label = (iso: string | null) => {
 async function who(req: Request): Promise<{ ok: boolean; owner: boolean; customers: boolean; billing?: boolean; meat?: boolean; id?: string }> {
   const secret = Deno.env.get("SYNC_SECRET");
   if (secret && req.headers.get("x-sync-secret") === secret) return { ok: true, owner: true, customers: true, billing: true };
+  // b960: the server calling itself to go on sending a delivery list to Scanovator (key only in private_keys)
+  const ik = req.headers.get("x-internal-key");
+  if (ik) { const v = (await sb.from("private_keys").select("value").eq("name", "internal_key").maybeSingle()).data?.value; if (v && ik === v) return { ok: true, owner: true, customers: true, billing: true, delivery: true, internal: true } as any; return { ok: false, owner: false, customers: false }; }
   // b881: the scheduled "waiting for price" check (GitHub Actions) sends the private token from table meat_cron
   const ct = req.headers.get("x-meat-cron");
   if (ct) { const { data: r, error: e } = await sb.from("meat_cron").select("token").eq("id", 1).single(); if (r && r.token && r.token === ct.trim()) return { ok: true, owner: false, customers: false, meat: true, cron: true } as any; return { ok: false, owner: false, customers: false, why: e ? "cron read: " + e.message : "cron token does not match (" + ct.length + ")" } as any; }
@@ -944,6 +947,71 @@ Deno.serve(async (req) => {
       const j = await r.json().catch(() => ({}));
       return json({ ok: true, status: r.status, message: j?.message, errors: j?.errors, data: (Array.isArray(j?.data) ? j.data : []).slice(0, 2) });
     }
+    // ---- mode "apijob" (b960): sends a confirmed delivery list to Scanovator ON THE SERVER, so closing the page does not stop it.
+    //      Reads the list's saved lines (delivery_sends), sends one order at a time (sorted by address, then case description) for ~100 s,
+    //      saves progress in app_settings "delivery_api" and then calls itself to go on. Order numbers = same as the page made them. ----
+    if (body.mode === "apijob") {
+      if (!(me as any).delivery && !me.owner) return json({ ok: false, error: "Only people with the Delivery page can send lists." });
+      const batch = String(body.batch || ""); if (!/^[a-z0-9]{6,24}$/.test(batch)) return json({ ok: false, error: "Unknown list." });
+      const rows: any[] = [];
+      for (let f = 0; ; f += 1000) { const { data, error } = await sb.from("delivery_sends").select("id,delivery_date,letters,line").eq("batch", batch).order("id").range(f, f + 999); if (error) return json({ ok: false, error: error.message }); rows.push(...(data || [])); if ((data || []).length < 1000) break; }
+      if (!rows.length) return json({ ok: false, error: "This list has no saved rows." });
+      const ms = parseInt(batch.slice(0, -4), 36), base = isNaN(ms) ? 0 : ms % 1e8;
+      const all = rows.map((r: any, i: number) => ({ ...r, oid: "7" + String(base).padStart(8, "0") + String(i + 1).padStart(4, "0") }));
+      const getSt = async () => ((await sb.from("app_settings").select("value").eq("key", "delivery_api").maybeSingle()).data?.value || {}) as any;
+      let cur = (await getSt())[batch] || {};
+      if (body.start && cur.running && Date.now() - Date.parse(cur.beat || "1970") < 150000) return json({ ok: true, running: true });
+      const okSet = new Set<string>(cur.ok || []), fail: Record<string, string> = {}, bad: string[] = (body.start ? [] : (cur.bad || [])).slice(0, 200);
+      const fn = String(body.fn || cur.fn || "");
+      const save = async (running: boolean) => {
+        const st = await getSt();
+        st[batch] = { n: all.length, ok: [...okSet], fail: Object.keys(fail), errs: Object.values(fail).slice(0, 3), bad: bad.slice(0, 50), fn, at: new Date().toISOString(), beat: new Date().toISOString(), running, done: !running };
+        Object.keys(st).sort((a, b) => String(st[b].at || "").localeCompare(String(st[a].at || ""))).slice(60).forEach((k) => delete st[k]);
+        await sb.from("app_settings").upsert({ key: "delivery_api", value: st, updated_at: new Date().toISOString() });
+      };
+      const n0 = (v: any) => (v == null ? "" : v);
+      const street = (o: any) => { const st = String(o["Street Address"] || "").trim(), m = st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/); return { s: (m ? m[3] : st).toLowerCase().replace(/[.,#]/g, " ").replace(/\bstreet\b/g, "st").replace(/\bavenue\b/g, "ave").replace(/\bav\b/g, "ave").replace(/\broad\b/g, "rd").replace(/\bplace\b/g, "pl").replace(/\bboulevard\b/g, "blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g, "$1").replace(/\s+/g, " ").trim(), n: m ? +m[1] : 1e12, x: m ? m[2].toLowerCase() : "", u: String(o.AptNum || ""), cd: String(o["case description"] || "") }; };
+      const cmp = (a: any, b: any) => { const p = street(a.line || {}), q = street(b.line || {}); return p.s.localeCompare(q.s, undefined, { numeric: true }) || p.n - q.n || p.x.localeCompare(q.x) || p.u.localeCompare(q.u, undefined, { numeric: true }) || p.cd.localeCompare(q.cd, undefined, { numeric: true }); };
+      const order = (r: any) => {
+        const o = r.line || {}, cs = Number(o.Cases) || 1, L = String(o["case description"] || "").split(",").map((x: string) => x.trim()).filter(Boolean), mn = L.length > 0 && L.every((x: string) => /^MN/i.test(x));
+        return { order_id: r.oid, online_order_id: n0(o.online_order_id), fname: n0(o["First Name"]), lname: n0(o["last name"]), street_address: n0(o["Street Address"]), unit: n0(o.AptNum), city: n0(o.City), state: n0(o.State), zip: n0(o.Zip), phone: n0(o.PHONE), cell1: n0(o.Cell1), total_boxes: cs, cases: cs, deliveryAt: r.delivery_date, picture_required: true, case_descriptions: L, notes: mn ? "" : n0(o["Notes "]), admin_notes: n0(o.admin_notes),
+          custom_fields: { "Total Family": n0(o["Total Family"]), "Cases": cs, "case description": n0(o["case description"]), "Notes 2": n0(o["Notes 2"]), "Application ID": n0(o["Application ID"]), "Mothers DOB": n0(o["Mothers DOB"]), "Food Type": n0(o["Food Type"]), "admin_notes": n0(o.admin_notes), "Type food": n0(o["Type food"]), "Company": n0(o.Company), "#cin": n0(o["#cin"]), "online_order_id": n0(o.online_order_id) } };
+      };
+      const todo = all.filter((r) => !okSet.has(r.oid)).sort(cmp);
+      const t0 = Date.now(); let k = 0;
+      await save(true);
+      for (const r of todo) {
+        if (Date.now() - t0 > 95000) break;
+        let ok = false, msg = "";
+        try {
+          for (let tr = 0; ; tr++) {
+            const res = await fetch("https://api.scanovator.com/v2/orders/create", { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("SCANOVATOR_TOKEN"), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ store_id: STORE_ID, store_code: STORE_CODE, ...order(r) }) });
+            const t = await res.text();
+            if ((res.status === 429 || /too many attempts/i.test(t)) && tr < 4) { await new Promise((z) => setTimeout(z, Math.max((Number(res.headers.get("retry-after")) || 0) * 1000, 3000 * (tr + 1)))); continue; }
+            let j: any = null; try { j = JSON.parse(t); } catch (_) { /* text */ }
+            ok = res.ok && j && (j.success === true || j.accepted === true); msg = j?.message || (ok ? "" : t.slice(0, 160));
+            break;
+          }
+        } catch (e) { msg = String((e as Error).message || e).slice(0, 160); }
+        if (ok) { okSet.add(r.oid); delete fail[r.oid]; if (/bad address/i.test(msg)) { const o = r.line || {}; bad.push(String(o["last name"] || "") + " " + String(o["First Name"] || "") + ", " + String(o["Street Address"] || "")); } }
+        else fail[r.oid] = msg || "failed";
+        if (++k % 25 === 0) await save(true);
+        await new Promise((z) => setTimeout(z, 250));
+      }
+      const left = all.filter((r) => !okSet.has(r.oid) && !fail[r.oid]).length;
+      if (left > 0) {
+        await save(true);
+        let ikey = (await sb.from("private_keys").select("value").eq("name", "internal_key").maybeSingle()).data?.value as string | undefined;
+        if (!ikey) { ikey = Array.from(crypto.getRandomValues(new Uint8Array(24))).map((b) => b.toString(16).padStart(2, "0")).join(""); await sb.from("private_keys").upsert({ name: "internal_key", value: ikey, updated_at: new Date().toISOString() }); }
+        const next = fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/scanovator-sync", { method: "POST", headers: { "content-type": "application/json", "x-internal-key": ikey }, body: JSON.stringify({ mode: "apijob", batch, fn }) }).catch(() => {});
+        // @ts-ignore EdgeRuntime is provided by Supabase
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(next); else await next;
+        return json({ ok: true, more: true, sent: okSet.size, n: all.length });
+      }
+      await save(false);
+      return json({ ok: true, done: true, sent: okSet.size, n: all.length, failed: Object.keys(fail).length });
+    }
+
     if (body.mode === "create") {
       // b950: creates orders in Scanovator through its API (people with the Delivery page). Up to 25 per call, one at a time (b955).
       // Same order_id again = Scanovator updates that order (no duplicate), so a retry is safe. Field names checked with test orders on 12/27:

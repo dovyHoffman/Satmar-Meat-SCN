@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b959">
+<meta name="build" content="b960">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5439,32 +5439,29 @@ function dvApiOrder(o,cid,d,l,oid){const n0=v=>v==null?"":v,cs=Number(o.Cases)||
 function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);
   return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",u:String(o.AptNum||""),cd:String(o["case description"]||"")}};
  const p=k(a),q=k(b);return p.s.localeCompare(q.s,undefined,{numeric:true})||p.n-q.n||p.x.localeCompare(q.x)||p.u.localeCompare(q.u,undefined,{numeric:true})||p.cd.localeCompare(q.cd,undefined,{numeric:true})}
-async function dvApiSave(key,A){try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);if(r.error)throw r.error;const v=(r.data&&r.data[0]&&r.data[0].value)||{};
-  v[key]={n:A.total,fail:Object.keys(A.fail),bad:A.bad.slice(0,50),at:new Date().toISOString(),fn:A.fn,done:!A.busy};Object.keys(v).sort((a,b)=>(v[b].at||"").localeCompare(v[a].at||"")).slice(60).forEach(x=>delete v[x]);
-  const u=await sb.from("app_settings").upsert({key:"delivery_api",value:v,updated_at:new Date().toISOString()});if(u.error)throw u.error;A.saveErr=""}catch(e){A.saveErr="progress not saved: "+dberr(e)}}
-async function dvApiRun(key,recs,fn,retry){DV.ax=DV.ax||{};const old=DV.ax[key];recs.forEach((r,i)=>{if(!r.oid)r.oid=dvNumOid(key,i)});const oid=r=>r.oid;
- const A=DV.ax[key]=retry&&old?old:{fn:fn,total:recs.length,fail:{},bad:[],recs:recs};A.recs=recs;A.busy=1;A.err="";A.done=0;
- const todo=(retry?recs.filter(r=>A.fail[oid(r)]||!old):recs.slice()).sort(dvAddrCmp);   /* b953 (owner): sent to Scanovator sorted by address, then case description */
- todo.forEach(r=>{A.fail[oid(r)]=A.fail[oid(r)]||"not sent yet"});render();await dvApiSave(key,A);
- for(let i=0;i<todo.length;i+=25){const ch=todo.slice(i,i+25);
-  try{const j=await dvFnCall({mode:"create",orders:ch.map(r=>dvApiOrder(r.line||{},r.customer_id,r.delivery_date,r.letters,r.oid))});
-   if(!j.ok||!Array.isArray(j.results))throw new Error(j.error||"no answer");
-   j.results.forEach((x,n)=>{const r=ch[n],id=oid(r);if(x&&x.ok){delete A.fail[id];if(/bad address/i.test(String(x.message||""))){const o=r.line||{};A.bad.push((o["last name"]||"")+" "+(o["First Name"]||"")+", "+(o["Street Address"]||""))}}else A.fail[id]=(x&&(x.message||x.error))||"failed"})}
-  catch(e){ch.forEach(r=>{A.fail[oid(r)]="not sent ("+String(e.message||e).slice(0,80)+")"});A.err=String(e.message||e)}
-  A.done=Math.min(todo.length,i+25);render();await dvApiSave(key,A)}
- A.busy=0;await dvApiSave(key,A);const nf=Object.keys(A.fail).length;
- try{LG("Delivery","Scanovator",fn,(A.total-nf)+" of "+A.total+" orders created"+(nf?", "+nf+" not created":""))}catch(e){}render()}
-function dvAxHtml(key){const A=(DV.ax||{})[key];if(!A)return"";const nf=Object.keys(A.fail).length,k=JSON.stringify(key).replace(/"/g,"&quot;");
- if(A.busy)return `<div class="note" style="margin:6px 0">Scanovator: sending orders… ${(A.done||0).toLocaleString()} of ${(A.recs?A.recs.length:A.total).toLocaleString()} (keep this page open)</div>`;
- return `<div class="note" style="margin:6px 0">${nf?`<span class="err">Scanovator: ${(A.total-nf).toLocaleString()} of ${A.total.toLocaleString()} orders created, ${nf} NOT created (${esc(Object.values(A.fail)[0]||"")}).</span> <button onclick="dvApiRun(${k},DV.ax[${k}].recs,DV.ax[${k}].fn,1)">Send the missing ones</button>`:`<span style="color:var(--ok)">Scanovator ✓ ${A.total.toLocaleString()} orders created</span>`}${A.bad.length?`<br><span style="color:#b54708">Scanovator says bad address for ${A.bad.length}: ${esc(A.bad.slice(0,8).join(" · "))}${A.bad.length>8?" …":""} (fix them in Scanovator before routing)</span>`:""}${A.saveErr?` <span class="err">${esc(A.saveErr)}</span>`:""}</div>`}
-/* Previous deliveries: a list that was sent with the API and has orders not created gets "Send the missing ones" (built from the saved lines).
-   Lists from before b950 went in by CSV with other order numbers, so they never get this button (it would make every order twice). */
-async function dvApiPrev(cur){DV.apiPrev=DV.apiPrev||{};if(DV.apiPrev._l)return;DV.apiPrev._l=1;try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);DV.apiPrev.v=(r.data&&r.data[0]&&r.data[0].value)||{}}catch(e){DV.apiPrev.v={}}render()}
-function dvApiPrevHtml(cur){if(!DV.apiPrev||!DV.apiPrev.v){setTimeout(()=>dvApiPrev(cur),0);return""}const e=DV.apiPrev.v[cur.bk];if(!e||(DV.ax||{})[cur.bk])return dvAxHtml(cur.bk);
- if(!e.fail||!e.fail.length)return `<span class="note" style="color:var(--ok)">Scanovator ✓ ${e.n} orders</span>`;
- return `<span class="err">Scanovator: ${e.fail.length} of ${e.n} orders not created.</span> <button onclick="dvApiPrevSend('${esc(cur.k).replace(/'/g,"\\'")}')">Send the missing ones</button>`}
-async function dvApiPrevSend(k){const t=dvAllTabs().find(x=>x.k==k);if(!t)return;const e=DV.apiPrev.v[t.bk];const rows=(DV.tabRows||{})[t.bk];if(!rows){S.err="Open the list again in a moment (still loading).";render();return}
- const recs=rows.map(r=>({customer_id:r.customer_id,delivery_date:r.delivery_date,letters:r.letters,line:r.line}));DV.ax=DV.ax||{};DV.ax[t.bk]={fn:e.fn,total:e.n,fail:Object.fromEntries(e.fail.map(x=>[x,"not created"])),bad:[],recs:recs};dvApiRun(t.bk,recs,e.fn,1)}
+/* b960 (owner): the list is sent to Scanovator ON THE SERVER (closing the page or the computer does not stop it).
+   The page only starts it and shows the progress the server saves in app_settings "delivery_api". */
+async function dvApiRun(key,recs,fn){DV.ax=DV.ax||{};const A=DV.ax[key]={fn:fn,total:recs?recs.length:(DV.ax[key]&&DV.ax[key].total)||0,okN:0,failN:0,bad:[],busy:1,err:""};render();
+ try{const j=await dvFnCall({mode:"apijob",batch:key,fn:fn,start:true});if(!j.ok)throw new Error(j.error||"not started")}catch(e){A.err=String(e.message||e);A.busy=0;render();return}
+ try{LG("Delivery","Scanovator",fn,"sending started on the server")}catch(e){}dvApiPoll(key)}
+async function dvApiPoll(key){if((DV.axPoll=DV.axPoll||{})[key])return;DV.axPoll[key]=1;const A=DV.ax[key];
+ for(let i=0;i<400;i++){await new Promise(r=>setTimeout(r,4000));let e=null;try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);e=r.data&&r.data[0]&&r.data[0].value&&r.data[0].value[key]}catch(x){}
+  if(e){A.total=e.n||A.total;A.okN=(e.ok||[]).length;A.failN=(e.fail||[]).length;A.errs=e.errs||[];A.bad=e.bad||[];A.busy=!!e.running;if(DV.apiPrev&&DV.apiPrev.v)DV.apiPrev.v[key]=e;render();
+   if(!e.running){try{LG("Delivery","Scanovator",A.fn||e.fn||"",A.okN+" of "+A.total+" orders created")}catch(x){}break}
+   if(Date.now()-Date.parse(e.beat||0)>200000){A.busy=0;A.stalled=1;render();break}}}
+ DV.axPoll[key]=0}
+function dvAxHtml(key){const A=(DV.ax||{})[key];if(!A)return"";const miss=Math.max(0,(A.total||0)-(A.okN||0)),k=JSON.stringify(key).replace(/"/g,"&quot;");
+ if(A.err)return `<div class="note" style="margin:6px 0"><span class="err">Scanovator: ${esc(A.err)}</span> <button onclick="dvApiRun(${k},null,DV.ax[${k}].fn)">Try again</button></div>`;
+ if(A.busy)return `<div class="note" style="margin:6px 0">Scanovator: sending on the server… ${(A.okN||0).toLocaleString()} of ${(A.total||0).toLocaleString()} (you can close this page, it goes on)</div>`;
+ return `<div class="note" style="margin:6px 0">${miss?`<span class="err">Scanovator: ${(A.okN||0).toLocaleString()} of ${(A.total||0).toLocaleString()} orders created, ${miss} NOT created${A.errs&&A.errs[0]?" ("+esc(A.errs[0])+")":""}.</span> <button onclick="dvApiRun(${k},null,DV.ax[${k}].fn)">Send the missing ones</button>`:`<span style="color:var(--ok)">Scanovator ✓ ${(A.total||0).toLocaleString()} orders created</span>`}${A.bad&&A.bad.length?`<br><span style="color:#b54708">Scanovator says bad address for ${A.bad.length}: ${esc(A.bad.slice(0,8).join(" · "))}${A.bad.length>8?" …":""} (fix them in Scanovator before routing)</span>`:""}</div>`}
+/* Previous deliveries: lists sent through the API show their Scanovator status; missing orders can be sent again (same order numbers, never twice).
+   Lists from before b950 went in by CSV with other order numbers, so they never get this button. */
+async function dvApiPrev(){DV.apiPrev=DV.apiPrev||{};if(DV.apiPrev._l)return;DV.apiPrev._l=1;try{const r=await sb.from("app_settings").select("value").eq("key","delivery_api").limit(1);DV.apiPrev.v=(r.data&&r.data[0]&&r.data[0].value)||{}}catch(e){DV.apiPrev.v={}}render()}
+function dvApiPrevHtml(cur){if((DV.ax||{})[cur.bk])return dvAxHtml(cur.bk);if(!DV.apiPrev||!DV.apiPrev.v){setTimeout(dvApiPrev,0);return""}const e=DV.apiPrev.v[cur.bk];if(!e)return"";
+ const miss=e.ok?Math.max(0,e.n-e.ok.length):(e.fail||[]).length,k=JSON.stringify(cur.bk).replace(/"/g,"&quot;"),f=JSON.stringify(e.fn||cur.name||"").replace(/"/g,"&quot;");
+ if(e.running){DV.ax=DV.ax||{};DV.ax[cur.bk]={fn:e.fn,total:e.n,okN:(e.ok||[]).length,bad:e.bad||[],busy:1};setTimeout(()=>dvApiPoll(cur.bk),0);return dvAxHtml(cur.bk)}
+ if(!miss)return `<span class="note" style="color:var(--ok)">Scanovator ✓ ${e.n} orders</span>`;
+ return `<span class="err">Scanovator: ${miss} of ${e.n} orders not created.</span> <button onclick="dvApiRun(${k},null,${f})">Send the missing ones</button>`}
 function dvMode(m){if(DV.busy)return;DV.mode=m;DV.off={};DV.pg=0;DV.ask=null;DV.done=null;render()}
 /* Grocery email (b948): same as the owner's Monday email to Bedross, sent from meals@ only when Send is pressed. Addresses are kept in app_settings "grocery_mail". */
 const GM_DEF={to:["brg11211@gmail.com","sales@bedrossgrocery.com"],cc:["dov@satmarmeat.com"]};
