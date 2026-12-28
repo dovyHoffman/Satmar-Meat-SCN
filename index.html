@@ -207,9 +207,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b962">
+<meta name="build" content="b963">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b963;shipping:b963;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6117,6 +6117,7 @@ function mbSpec(aid){
 function mbEdit(iid,aid){
  const src=iid?MB.inv.find(i=>i.id==iid):null;
  const E=src?{id:src.id,account_id:src.account_id,status:src.status,inv_no:src.inv_no,deliver_on:src.deliver_on||mbToday(),note:src.note||"",lines:JSON.parse(JSON.stringify(src.lines||[])),voided:src.voided,source:src.source}:{id:null,account_id:aid||null,status:"order",deliver_on:mbToday(),note:"",lines:[],voided:false,source:"office"};
+ E._at=src?src.updated_at:null;E._k=src?mbKey(src):null; /* b963: save only if nobody changed it since it was opened */
  const shp=src&&src.status=="order"&&(src.ship||[]).length>0; /* b892: part delivered: sent weights are read-only here, Shipping finishes it */
  E.lines.forEach(l=>{if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l.misc&&!shp){l.boxes=Array.isArray(l.boxes)&&l.boxes.length?l.boxes:[null];return}if(mbNoW(l)){l.boxes=[];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!l.misc)l.ou=l.ou||o.u}}return}if(shp){l.boxes=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];return}if(!Array.isArray(l.boxes)||!l.boxes.length)l.boxes=Number(l.lb)>0?[Number(l.lb)]:[null];if(!(Number(l.oq)>0)){const o=mbOQ(l);if(o){l.oq=o.q;if(!mbNoUnit(l))l.ou=o.u}}});
  const syncLb=l=>{const b=l.boxes.filter(w=>Number(w)>0);l.lb=b.length?mbR(b.reduce((t,w)=>t+Number(w),0)):null};
@@ -6201,9 +6202,9 @@ function mbEdit(iid,aid){
    if(toHold)Object.assign(row,{status:"hold",held_at:new Date().toISOString(),hold_mail:{}});
    else if(done){mbMsg("me_msg","Taking the next invoice number…");const nr=await sb.rpc("meat_next_inv_no");if(nr.error)throw nr.error;Object.assign(row,{status:"sent",inv_no:String(nr.data),inv_date:mbToday()})}
    mbMsg("me_msg","Saving…");
-   const q=E.id?await sb.from("meat_invoices").update(row).eq("id",E.id).select().single():await sb.from("meat_invoices").insert(Object.assign(row,{source:E.source||"office"})).select().single();
+   const q=E.id?await mbUpdFresh(row,E.id,E._at,E._k):await sb.from("meat_invoices").insert(Object.assign(row,{source:E.source||"office"})).select().single();
    if(q.error){if(done)throw new Error(dberr(q.error)+" · Invoice number "+row.inv_no+" was taken; tell the office so QuickBooks skips it.");throw q.error}
-   mbPut(q.data);
+   mbPut(q.data);E._at=q.data.updated_at;E._k=mbKey(q.data);
    if(toHold){d.remove();render();mbHeld(q.data);return}
    if(done){d.remove();render();mbAfter(q.data);return}
    if(sent){render();if(await uiConfirm("Saved ✓\nEmail the corrected invoice #"+q.data.inv_no+" again?",{danger:false})){const r=await mbSend(q.data);mbMsg("me_msg",r.ok?"Saved and sent ✓":r.error,!r.ok)}else mbMsg("me_msg","Saved ✓");btns.forEach(b=>b.disabled=false);return}
@@ -6251,10 +6252,14 @@ async function mbSharePdf(doc,name){const blob=doc.output("blob"),f=new File([bl
 async function mbHead(doc,title,no,date){const lg=await invLogoData();let hx=40;if(lg.u){const h=54,w=h*lg.w/lg.h;try{doc.addImage(lg.u,"PNG",40,36,w,h);hx=40+w+12}catch(e){}}
  doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text(title,hx,62);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(100);doc.text((no?"No. "+no+"   ":"")+"Date: "+date,hx,78);
  const BR=brandOf("");doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(BR.name,572,50,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(9);BR.lines.forEach((t,i)=>doc.text(t,572,63+i*12,{align:"right"}))}
+const mbBillA=a=>[a.addr,a.apt].filter(Boolean).join(", ")||a.ship_addr||"",mbShipA=a=>a.ship_addr||[a.addr,a.apt].filter(Boolean).join(", ");
+/* b963: invoice: Bill to (bill address, or the ship address when none) and Ship to side by side */
+function mbTo2(doc,a,y){const col=(x,lbl,adr,ph)=>{doc.setTextColor(100);doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text(lbl,x,y);doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(doc.splitTextToSize(a.name,250)[0],x,y+17);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=[].concat(adr?doc.splitTextToSize(adr,250):[],ph?[mbPh(a.phone)]:[]);L.forEach((t,i)=>doc.text(t,x,y+31+i*13));return y+31+L.length*13};
+ return Math.max(col(40,"Bill to",mbBillA(a),!!a.phone),col(320,"Ship to",mbShipA(a),false))}
 function mbTo(doc,a,y,lbl){doc.setTextColor(100);doc.setFontSize(8.5);doc.text(lbl,40,y);doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(a.name,40,y+17);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=[[a.addr,a.apt].filter(Boolean).join(", "),a.phone?mbPh(a.phone):""].filter(Boolean);L.forEach((t,i)=>doc.text(t,40,y+31+i*13));return y+31+L.length*13}
 async function mbInvPdf(iv){
  await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(iv.account_id);
- await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo(doc,a,122,"Bill to")+20;
+ await mbHead(doc,"Invoice",iv.inv_no,mbFD(iv.inv_date));let y=mbTo2(doc,a,122)+20;
  const cx=[40,300,380,462,572],row=(c,yy,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.text(c[0],cx[0]+6,yy);doc.text(c[1],cx[2]-8,yy,{align:"right"});doc.text(c[2],cx[3]-8,yy,{align:"right"});doc.text(c[3],cx[4]-8,yy,{align:"right"})};
  doc.setFillColor("#f6f6f6");doc.rect(40,y,532,22,"F");doc.setFontSize(8.5);doc.setTextColor(85);row(["ITEM","QTY","PRICE","AMOUNT"],y+14,true);y+=22;doc.setTextColor(17);doc.setFontSize(10);doc.setDrawColor(221);doc.setLineWidth(.6);
  (iv.lines||[]).forEach(l=>{if(y>700){doc.addPage();y=50}row([mbNameTxt(l)+(l.ord&&!l.misc&&!mbNoW(l)?"  ("+l.ord+")":"")+(mbBoxes(l).length>1?"  · "+mbBoxes(l).length+" boxes":""),mbQtyTxt(l),mbPriceTxt(l),"$"+inM2(mbLineGross(l))],y+16);
@@ -6284,6 +6289,12 @@ async function mbPod(id,n){const i=MB.inv.find(x=>x.id==id);if(!i||!i.pod_key)re
 /* b935: on the invoice page: 📷 View photo for each delivery that has one, 📷 Add photo where none yet */
 function mbPodBtns(i){if(!i||i.voided||!i.pod_key)return "";const D=(i.ship||[]).length?i.ship.slice().sort((a,b)=>a.n-b.n):[{n:0}],many=D.length>1;
  return D.map(x=>x.pod&&x.pod.path?`<button onclick="mbPodGallery(${i.id},${x.n})">📷 View photo${many?" · delivery "+x.n:""}</button>`:`<button onclick="mbPod(${i.id},${x.n||0})">📷 Add photo${many?" · delivery "+x.n:""}</button>`).join("")}
+const mbKey=i=>JSON.stringify([i.status,i.account_id,i.inv_no||"",i.lines||[],!!i.voided]);
+async function mbUpdFresh(row,id,at,k0,again){let q=sb.from("meat_invoices").update(row).eq("id",id);if(at)q=q.eq("updated_at",at);const r=await q.select();if(r.error)return {error:r.error};
+ if(!(r.data||[]).length){const f=await sb.from("meat_invoices").select().eq("id",id).single();
+  /* only a delivery photo / delivered mark changed meanwhile (same items, same status): that is fine, save */
+  if(!f.error&&k0&&!again&&mbKey(f.data)==k0)return mbUpdFresh(row,id,f.data.updated_at,k0,true);
+  if(!f.error)mbPut(f.data);throw new Error("Shipping or someone else changed this after you opened it, so it was NOT saved. Close it and open it again to see the new version.")}return {data:r.data[0]}}
 async function mbPodView(path){const w=window.open("","_blank");try{const r=await sb.storage.from("meat-pod").createSignedUrl(path,3600);if(r.error)throw r.error;if(w)w.location=r.data.signedUrl;else location.href=r.data.signedUrl}catch(e){if(w)w.close();alert("The photo could not be opened: "+(e.message||e))}}
 /* b909: an invoice made for the wrong customer: move it (same number). Prices: the new customer's custom price where they have one.
    The new customer gets the invoice; the first customer gets a short "sent by mistake" email. Not allowed once a payment is on it. */
@@ -6309,7 +6320,7 @@ async function mbMoveInv(id){const iv=MB.inv.find(x=>x.id==id);if(!iv||iv.status
 async function mbMailRaw(to,cc,subject,html,text){if(!to.length)return {ok:false,error:"no email"};try{const go=async()=>{const {data:ss}=await sb.auth.getSession();return fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+(ss&&ss.session&&ss.session.access_token),apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"sendmeat",invoice_id:null,inv_no:"",to,cc,subject,html,text,pdf_b64:"",filename:"x.pdf"})})};let r=await go();if(r.status==403){try{await sb.auth.refreshSession()}catch(e){}r=await go()}const j=await r.json().catch(()=>({}));return j.ok?{ok:true}:{ok:false,error:j.error||("error "+r.status)}}catch(e){return {ok:false,error:String(e.message||e)}}}
 /* b918: account balance on every invoice (PDF + email): Current / 30 / 60 / 90 / 120+ (only those with money), total balance, last payment */
 function mbBalInfo(aid){const g=mbAging(aid),b=mbBal(aid),P=(MB.pay||[]).filter(p=>p.account_id==aid&&!p.voided).sort((x,z)=>String(z.paid_on).localeCompare(String(x.paid_on))||z.id-x.id)[0];return {cols:MB_AGE.filter(k=>Math.abs(g[k[0]])>0.004).map(k=>[k[0],k[1],g[k[0]]]),bal:b,last:P?{on:P.paid_on,amt:Number(P.amount)}:null}}
-function mbBalBlock(doc,iv,y){const B=mbBalInfo(iv.account_id);y+=34;if(y>650){doc.addPage();y=60}const h=74;doc.setDrawColor(200);doc.setFillColor("#f8f9fb");doc.roundedRect(40,y,532,h,6,6,"FD");
+function mbBalBlock(doc,iv,y){const B=mbBalInfo(iv.account_id);if(y+34>662){doc.addPage()}y=662; /* b963: always at the bottom of the page */const h=74;doc.setDrawColor(200);doc.setFillColor("#f8f9fb");doc.roundedRect(40,y,532,h,6,6,"FD");
  doc.setTextColor(85);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text("ACCOUNT BALANCE",52,y+16);const all=B.cols.concat([["tot","Total balance",B.bal]]),w=(532-24)/all.length;
  all.forEach((k,j)=>{const x=52+j*w,late=k[0]!="cur"&&k[0]!="tot";doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(100);doc.text(k[1],x,y+33);doc.setFont("helvetica","bold");doc.setFontSize(k[0]=="tot"?13:11);if(late)doc.setTextColor(180,35,24);else doc.setTextColor(17);doc.text("$"+inM2(k[2]),x,y+49)});
  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(85);doc.text(B.last?"Last payment: "+mbFD(B.last.on)+" · $"+inM2(B.last.amt):"Last payment: none yet",52,y+66);doc.setTextColor(17);return y+h}
@@ -6327,7 +6338,7 @@ function mbSlipHtml(iv){
  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery slip ${E(iv.inv_no||"")}</title><style>body{font:16px Arial,sans-serif;color:#111;margin:24px;max-width:720px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px}.hd img{height:56px}.hd h1{margin:0;font-size:26px}.mut{color:#666;font-size:13px}.to{margin:16px 0}.to b{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}th{text-align:left;font-size:12px;color:#555;border-bottom:2px solid #111;padding:8px}td{padding:12px 8px;border-bottom:1px solid #ccc;font-size:18px}td.r,th.r{text-align:right}.nt{color:#b42318;font-weight:700;margin:8px 0}.bx{font-size:14px;color:#444;margin-top:4px}.sig{margin-top:56px;border-top:1px solid #111;width:280px;padding-top:4px;font-size:13px}.bar{margin:0 0 16px}.bar button{font:16px Arial;padding:12px 22px;border-radius:10px;border:1px solid #888;background:#fff}@page{size:letter;margin:0}@media print{.bar{display:none}body{margin:0;padding:0.5in;max-width:none}}</style></head><body>
  <div class="bar"><button onclick="print()">Print</button></div>
  <div class="hd"><img src="${E(LOGO)}" alt=""><div style="flex:1"><h1>Delivery slip${iv.dno?" · Delivery "+E(iv.dno):""}</h1><div class="mut">${iv.inv_no?"No. "+E(iv.inv_no)+" · ":""}${E(mbFD(iv.deliver_on||iv.inv_date||mbToday()))}</div></div>${mbPodUrl(iv)?`<div style="text-align:center"><div id="qr" style="width:110px;height:110px"></div><div class="mut" style="font-size:10px">Driver: scan for<br>delivery photo</div></div>`:""}</div>
- <div class="to" style="display:flex;gap:28px;flex-wrap:wrap">${mbAddrSame(a)?`<div><div class="mut">Billing &amp; delivery</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div>`:`<div><div class="mut">Bill to</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div><div><div class="mut">Deliver to</div><b>${E(a.name)}</b><div>${E(a.ship_addr)}</div></div>`}</div>${nt?`<div class="nt">Note: ${E(nt)}</div>`:""}
+ <div class="to" style="display:flex;gap:28px;flex-wrap:wrap">${mbAddrSame(a)||!a.ship_addr||!(a.addr||"").trim()?`<div><div class="mut">Billing &amp; delivery</div><b>${E(a.name)}</b><div>${E(mbBillA(a))}</div><div>${E(mbPh(a.phone))}</div></div>`:`<div><div class="mut">Bill to</div><b>${E(a.name)}</b><div>${E([a.addr,a.apt].filter(Boolean).join(", "))}</div><div>${E(mbPh(a.phone))}</div></div><div><div class="mut">Deliver to</div><b>${E(a.name)}</b><div>${E(a.ship_addr)}</div></div>`}</div>${nt?`<div class="nt">Note: ${E(nt)}</div>`:""}
  <table><tr><th>Item</th><th>Order</th><th class="r">Sent</th><th class="r">LB</th></tr>${(iv.lines||[]).map(l=>`<tr><td><b>${E(mbNameTxt(l))}</b>${mbBoxTxt(l)?`<div class="bx">${E(mbBoxTxt(l))}</div>`:""}</td><td>${E(l.ord||"")}</td><td class="r">${mbIsCnt(l)?E(mbOQTxt({q:mbMiscQ(l),u:l.ou||"case"})):mbBoxes(l).length?mbBoxes(l).length+" box"+(mbBoxes(l).length==1?"":"es"):""}</td><td class="r">${mbNoW(l)||l.lb==null?"":E(inM2(l.lb))}</td></tr>`).join("")}</table>
  ${(iv.missing||[]).length?`<div class="nt" style="margin-top:14px">Still missing (comes later): ${E(iv.missing.join("; "))}</div>`:""}${(iv.bo||[]).length?`<div class="nt" style="margin-top:14px">Back order (comes later): ${E(iv.bo.join("; "))}</div>`:""}${(iv.cancel||[]).length?`<div class="nt" style="margin-top:14px">Not delivered: ${E(iv.cancel.join("; "))}</div>`:""}
  <div class="sig">Received by</div>${mbPodUrl(iv)?`<script src="${QRLIB}"><\/script><script>try{var q=qrcode(0,"M");q.addData(${JSON.stringify(mbPodUrl(iv)).replace(/</g,"\\u003c")});q.make();var c=Math.floor(110/q.getModuleCount());document.getElementById("qr").innerHTML=q.createSvgTag({cellSize:c,margin:0})}catch(e){}<\/script>`:""}<script>addEventListener("load",function(){setTimeout(function(){try{print()}catch(e){}},400)})<\/script></body></html>`}
@@ -6381,7 +6392,7 @@ function vShipPage(){
 function mbAddrSame(a){const s=String(a.ship_addr||"").trim();return !s||s.toLowerCase()==[a.addr,a.apt].filter(Boolean).join(", ").toLowerCase()}
 function mbShipOpen(iid){
  const src=MB.inv.find(i=>i.id==iid);if(!src)return;
- const E={id:src.id,lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
+ const E={id:src.id,_at:src.updated_at,_k:mbKey(src),lines:JSON.parse(JSON.stringify(src.lines||[])),ship:JSON.parse(JSON.stringify(src.ship||[]))};
  E.lines.forEach(l=>{const c0=mbShipChk(l,[],0);l._done=(c0.sent.length>0||c0.sc>0)&&(c0.o?!c0.short:true);if(mbPerPc(l)){l.per="pc";if(!l.ou)l.ou="pcs"}if(l._done){l.boxes=[];l.nc=null;return}if(mbNoW(l)){l.boxes=[];return}if(l.misc&&l.ou!="case"){const bm=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];l.boxes=bm.length?bm:[null];return}let b=Array.isArray(l.boxes)?l.boxes.filter(w=>Number(w)>0).map(Number):[];
   if(!b.length){const o=mbOQ(l),left=o&&o.u=="case"&&!mbNoUnit(l)?Math.max(0,o.q-mbSent(l).length):0;l.boxes=left?Array(Math.min(left,60)).fill(null):[null]}else l.boxes=b});
  const cntBox=(l,i,c)=>{if(!c.cnt)return "";const u=(c.o||{}).u||l.ou||"case",left=c.o?mbR(c.o.q-c.sc):0;return `<div class="mbf" style="margin:6px 0"><label>${l.misc?"How many sending now":"Pieces sending now"} (${u=="lb"?"LB":u=="pcs"?"pcs":"cases"})${!mbNoW(l)&&u=="pcs"?` <span style="font-weight:400">· empty = all ${left>0?left:""}</span>`:""}<input data-c="${i}" inputmode="decimal" value="${l.nc==null?"":esc(l.nc)}" placeholder="${left>0?"ordered "+left:""}" style="font-size:18px;padding:9px 8px"></label></div>`};
@@ -6412,7 +6423,7 @@ function mbShipOpen(iid){
  const cleanLines=()=>E.lines.map(l=>{const cur=l.boxes.filter(w=>Number(w)>0).map(Number);return Object.assign({},l,{boxes:cur,lb:cur.length?mbSum(cur):(mbSent(l).length?mbSum(mbSent(l)):null)})});
  const btns=on=>d.querySelectorAll(".mbgrid button").forEach(b=>b.disabled=!on);
  const save=async()=>{if(busy)return;busy=true;btns(false);mbMsg("sh_msg","Saving…");
-  try{const q=await sb.from("meat_invoices").update({lines:cleanLines(),updated_at:new Date().toISOString()}).eq("id",E.id).eq("status","order").select().single();if(q.error)throw q.error;mbPut(q.data);d.remove();render()}
+  try{const q=await mbUpdFresh({lines:cleanLines(),updated_at:new Date().toISOString()},E.id,E._at,E._k);if(q.error)throw q.error;mbPut(q.data);d.remove();render()}
   catch(e){busy=false;btns(true);mbMsg("sh_msg","Not saved: "+dberr(e),true)}};
  const pick=(short)=>new Promise(res=>{const m=mbModal(`<b style="font-size:19px">Less than ordered</b>
   <div style="margin:10px 0 14px;line-height:1.6">${short.map(x=>`<div>• <b>${esc(x.l.name)}</b>: missing ${esc(x.c.miss)}</div>`).join("")}</div>
@@ -6441,14 +6452,14 @@ function mbShipOpen(iid){
   let fs=E.ship;try{const fq=await sb.from("meat_invoices").select("ship").eq("id",E.id).single();if(!fq.error&&Array.isArray(fq.data.ship))fs=fq.data.ship}catch(e){}
   const ship=fs.filter(x=>x.n!=n).concat([{n,at,by}]),missing=short.map(x=>x.l.name+": "+x.c.miss);
   try{
-   if(!fin){const q=await sb.from("meat_invoices").update({lines:E.lines.map(l=>Object.assign({},l,{lb:mbSent(l).length?mbSum(mbSent(l)):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:l.misc&&l.ou!="lb"?{cnt:mbSent(l).length}:{})),ship,updated_at:at}).eq("id",E.id).eq("status","order").select().single();if(q.error)throw q.error;mbPut(q.data);d.remove();render();
+   if(!fin){const q=await mbUpdFresh({lines:E.lines.map(l=>Object.assign({},l,{lb:mbSent(l).length?mbSum(mbSent(l)):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:l.misc&&l.ou!="lb"?{cnt:mbSent(l).length}:{})),ship,updated_at:at},E.id,E._at,E._k);if(q.error)throw q.error;mbPut(q.data);d.remove();render();
     mbShipDone({iv:q.data,n,slipLines,missing,mode:"later"});return}
    const inv=E.lines.filter(hasS).map(l=>{const b=mbSent(l);return Object.assign({},l,{boxes:b,lb:mbNoW(l)?null:b.length?mbSum(b):null},mbIsCnt(l)?{cnt:mbSentCnt(l)}:l.misc&&l.ou!="lb"?{cnt:b.length}:{})}),gone=E.lines.filter(l=>!hasS(l)).map(l=>l.name);
    const toHold=mbNeedPrice(inv).length>0;
    const nr=toHold?{data:""}:await sb.rpc("meat_next_inv_no");if(nr.error)throw nr.error;
    const note=[src.note,act=="cancel"&&missing.length?"Not delivered (cancelled): "+missing.join("; "):"",act=="bo"&&missing.length?"Back order: "+missing.join("; "):""].filter(Boolean).join(" · ");
    const row=toHold?{status:"hold",held_at:at,hold_mail:{},lines:inv,total:mbTotal(inv),ship,note,updated_at:at}:{status:"sent",inv_no:String(nr.data),inv_date:mbToday(),lines:inv,total:mbTotal(inv),ship,note,updated_at:at};
-   const q=await sb.from("meat_invoices").update(row).eq("id",E.id).eq("status","order").select().single();if(q.error)throw new Error(dberr(q.error)+(toHold?"":" · Invoice number "+row.inv_no+" was taken; tell the office so QuickBooks skips it."));mbPut(q.data);
+   const q=await mbUpdFresh(row,E.id,E._at,E._k);if(q.error)throw new Error(dberr(q.error)+(toHold?"":" · Invoice number "+row.inv_no+" was taken; tell the office so QuickBooks skips it."));mbPut(q.data);
    let bo=null;if(act=="bo"){const tm=new Date();tm.setDate(tm.getDate()+1);
     const L2=short.map(x=>{const o=x.c.o,l=x.l;let oq=null,ou=o?o.u:"case";if(o)oq=o.u=="lb"?mbR(o.q-x.c.w):mbR(o.q-x.c.n);const y={pid:l.pid,code:l.code,name:l.name,ord:o?mbOQTxt({q:oq,u:ou}):(l.ord||""),oq,ou,lb:null,boxes:[],price:l.price};if(l.misc){y.misc=l.misc;y.disc=!!l.disc}return y});
     const r2=await sb.from("meat_invoices").insert({account_id:src.account_id,status:"order",deliver_on:isoD(tm),note:toHold?"Back order from order "+E.id:"Back order from invoice #"+row.inv_no,lines:L2,total:0,source:"office",parent_id:E.id}).select().single();if(r2.error)throw new Error((toHold?"The order was finished":"Invoice #"+row.inv_no+" was made")+", but the back order was not saved: "+dberr(r2.error));mbPut(r2.data);bo=r2.data}
