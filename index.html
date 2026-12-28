@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b957">
+<meta name="build" content="b958">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b935;shipping:b925;timings:b910">
 <script>
@@ -5426,13 +5426,13 @@ function dvSxHtml(key){const st=(DV.sx||{})[key];if(!st)return"";const nm={label
  return `<div class="note" style="margin:6px 0">${["labels","bp"].map(b=>{const x=st[b]||{};if(!x.st||x.st=="none")return b=="bp"?"":`${nm[b]}: –`;const k=JSON.stringify(key).replace(/"/g,"&quot;");
   return x.st=="busy"?`${nm[b]}: saving…`:x.st=="ok"?`<span style="color:var(--ok)">${nm[b]} ✓ ${esc(x.names.join(", "))}</span>`:x.st=="exists"?`<span style="color:#b54708">${nm[b]}: a tab named ${esc(x.names.join(", "))} already exists, nothing written.</span> <button onclick="dvSxRetry(${k},'${b}',1)">Replace it (old tab is renamed, not deleted)</button>`:`<span class="err">${nm[b]}: ${esc(x.err||"failed")}</span> <button onclick="dvSxRetry(${k},'${b}')">Try again</button>`}).filter(Boolean).join(" · ")}</div>`}
 function dvSxRetry(key,b,rep){const st=(DV.sx||{})[key];if(!st)return;if(rep&&!confirm("Write the tab again? The tab that is there now is renamed \"(old …)\", nothing is deleted."))return;dvSheetsRun(key,st.lines,st.fn,b,rep)}
-/* b950 (owner, Dec 27): Confirm creates the orders in Scanovator through its API (no CSV upload). Order number = list date + customer + boxes,
+/* b958: case_descriptions = one letter per box (the label prints it, like the CSV upload). b950 (owner, Dec 27): Confirm creates the orders in Scanovator through its API (no CSV upload). Order number = list date + customer + boxes,
    so sending the same order again only updates it in Scanovator (checked with test orders), never a second order. BG (grocery) lists never go. */
 const dvOid=(cid,d,l)=>("S"+String(d).replace(/-/g,"").slice(2)+"-"+String(cid).replace(/-/g,"").slice(0,10)+"-"+String(l).replace(/[^A-Za-z0-9]/g,"")).slice(0,40);
 function dvApiOrder(o,cid,d,l){const n0=v=>v==null?"":v,cs=Number(o.Cases)||1,mn=String(o["case description"]||"").split(",").every(x=>/^MN/i.test(x.trim())),n=v=>n0(v);
  /* Middleton (MN) orders went to Scanovator without phone numbers and notes (the MN tabs had those columns blank) - same here */
  if(mn)o=Object.assign({},o,{"Notes ":""});   /* b952 (owner): MN may carry the phone */
- return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
+ return {order_id:dvOid(cid,d,l),online_order_id:n(o.online_order_id),fname:n(o["First Name"]),lname:n(o["last name"]),street_address:n(o["Street Address"]),unit:n(o.AptNum),city:n(o.City),state:n(o.State),zip:n(o.Zip),phone:n(o.PHONE),cell1:n(o.Cell1),total_boxes:cs,cases:cs,deliveryAt:d,picture_required:true,case_descriptions:String(o["case description"]||"").split(",").map(x=>x.trim()).filter(Boolean),notes:n(o["Notes "]),admin_notes:n(o.admin_notes),
   custom_fields:{"Total Family":n(o["Total Family"]),"Cases":cs,"case description":n(o["case description"]),"Notes 2":n(o["Notes 2"]),"Application ID":n(o["Application ID"]),"Mothers DOB":n(o["Mothers DOB"]),"Food Type":n(o["Food Type"]),"admin_notes":n(o.admin_notes),"Type food":n(o["Type food"]),"Company":n(o.Company),"#cin":n(o["#cin"]),"online_order_id":n(o.online_order_id)}}}
 function dvAddrCmp(a,b){const k=r=>{const o=r.line||{},st=String(o["Street Address"]||"").trim(),m=st.match(/^(\d+)\s*([A-Za-z]?)\b[\s,-]*(.*)$/);
   return {s:(m?m[3]:st).toLowerCase().replace(/[.,#]/g," ").replace(/\bstreet\b/g,"st").replace(/\bavenue\b/g,"ave").replace(/\bav\b/g,"ave").replace(/\broad\b/g,"rd").replace(/\bplace\b/g,"pl").replace(/\bboulevard\b/g,"blvd").replace(/\b(\d+)(st|nd|rd|th)\b/g,"$1").replace(/\s+/g," ").trim(),n:m?+m[1]:Infinity,x:m?m[2].toLowerCase():"",u:String(o.AptNum||""),cd:String(o["case description"]||"")}};
