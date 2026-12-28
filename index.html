@@ -207,9 +207,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b969">
+<meta name="build" content="b970">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b969;shipping:b967;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b970;shipping:b967;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5899,7 +5899,7 @@ function mbLeft(inv,skipPay){return mbR(Number(inv.total)-mbPaidOn(inv.id,skipPa
 function mbState(inv){if(inv.voided)return ["Void","#667085"];if(inv.status=="hold")return ["Waiting for price","#b42318"];if(inv.status!="sent")return ["Order","#b54708"];const l=mbLeft(inv);return l<=0.004?["Paid","#157f3b"]:l<Number(inv.total)-0.004?["Part","#1d5fd1"]:["Open","#b42318"]}
 /* b827: open balance by age, like Billing (Current <30 days, 30, 60, 90, 120+ by invoice date); credits not applied come off Current */
 /* b969: account search by name, address, delivery address, phone (with or without dashes), text phone or email */
-function mbAccHit(a,t){t=String(t||"").trim().toLowerCase();if(!t)return true;const hay=[a.name,a.addr,a.apt,a.ship_addr,a.phone,a.sms_phone,a.email,a.cc].join(" ").toLowerCase();if(t.split(/\s+/).every(w=>hay.indexOf(w)>=0))return true;const d=t.replace(/\D/g,"");return d.length>=3&&[a.phone,a.sms_phone].join(" ").replace(/\D/g,"").indexOf(d)>=0}
+function mbAccHit(a,t){t=String(t||"").trim().toLowerCase();if(!t)return true;const hay=[a.name,a.addr,a.apt,a.ship_addr,a.phone,a.sms_phone,a.email,a.cc].join(" ").toLowerCase();if(t.split(/\s+/).every(w=>hay.indexOf(w)>=0))return true;const d=t.replace(/\D/g,"");return !/[a-z]/.test(t)&&d.length>=3&&[a.phone,a.sms_phone].join(" ").replace(/\D/g,"").indexOf(d)>=0}
 const MB_AGE=[["cur","Current"],["d30","30 days"],["d60","60 days"],["d90","90 days"],["d120","120+ days"]];
 function mbAging(aid){const b={cur:0,d30:0,d60:0,d90:0,d120:0},now=Date.now(),live=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)),ids={};
  live.forEach(i=>{ids[i.id]=1;const l=mbLeft(i);if(Math.abs(l)<0.005)return;const m=String(i.inv_date||i.deliver_on||"").split("-"),t=m.length==3?new Date(+m[0],+m[1]-1,+m[2],12).getTime():now,d=(now-t)/864e5;b[d<30?"cur":d<60?"d30":d<90?"d60":d<120?"d90":"d120"]+=l});
