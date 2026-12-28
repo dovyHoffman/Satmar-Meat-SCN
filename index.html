@@ -207,7 +207,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b965">
+<meta name="build" content="b966">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b970;shipping:b967;timings:b910">
 <script>
@@ -4431,7 +4431,7 @@ function cpPaint(){if(!S.cardPop)return;let d=document.getElementById("cpop");co
  d.innerHTML=`<div class="mod" style="max-width:860px;width:94vw;max-height:88vh;overflow:auto;padding:0 10px 10px;font-size:14px"><div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5;background:var(--card);padding:10px 2px;border-bottom:1px solid var(--ln);margin-bottom:8px"><b>Customer card</b><button onclick="cpClose()" style="font-weight:700">✕ Close</button></div>${h}<div class="bar" style="justify-content:flex-end;margin-top:10px"><button onclick="cpClose()">Close</button></div></div>`;
  const m=d.querySelector(".mod");if(m)m.scrollTop=st}
 function vChanges(){const n=(DND.ld?dnOpenN():0),t=S.chTab||"chg",nc=CCM.ld?ccOpenN():0;if(!DND.ld)dnLoad();if(!CCM.ld)ccLoad();
- return `<div class="bar" style="margin:0 0 10px;gap:6px"><button class="${t=="chg"?"pri":""}" onclick="S.chTab='chg';render()">Changes for next week</button><button class="${t=="dn"?"pri":""}" onclick="S.chTab='dn';render()">Driver notes${n?` <span class="ctag t-no" style="margin-left:4px">${n}</span>`:""}</button><button class="${t=="cc"?"pri":""}" onclick="S.chTab='cc';render()">Customer comments${nc?` <span class="ctag t-no" style="margin-left:4px">${nc}</span>`:""}</button></div>`+(t=="dn"?vDnotes():t=="cc"?vComments():vChangesMain())}
+ return `<div class="bar" style="margin:0 0 10px;gap:6px"><button onclick="go('customers')">← Customer list</button><button class="${t=="chg"?"pri":""}" onclick="S.chTab='chg';render()">Changes for next week</button><button class="${t=="dn"?"pri":""}" onclick="S.chTab='dn';render()">Driver notes${n?` <span class="ctag t-no" style="margin-left:4px">${n}</span>`:""}</button><button class="${t=="cc"?"pri":""}" onclick="S.chTab='cc';render()">Customer comments${nc?` <span class="ctag t-no" style="margin-left:4px">${nc}</span>`:""}</button></div>`+(t=="dn"?vDnotes():t=="cc"?vComments():vChangesMain())}
 function vChangesMain(){
  const own=S.user.role=="owner",all=cust.filter(c=>c.next),F0=S.cf,q=(F0.q||"").toLowerCase().trim(),qd=q.replace(/\D/g,"");
  const TY=[["food","Food type"],["addr","Delivery address"],["area","Area"],["phone","Phone"],["cell","Cell"],["notes","Delivery notes"],["note2","Customer notes"]];
