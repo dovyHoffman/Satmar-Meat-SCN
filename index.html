@@ -207,9 +207,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b967">
+<meta name="build" content="b968">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b967;shipping:b967;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b968;shipping:b967;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6532,12 +6532,33 @@ function mbPay(aid,pid){
   catch(e){mbMsg("my_msg","Not saved: "+dberr(e),true)}}}
 
 /* ---- statement: every invoice and payment with the running balance ---- */
+function mbStmtRows(aid){const R=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).map(i=>({d:i.inv_date,t:"Invoice #"+i.inv_no,c:Number(i.total),p:0})).concat(MB.pay.filter(p=>p.account_id==aid&&!p.voided).map(p=>({d:p.paid_on,t:"Payment · "+p.ptype+(p.ref?" "+p.ref:""),c:0,p:Number(p.amount)}))).sort((x,y)=>String(x.d).localeCompare(String(y.d)));
+ let b=0;R.forEach(r=>{b=mbR(b+r.c-r.p);r.b=b});return R}
+/* b968: statement PDF + email */
+async function mbStmtPdf(aid){await loadPdfLib();const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"}),a=mbAcc(aid),R=mbStmtRows(aid);
+ await mbHead(doc,"Account statement","",mbFD(mbToday()));let y=mbTo2(doc,a,122)+20;
+ const cx=[40,110,400,480,572],hd=yy=>{doc.setFillColor("#f6f6f6");doc.rect(40,yy,532,22,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(85);doc.text("DATE",46,yy+14);doc.text("WHAT",cx[1],yy+14);doc.text("CHARGE",cx[2]-6,yy+14,{align:"right"});doc.text("PAID",cx[3]-6,yy+14,{align:"right"});doc.text("BALANCE",cx[4]-6,yy+14,{align:"right"});return yy+22};
+ y=hd(y);doc.setDrawColor(221);doc.setLineWidth(.6);
+ R.forEach(r=>{if(y>640){doc.addPage();y=hd(50)}doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(17);doc.text(mbFD(r.d),46,y+15);doc.text(doc.splitTextToSize(r.t,280)[0],cx[1],y+15);if(r.c)doc.text("$"+inM2(r.c),cx[2]-6,y+15,{align:"right"});if(r.p)doc.text("$"+inM2(r.p),cx[3]-6,y+15,{align:"right"});doc.setFont("helvetica","bold");doc.text("$"+inM2(r.b),cx[4]-6,y+15,{align:"right"});y+=22;doc.line(40,y,572,y)});
+ if(!R.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Nothing yet.",46,y+16);y+=24}
+ doc.setDrawColor(17);doc.setLineWidth(1.4);doc.line(40,y+6,572,y+6);y+=28;doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(17);doc.text("Balance now",48,y);doc.text("$"+inM2(mbBal(aid)),564,y,{align:"right"});
+ y=mbBalBlock(doc,{account_id:aid},y);const BR=brandOf("");doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Thank you · "+BR.name+" · "+BR.phone,40,y+22);return doc}
+const mbStmtFile=aid=>"Statement "+mbToday()+" - "+mbAcc(aid).name.replace(/[^A-Za-z0-9 ]/g,"")+".pdf";
+async function mbStmtSend(aid){const a=mbAcc(aid),to=inMail(a.email),cc=inMail(a.cc);if(!to.length)return {ok:false,error:"This account has no email. Add it under Edit info."};
+ try{const pdf=(await mbStmtPdf(aid)).output("datauristring").split(",")[1];
+  const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Attached is your account statement from ${mbFD(mbToday())}. Balance now: <b>$${inM2(mbBal(aid))}</b>.</p>${mbBalHtml(aid)}<p>Thank you,<br>Satmar Meats</p></div>`;
+  const text="Hello "+a.name+",\n\nAttached is your account statement from "+mbFD(mbToday())+". Balance now: $"+inM2(mbBal(aid))+".\n\nThank you,\nSatmar Meats";
+  const go=async()=>{const {data:ss}=await sb.auth.getSession();return fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{Authorization:"Bearer "+(ss&&ss.session&&ss.session.access_token),apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"sendmeat",invoice_id:null,inv_no:"Statement",to,cc,subject:"Statement · Satmar Meats",html,text,pdf_b64:pdf,filename:mbStmtFile(aid)})})};
+  let r=await go();if(r.status==403){try{await sb.auth.refreshSession()}catch(e){}r=await go()}const j=await r.json().catch(()=>({}));return j.ok?{ok:true,to:to.concat(cc).join(", ")}:{ok:false,error:j.error||("Not sent ("+r.status+")")}}catch(e){return {ok:false,error:String(e.message||e)}}}
 function mbStmt(aid){
- const a=mbAcc(aid),R=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).map(i=>({d:i.inv_date,t:"Invoice #"+i.inv_no,c:Number(i.total),p:0})).concat(MB.pay.filter(p=>p.account_id==aid&&!p.voided).map(p=>({d:p.paid_on,t:"Payment · "+p.ptype+(p.ref?" "+p.ref:""),c:0,p:Number(p.amount)}))).sort((x,y)=>String(x.d).localeCompare(String(y.d)));
- let b=0;R.forEach(r=>{b=mbR(b+r.c-r.p);r.b=b});
- mbModal(`<div class="mbhd"><b style="font-size:18px">Statement · ${esc(a.name)}</b><button data-x="1" style="font-size:20px;padding:2px 12px">×</button></div>
+ const a=mbAcc(aid),R=mbStmtRows(aid);
+ const d=mbModal(`<div class="mbhd"><b style="font-size:18px">Statement · ${esc(a.name)}</b><button data-x="1" style="font-size:20px;padding:2px 12px">×</button></div>
+ <div class="mbvib"><button class="pri" id="st_em">✉ Send statement</button><button id="st_dl">⬇ Download</button></div><p id="st_msg" class="note" style="margin:4px 0"></p>
  <div class="wrap"><table><tr><th>Date</th><th>What</th><th style="text-align:right">Charge</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th></tr>${R.map(r=>`<tr><td>${mbFD(r.d)}</td><td>${esc(r.t)}</td><td style="text-align:right">${r.c?mbM(r.c):""}</td><td style="text-align:right">${r.p?mbM(r.p):""}</td><td style="text-align:right"><b>${mbM(r.b)}</b></td></tr>`).join("")||`<tr><td colspan="5" class="note">Nothing yet.</td></tr>`}</table></div>
- <div class="mbtot"><span>Balance now</span><b>${mbM(mbBal(aid))}</b></div>`,true)}
+ <div class="mbtot"><span>Balance now</span><b>${mbM(mbBal(aid))}</b></div>`,true);
+ const G=x=>document.getElementById(x);
+ G("st_dl").onclick=async()=>{try{mbMsg("st_msg","Making the PDF…");(await mbStmtPdf(aid)).save(mbStmtFile(aid));mbMsg("st_msg","")}catch(e){mbMsg("st_msg",String(e.message||e),true)}};
+ G("st_em").onclick=async()=>{const to=inMail(a.email).concat(inMail(a.cc));if(!to.length){mbMsg("st_msg","This customer has no email. Add it under Edit info.",true);return}if(!await uiConfirm("Email the statement to "+to.join(", ")+"?"))return;G("st_em").disabled=true;mbMsg("st_msg","Sending…");const r=await mbStmtSend(aid);G("st_em").disabled=false;mbMsg("st_msg",r.ok?"Sent ✓ to "+r.to:r.error,!r.ok)}}
 
 render();
 boot();
