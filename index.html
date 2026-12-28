@@ -207,9 +207,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b965">
+<meta name="build" content="b966">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b965;shipping:b965;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b966;shipping:b965;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6401,8 +6401,12 @@ function mbAdrIn(id,lbl,val,ph,dis){return `<label class="ac mbadr">${lbl}<input
 function mbAdrWire(id,onPick){const inp=document.getElementById(id);if(!inp||inp.dataset.w)return;inp.dataset.w="1";const box=document.createElement("div");box.className="dd";inp.parentNode.insertBefore(box,inp.nextSibling);let t=null,seq=0;
  const hint=inp.parentNode.querySelector(".mbadrh"),mark=()=>{const ok=inp.dataset.ok=="1"||!inp.value.trim();inp.classList.toggle("mbadrbad",!ok);if(hint)hint.textContent=ok?"":"Pick the address from the list"};
  const hide=()=>{box.style.display="none"};
- const get=async q=>{const r=await fetch("https://photon.komoot.io/api/?limit=8&lang=en&lat=40.70&lon=-73.95&bbox=-79.8,40.4,-71.8,45.1&q="+encodeURIComponent(q));const j=await r.json();const out=[];
-  (j.features||[]).forEach(f=>{const p=f.properties||{};if(p.state&&p.state!="New York"&&p.state!="New Jersey")return;if(!p.housenumber||!(p.street||p.name))return;const city=p.city||p.district||p.locality||p.county||"";out.push([p.housenumber+" "+(p.street||p.name),city,p.state=="New Jersey"?"NJ":"NY",p.postcode].filter(Boolean).join(", "))});return out};
+ const get=async q=>{const r=await fetch("https://photon.komoot.io/api/?limit=12&lang=en&lat=40.70&lon=-73.95&bbox=-79.8,40.4,-71.8,45.1&q="+encodeURIComponent(q));const j=await r.json();const out=[];
+  const raw=inp.value.trim(),hm=raw.match(/^\s*(\d+[A-Za-z]?(?:-\d+)?)\s+(.+)/),hn=hm?hm[1]:"",w1=hm?(hm[2].toLowerCase().replace(/^(north|south|east|west|n|s|e|w)\.?\s+/,"").match(/[a-z0-9]+/)||[""])[0]:"";
+  (j.features||[]).forEach(f=>{const p=f.properties||{};if(p.state&&p.state!="New York"&&p.state!="New Jersey")return;const st=p.street||(p.type=="street"?p.name:"");if(!st)return;
+   if(w1&&st.toLowerCase().indexOf(w1)<0)return; /* must be the street that was typed */
+   const num=p.housenumber||(p.type=="street"||p.osm_key=="highway"?hn:"");if(!num)return;
+   const city=p.city=="New York"&&p.district?p.district:(p.city||p.district||p.locality||p.county||"");out.push([num+" "+st,city,p.state=="New Jersey"?"NJ":"NY",p.postcode].filter(Boolean).join(", "))});return out};
  inp.addEventListener("input",()=>{inp.dataset.ok=inp.value.trim()==inp.dataset.v0&&inp.dataset.v0?"1":"";mark();clearTimeout(t);const q=inp.value.trim();if(q.length<3||!/\d/.test(q)){hide();return}
   t=setTimeout(async()=>{const my=++seq;try{const own=/,|\b\d{5}\b|\b(brooklyn|bklyn|monsey|monroe|kiryas|spring valley|williamsburg|queens|bronx|manhattan|staten|new york|nj|lakewood|jersey)\b/i.test(q);
     const L=own?await get(q):(await get(q+", Brooklyn, NY")).concat(await get(q));if(my!=seq)return;
