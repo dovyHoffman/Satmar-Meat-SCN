@@ -129,6 +129,9 @@ async function savePhoto(orderId: string, idx: number, url: string, ms = 7000): 
 
 // ---- b883: meat delivery photo (POD). No login: the order's private key (QR on the delivery slip, or the Shipping page) is the pass.
 //      "podinfo": what this delivery holds. "podup": save the photo and email ONLY the customer from ar@ (the meat mailbox).
+// b980: Satmar Meats logo on top of every meat email (customer-facing)
+const MEAT_LOGO_HDR = '<div style="padding:0 0 12px;margin:0 0 14px;border-bottom:2px solid #eee;font:14px Arial,sans-serif"><img src="https://office.satmarmeat.com/logo.png" alt="Satmar Meats" width="64" height="70" style="display:inline-block;vertical-align:middle;border:0"><span style="display:inline-block;vertical-align:middle;margin-left:12px;color:#111"><b style="font-size:18px">Satmar Meats</b><br><span style="color:#555;font-size:12px">82 Lee Avenue, Brooklyn, NY 11211 · 718-963-1100</span></span></div>';
+const meatLogo = (h: string) => (h && h.indexOf("office.satmarmeat.com/logo.png") < 0 ? MEAT_LOGO_HDR + h : h);
 async function meatPod(body: any, json: (o: unknown, s?: number) => Response): Promise<Response> {
   const k = String(body.k || "");
   if (!/^[0-9a-f]{64}$/.test(k)) return json({ ok: false, error: "This link is not valid." }, 400);
@@ -194,7 +197,7 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
   try {
     const nm = (await import("npm:nodemailer@6.9.14")).default;
     const tr = nm.createTransport({ host: Deno.env.get("MEAT_SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("MEAT_SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
-    await tr.sendMail({ from: '"Satmar Meats" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + ">", to, cc: cc.length ? cc : undefined, subject: "Your order was delivered" + part + " · Satmar Meats", html, text, attachments: [{ filename: "delivery-photo.jpg", content: (await import("node:buffer")).Buffer.from(bytes), contentType: "image/jpeg" }] });
+    await tr.sendMail({ from: '"Satmar Meats" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + ">", to, cc: cc.length ? cc : undefined, subject: "Your order was delivered" + part + " · Satmar Meats", html: meatLogo(html), text, attachments: [{ filename: "delivery-photo.jpg", content: (await import("node:buffer")).Buffer.from(bytes), contentType: "image/jpeg" }] });
     pod.mail = new Date().toISOString();
     await sb.from("meat_invoices").update({ ship: ship2.map((x) => x.n == n ? { ...x, pod } : x) }).eq("id", iv.id);
     return json({ ok: true, n, mailed: true });
@@ -766,7 +769,7 @@ Deno.serve(async (req) => {
         if (!user || !pass) throw new Error("Email sending is not switched on yet: the mailbox password has not been added in Supabase (Edge Functions → Secrets).");
         const nm = (await import("npm:nodemailer@6.9.14")).default;
         const tr = nm.createTransport({ host: Deno.env.get(own ? "MEAT_SMTP_HOST" : "SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get(own ? "MEAT_SMTP_PORT" : "SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
-        await tr.sendMail({ from: '"' + fromName + '" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + '>', to: to.join(", "), cc: cc.join(", ") || undefined, subject, html, text, attachments: pdf ? [{ filename: fname, content: pdf, encoding: "base64" }] : [] });
+        await tr.sendMail({ from: '"' + fromName + '" <' + (Deno.env.get("MEAT_SMTP_FROM") || user) + '>', to: to.join(", "), cc: cc.join(", ") || undefined, subject, html: meatLogo(html), text, attachments: pdf ? [{ filename: fname, content: pdf, encoding: "base64" }] : [] });
         sent = true;
       } catch (e) { err = String((e as Error).message || e).slice(0, 300); }
       await sb.from("meat_emails").insert({ invoice_id: invId, inv_no: String(body.inv_no || ""), to_list: to, cc_list: cc, ok: sent, error: err || null, sent_by: me.id ?? null });
