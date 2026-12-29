@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b993">
+<meta name="build" content="b994">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b993;shipping:b991;timings:b910">
 <script>
@@ -304,6 +304,13 @@ function setOpt(k,v){const lab={allowMid:"Allow new Middleton requests",cut:"Cut
 function urole(i,v){const u=USERS[i],o=u.role;u.role=v;u.pages=ROLE_PAGES[v].slice();LG("Access · "+u.email,"Role",ROLE_NAMES[o],ROLE_NAMES[v]);usave();render()}
 function upage(i,p,v){const u=USERS[i],has=u.pages.indexOf(p)>=0;if(v&&!has)u.pages.push(p);if(!v&&has)u.pages.splice(u.pages.indexOf(p),1);LG("Access · "+u.email,"Page "+p,has?"allowed":"not allowed",v?"allowed":"not allowed");usave();render()}
 function uname(i,v){const u=USERS[i];v=String(v).trim();if(v&&v!=u.name)updProfile(u.id,{name:v})}
+/* b994 (owner): change a person's sign-in email (name, role, pages and password stay) */
+async function uemail(i,el){const u=USERS[i],ne=String(el.value||"").trim().toLowerCase();if(!u||!ne||ne==String(u.email).toLowerCase()){if(u)el.value=u.email;return}
+ if(!await uiConfirm("Change the sign-in email of "+(u.name||u.email)+"?\n\nFrom: "+u.email+"\nTo: "+ne+"\n\nNext time they sign in with the new email. Their password, role and pages stay the same.")){el.value=u.email;return}
+ try{const {data:ss}=await sb.auth.getSession(),r=await fetch(SB_URL+"/functions/v1/scanovator-sync",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+((ss.session||{}).access_token||SB_KEY)},body:JSON.stringify({mode:"useremail",id:u.id,email:ne})}),j=await r.json().catch(()=>({}));
+  if(j.ok){LG("Access · "+(u.name||ne),"Email",u.email,ne);uiToast("✓ Email changed"+(j.warning?" ("+j.warning+")":""),!!j.warning,4000)}else{uiToast("Not changed: "+(j.error||("server answered "+r.status)),true);el.value=u.email}}
+ catch(e){uiToast("Not changed: "+((e&&e.message)||e),true);el.value=u.email}
+ await loadUsers();render()}
 async function uremove(i){
  const u=USERS[i];if(!u||u.id==S.user.id)return;
  if(!await uiConfirm("Remove "+(u.name||u.email)+" ("+u.email+") completely?\n\nThey will no longer be able to sign in. Customer data is not touched. To bring them back you would invite them again.\n\nTip: turn them Off instead if you may want them back."))return;
@@ -3872,7 +3879,7 @@ function vSettings(){
  <div class="card"><h2>People and access</h2>
  <p class="note">Everyone here was invited by email. Choose a role and which pages each person can open. You can change a name, role or pages, turn someone Off (keeps their record), or Remove them completely.</p>
  <div class="wrap pt"><table><tr><th class="sk">Name</th><th></th><th>Email</th><th>Role</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}<th>Active</th></tr>
- ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)"></td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td>${esc(u.email)}</td>
+ ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)"></td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td><input type="email" value="${esc(u.email)}" style="min-width:210px" title="Sign-in email. Change it and click outside the box." onchange="uemail(${i},this)"></td>
  <td><select onchange="urole(${i},this.value)" ${u.id==S.user.id?"disabled":""}>${Object.keys(RN0).concat(RNL[u.role]?[u.role]:[]).map(r=>`<option value="${r}" ${u.role==r?"selected":""}>${RN0[r]||RNL[r]}</option>`).join("")}</select></td>
  ${pg.map(p=>{const pp=u.pages||[],half=p[0]=="delivery"&&u.role!="owner"&&pp.indexOf("delivery")<0&&pp.indexOf("delivery_prev")>=0;return `<td style="text-align:center">${half?`<div class="note" style="font-size:10px;line-height:1.1">Previous only</div>`:""}<input type="checkbox" style="width:auto" ${u.role=="owner"||pp.indexOf(p[0])>=0?"checked":""} ${half?`title="Only Previous deliveries today. Tick to give the full Delivery page."`:""} ${u.role=="owner"?"disabled":""} onchange="upage(${i},'${p[0]}',this.checked)"></td>`}).join("")}
  <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${u.active?"checked":""} ${u.id==S.user.id?"disabled":""} onchange="uactive(${i},this.checked)"> ${u.active?"On":"Off"}</label></td></tr>`).join("")||`<tr><td colspan="${pg.length+5}" class="no">Loading…</td></tr>`}</table></div>
