@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b982">
+<meta name="build" content="b983">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b982;shipping:b981;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b983;shipping:b981;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6146,8 +6146,26 @@ function mbVOne(id){
  <div class="card"><h2>Orders and invoices</h2>${inv.length?inv.map(i=>{const s=mbState(i),l=i.status=="sent"&&!i.voided?mbLeft(i):0;return `<button class="mbrow" onclick="mbEdit(${i.id})"><span><b>${i.status=="sent"?"#"+esc(i.inv_no):"Order"}</b><small>${i.status=="sent"?mbFD(i.inv_date):"for "+(mbFD(i.deliver_on)||"today")}${l>0.004&&l<Number(i.total)-0.004?" · left "+mbM(l):""}${i.sent_at?" · emailed":""}</small></span><span style="text-align:right">${mbM(i.status=="sent"?i.total:mbTotal(i.lines))}<br>${mbTag(s[0],s[1])}</span></button>`}).join(""):`<p class="note">No orders yet.</p>`}</div>
  <div class="card"><h2>Payments</h2>${pay.length?pay.map(p=>{const ap=Object.keys(p.applied||{}).map(k=>MB.inv.find(i=>i.id==k)).filter(Boolean),used=mbR(Object.values(p.applied||{}).reduce((t,v)=>t+(Number(v)||0),0));return `<button class="mbrow" style="${p.voided?"opacity:.5;text-decoration:line-through":""}" onclick="mbPay(${a.id},${p.id})"><span><b>${mbFD(p.paid_on)} · ${esc(p.ptype)}${p.ref?" "+esc(p.ref):""}</b><small>${ap.length?"for #"+ap.map(i=>esc(i.inv_no)).join(", #"):"not applied"}${p.amount-used>0.004&&!p.voided?" · "+mbM(p.amount-used)+" credit":""}${p.voided?" · void":""}</small></span><b>${mbM(p.amount)}</b></button>`}).join(""):`<p class="note">No payments yet.</p>`}</div>`}
 
+/* b983: delete / combine products */
+const mbProdUsed=id=>MB.inv.some(i=>(i.lines||[]).some(l=>l.pid==id));
+async function mbProdGone(id){const used=mbProdUsed(id);if(!used){await sb.from("meat_prices").delete().eq("product_id",id);const q=await sb.from("meat_products").delete().eq("id",id);if(!q.error){MB.prod=MB.prod.filter(x=>x.id!=id);MB.price=MB.price.filter(x=>x.product_id!=id);return "deleted"}}
+ const q=await sb.from("meat_products").update({deleted:true,active:false,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(q.error)throw q.error;const i=MB.prod.findIndex(x=>x.id==id);MB.prod[i]=q.data;return "hidden"}
+async function mbProdDel(id,d){const p=mbProd(id),used=mbProdUsed(id);if(!await uiConfirm("Delete "+p.code+" · "+p.name+"?"+(used?"\n\nOld invoices use this item, so it will be hidden (old invoices still show it).":"")))return;
+ try{mbMsg("mp_msg","Deleting…");await mbProdGone(id);d.remove();render()}catch(e){mbMsg("mp_msg","Not deleted: "+dberr(e),true)}}
+function mbProdComb(id,d0){const p=mbProd(id),L=MB.prod.filter(x=>x.id!=id&&!x.deleted).sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
+ const d=mbModal(`<b style="font-size:18px">Combine ${esc(p.code)} · ${esc(p.name)}</b><p class="note">Pick the item to keep. Open orders and customer special prices move to it, then this item is removed. Finished invoices stay as they are.</p>
+ <label>Keep this item<select id="pc_to"><option value="">Pick an item</option>${L.map(x=>`<option value="${x.id}">${esc(x.code)} · ${esc(x.name)}</option>`).join("")}</select></label><p id="pc_info" class="note"></p>
+ <div class="mbgrid"><button class="pri" id="pc_go">Combine</button><button data-x="1">Cancel</button></div><p id="pc_msg" class="note"></p>`);
+ const G=x=>document.getElementById(x),open=()=>MB.inv.filter(i=>!i.voided&&(i.status=="order"||i.status=="hold")&&(i.lines||[]).some(l=>l.pid==id)),sp=()=>MB.price.filter(x=>x.product_id==id);
+ G("pc_to").onchange=()=>{const t=Number(G("pc_to").value);if(!t){G("pc_info").textContent="";return}const S=sp(),mv=S.filter(x=>mbSpecial(x.account_id,t)==null).length;G("pc_info").textContent=open().length+" open order(s) will switch · "+mv+" special price(s) will move"+(S.length-mv?" · "+(S.length-mv)+" customer(s) already have a price on the kept item, theirs stays":"")};
+ G("pc_go").onclick=async()=>{const t=Number(G("pc_to").value);if(!t){mbMsg("pc_msg","Pick the item to keep.",true);return}const k=mbProd(t);if(!await uiConfirm("Combine "+p.code+" · "+p.name+" into "+k.code+" · "+k.name+"?"))return;
+  try{mbMsg("pc_msg","Combining…");
+   for(const i of open()){const lines=(i.lines||[]).map(l=>l.pid==id?Object.assign({},l,{pid:t,code:k.code,name:k.name}):l);const q=await sb.from("meat_invoices").update({lines,updated_at:new Date().toISOString()}).eq("id",i.id).eq("updated_at",i.updated_at).select().single();if(q.error)throw q.error;if(!q.data)throw new Error("Order "+i.id+" changed meanwhile, try again");mbPut(q.data)}
+   const mv=sp().filter(x=>mbSpecial(x.account_id,t)==null).map(x=>({account_id:x.account_id,product_id:t,price_lb:x.price_lb,updated_at:new Date().toISOString()}));
+   if(mv.length){const q=await sb.from("meat_prices").upsert(mv,{onConflict:"account_id,product_id"}).select();if(q.error)throw q.error;(q.data||[]).forEach(r=>MB.price.push(r))}
+   const how=await mbProdGone(id);d.remove();if(d0)d0.remove();render();uiToast("Combined into "+k.code+" · "+k.name+(how=="hidden"?" (old item hidden)":""))}catch(e){mbMsg("pc_msg","Not combined: "+dberr(e),true)}}}
 function mbVProd(){
- const q=MB.pq.trim().toLowerCase(),L=MB.prod.filter(p=>!q||(p.code+" "+p.name).toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
+ const q=MB.pq.trim().toLowerCase(),L=MB.prod.filter(p=>!p.deleted).filter(p=>!q||(p.code+" "+p.name).toLowerCase().indexOf(q)>=0).sort((a,b)=>(b.active-a.active)||String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
  return `<div class="card"><div class="mbbar"><input id="mb_pq" placeholder="Search code or name" value="${esc(MB.pq)}" oninput="MB.pq=this.value;render()"><button class="pri" onclick="mbProdEdit(null)">+ Product</button></div>
  ${!q||/^(1|2|m|mi|mis|misc)/.test(q)?`<div class="mbrow" style="background:#f9fafb"><span><b>1 · Misc item · price known</b><small>Type the name, how many and the price · catering discount · box weights optional</small></span><span class="note">fixed</span></div><div class="mbrow" style="background:#f9fafb"><span><b>2 · Misc item · price later</b><small>Type the name and how many · the invoice waits for the price</small></span><span class="note">fixed</span></div>`:""}
  ${L.length?L.map(p=>`<button class="mbrow" style="${p.active?"":"opacity:.55"}" onclick="mbProdEdit(${p.id})"><span><b>${esc(p.code)} · ${esc(p.name)}</b>${p.active?"":"<small>turned off</small>"}</span><b>${p.price_lb==null?"no price":mbM(p.price_lb)+(p.per=="pc"?" / pc":" / LB")}</b></button>`).join(""):`<p class="note">${MB.prod.length?"No product matches.":"No products yet. Press <b>+ Product</b>."}</p>`}</div>`}
@@ -6191,7 +6209,8 @@ function mbProdEdit(id){
  <label>Price ($)<input id="mp_pr" inputmode="decimal" value="${p.price_lb==null?"":esc(p.price_lb)}" placeholder="for example 8.99"></label>
  ${id?`<label style="flex-direction:row;align-items:center;gap:8px"><input id="mp_on" type="checkbox" style="width:auto" ${p.active?"checked":""}> Product is on</label>`:""}</div>
  <p class="note">A new price is used on new orders. Invoices already made keep their price.</p>
- <div class="mbgrid"><button class="pri" id="mp_sv">Save</button><button data-x="1">Close</button></div><p id="mp_msg" class="note"></p>`);
+ <div class="mbgrid"><button class="pri" id="mp_sv">Save</button>${id?`<button id="mp_cb">Combine into another item</button><button id="mp_dl" style="color:#b42318">Delete item</button>`:""}<button data-x="1">Close</button></div><p id="mp_msg" class="note"></p>`);
+ if(id){document.getElementById("mp_dl").onclick=()=>mbProdDel(id,d);document.getElementById("mp_cb").onclick=()=>mbProdComb(id,d)}
  document.getElementById("mp_sv").onclick=async()=>{
   const pr=mbV("mp_pr").replace(/[$,\s]/g,""),r={code:mbV("mp_cd").trim(),name:mbV("mp_nm").trim(),price_lb:pr===""?null:Number(pr),per:document.getElementById("mp_per").value=="pc"?"pc":"lb",updated_at:new Date().toISOString()};
   if(id)r.active=document.getElementById("mp_on").checked;
@@ -6203,7 +6222,7 @@ function mbProdEdit(id){
   catch(e){mbMsg("mp_msg","Not saved: "+dberr(e),true)}}}
 
 function mbSpec(aid){
- const a=mbAcc(aid),P=MB.prod.filter(p=>p.active||mbSpecial(aid,p.id)!=null).sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));
+ const a=mbAcc(aid),P=MB.prod.filter(p=>!p.deleted&&(p.active||mbSpecial(aid,p.id)!=null)).sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));
  const d=mbModal(`<b style="font-size:18px">Special prices · ${esc(a.name)}</b><p class="note">Type a price only where this customer pays a different price. Leave empty to use the regular price.</p>
  <input id="ms_q" placeholder="Search code or name" style="width:100%;margin-bottom:8px">
  <div id="ms_l">${P.map(p=>{const s=mbSpecial(aid,p.id);return `<div class="mbsp" data-k="${esc((p.code+" "+p.name).toLowerCase())}"><span><b>${esc(p.code)} · ${esc(p.name)}</b><small>regular ${p.price_lb==null?"—":mbM(p.price_lb)}</small></span><input data-p="${p.id}" inputmode="decimal" value="${s==null?"":s}" placeholder="regular"></div>`}).join("")||`<p class="note">Add products first.</p>`}</div>
@@ -6273,7 +6292,7 @@ function mbEdit(iid,aid){
    if(b.dataset.ba!=null){const i=Number(b.dataset.ba),l=E.lines[i];l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw();return}
    const i=Number(b.dataset.i),l=E.lines[i];l.boxes.splice(Number(b.dataset.bx),1);if(!l.boxes.length)l.boxes=[null];syncLb(l);focusAfter=[i,Math.min(Number(b.dataset.bx),l.boxes.length-1)];draw()};
   if(focusAfter){const [fi,fj]=focusAfter;focusAfter=null;const n=d.querySelector(`input[data-i="${fi}"][data-b="${fj}"]`);if(n){n.focus();try{n.scrollIntoView({block:"center"})}catch(x){}}}
-  if(G("me_iq")){const q=G("me_iq"),box=G("me_il");q.oninput=()=>{const t=q.value.trim().toLowerCase();if(!t){box.innerHTML="";return}const ex=MB.prod.filter(p=>p.active&&String(p.code).toLowerCase()==t),L=ex.concat(MB.prod.filter(p=>p.active&&ex.indexOf(p)<0&&(String(p.code).toLowerCase().indexOf(t)==0||p.name.toLowerCase().indexOf(t)>=0))).slice(0,8);
+  if(G("me_iq")){const q=G("me_iq"),box=G("me_il");q.oninput=()=>{const t=q.value.trim().toLowerCase();if(!t){box.innerHTML="";return}const ex=MB.prod.filter(p=>p.active&&!p.deleted&&String(p.code).toLowerCase()==t),L=ex.concat(MB.prod.filter(p=>p.active&&!p.deleted&&ex.indexOf(p)<0&&(String(p.code).toLowerCase().indexOf(t)==0||p.name.toLowerCase().indexOf(t)>=0))).slice(0,8);
     const mi=[["1","Misc item · price known","name, how many, price · catering discount"],["2","Misc item · price later","name and how many · the invoice waits for the price"]].filter(m=>t==m[0]||(t.length>1&&"misc".indexOf(t)==0));
     box.innerHTML=mi.map(m=>`<button class="mbrow" data-m="${m[0]}"><span><b>${m[0]} · ${m[1]}</b><small>${m[2]}</small></span></button>`).join("")+L.map(p=>{const pr=mbPriceFor(E.account_id,p.id),sp=mbSpecial(E.account_id,p.id)!=null;return `<button class="mbrow" data-p="${p.id}"><span><b>${esc(p.code)} · ${esc(p.name)}</b></span><span>${pr==null?"no price":mbM(pr)+"/LB"}${sp?"<br><small>special</small>":""}</span></button>`}).join("")+(L.length||mi.length?"":`<p class="note">No item found. <button id="me_np">+ Add new product</button></p>`);
     const np=G("me_np");if(np)np.onclick=()=>{window._mbAfterProd=p=>{addP(p)};mbProdEdit(null);setTimeout(()=>{const c=document.getElementById("mp_cd"),n=document.getElementById("mp_nm");if(/^\d+$/.test(q.value.trim()))c.value=q.value.trim();else if(n)n.value=q.value.trim()},0)}};
