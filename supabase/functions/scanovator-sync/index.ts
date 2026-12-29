@@ -921,6 +921,19 @@ Deno.serve(async (req) => {
       await sb.from("profiles").delete().eq("id", uid);
       return json({ ok: true });
     }
+    if (body.mode === "useremail") {
+      // b979 (owner): change a person's sign-in email. Name, role, pages and password stay.
+      const uid = String(body.id || ""), email = String(body.email || "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ ok: false, error: "No person selected." });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "That email does not look right." });
+      const { data: ex } = await sb.from("profiles").select("id").ilike("email", email).neq("id", uid).limit(1);
+      if (ex && ex.length) return json({ ok: false, error: "Someone else already uses this email." });
+      const { error: ue } = await sb.auth.admin.updateUserById(uid, { email, email_confirm: true });
+      if (ue) return json({ ok: false, error: ue.message || "Could not change the email." });
+      const { error: pe } = await sb.from("profiles").update({ email }).eq("id", uid);
+      if (pe) return json({ ok: true, warning: "Sign-in email changed, but the list was not updated (" + pe.message + ")." });
+      return json({ ok: true });
+    }
     if (body.mode === "invite") {
       const email = String(body.email || "").trim().toLowerCase();
       const name = String(body.name || "").trim();
