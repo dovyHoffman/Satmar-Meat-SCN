@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b983">
+<meta name="build" content="b984">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b983;shipping:b981;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b984;shipping:b981;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6148,7 +6148,7 @@ function mbVOne(id){
 
 /* b983: delete / combine products */
 const mbProdUsed=id=>MB.inv.some(i=>(i.lines||[]).some(l=>l.pid==id));
-async function mbProdGone(id){const used=mbProdUsed(id);if(!used){await sb.from("meat_prices").delete().eq("product_id",id);const q=await sb.from("meat_products").delete().eq("id",id);if(!q.error){MB.prod=MB.prod.filter(x=>x.id!=id);MB.price=MB.price.filter(x=>x.product_id!=id);return "deleted"}}
+async function mbProdGone(id){const used=mbProdUsed(id);if(!used){await sb.from("meat_prices").delete().eq("product_id",id);const q=await sb.from("meat_products").delete().eq("id",id).select();if(!q.error&&(q.data||[]).length){MB.prod=MB.prod.filter(x=>x.id!=id);MB.price=MB.price.filter(x=>x.product_id!=id);return "deleted"}}
  const q=await sb.from("meat_products").update({deleted:true,active:false,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(q.error)throw q.error;const i=MB.prod.findIndex(x=>x.id==id);MB.prod[i]=q.data;return "hidden"}
 async function mbProdDel(id,d){const p=mbProd(id),used=mbProdUsed(id);if(!await uiConfirm("Delete "+p.code+" · "+p.name+"?"+(used?"\n\nOld invoices use this item, so it will be hidden (old invoices still show it).":"")))return;
  try{mbMsg("mp_msg","Deleting…");await mbProdGone(id);d.remove();render()}catch(e){mbMsg("mp_msg","Not deleted: "+dberr(e),true)}}
