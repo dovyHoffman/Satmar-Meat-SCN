@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b976">
+<meta name="build" content="b977">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b976;shipping:b967;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b977;shipping:b967;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6612,7 +6612,7 @@ function mbPay(aid,pid){
  <b>Pay these invoices</b><p class="note">Tick an invoice to pay it in full, or change the amount to pay part of it.</p>
  ${open.length>4?`<input id="my_q" type="search" placeholder="🔍 Search invoice #, amount or date" autocomplete="off" style="margin:4px 0 6px">`:""}
  <div id="my_l">${open.map(i=>{const l=mbLeft(i,pid),v=ap[i.id];return `<div class="mbsp" data-s="${esc([i.inv_no,mbFD(i.inv_date),i.inv_date,inM2(l),inM2(i.total),String(l),String(i.total)].join(" ").toLowerCase())}"><label style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" data-i="${i.id}" style="width:22px;height:22px" ${v?"checked":""}><span><b>#${esc(i.inv_no)}</b> · ${mbFD(i.inv_date)}<small>open ${mbM(l)} of ${mbM(i.total)}</small></span></label><input data-a="${i.id}" data-left="${l}" inputmode="decimal" value="${v?esc(v):""}" placeholder="${inM2(l)}"></div>`}).join("")||`<p class="note">No open invoices. The whole payment stays as credit.</p>`}</div>
- <div class="mbtot"><span>Applied</span><b id="my_ap">$0.00</b></div><p id="my_lo" class="note"></p>
+ <div class="mbtot"><span>Applied</span><b id="my_ap">$0.00</b></div><p id="my_lo" class="note"></p>${P?"":`<label style="display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px;margin:4px 0"><input id="my_em" type="checkbox" style="width:auto" ${inMail(a.email).length?"checked":"disabled"}> Email the customer a payment receipt${inMail(a.email).length?"":" (no email on this account)"}</label>`}
  <div class="mbgrid">${P&&P.voided?"":`<button class="pri" id="my_sv">Save payment</button>`}${P&&!P.voided?`<button id="my_vd" style="color:#b42318">Void payment</button>`:""}<button data-x="1">Close</button></div><p id="my_msg" class="note"></p>`,true);
  const G=x=>document.getElementById(x),sum=()=>{let t=0;d.querySelectorAll("input[data-a]").forEach(el=>{const cb=d.querySelector(`input[data-i="${el.dataset.a}"]`);if(cb.checked)t+=Number(el.value.replace(/[$,\s]/g,""))||0});t=mbR(t);G("my_ap").textContent=mbM(t);const am=Number(G("my_am").value.replace(/[$,\s]/g,""))||0;G("my_lo").textContent=am?(am-t>0.004?mbM(am-t)+" not applied stays as credit on the account.":am-t<-0.004?"The ticked invoices are more than the payment.":""):"";G("my_lo").style.color=am-t<-0.004?"#b42318":"";return t};
  G("my_l").onchange=e=>{const cb=e.target.closest("input[data-i]");if(!cb)return;const el=d.querySelector(`input[data-a="${cb.dataset.i}"]`);if(!cb.checked){el.value="";sum();return}el.value="";const am=Number(G("my_am").value.replace(/[$,\s]/g,""))||0,left=Number(el.dataset.left),rest=mbR(am-sum());el.value=String(am>0?Math.max(0,Math.min(left,rest)):left);if(!(Number(el.value)>0)){el.value="";cb.checked=false}sum()};
@@ -6626,9 +6626,20 @@ function mbPay(aid,pid){
   if(!(am>0)){mbMsg("my_msg","Type the amount.",true);return}if(bad){mbMsg("my_msg",bad,true);return}
   if(Object.values(A).reduce((t,v)=>t+v,0)>am+0.004){mbMsg("my_msg","The ticked invoices are more than the payment.",true);return}
   const row={account_id:aid,amount:am,paid_on:G("my_dt").value||mbToday(),ptype:G("my_tp").value,ref:G("my_rf").value.trim(),applied:A,updated_at:new Date().toISOString()};
-  try{mbMsg("my_msg","Saving…");const q=P?await sb.from("meat_payments").update(row).eq("id",P.id).select().single():await sb.from("meat_payments").insert(row).select().single();if(q.error)throw q.error;const i=MB.pay.findIndex(x=>x.id==q.data.id);if(i>=0)MB.pay[i]=q.data;else MB.pay.push(q.data);d.remove();render()}
+  try{mbMsg("my_msg","Saving…");const q=P?await sb.from("meat_payments").update(row).eq("id",P.id).select().single():await sb.from("meat_payments").insert(row).select().single();if(q.error)throw q.error;const i=MB.pay.findIndex(x=>x.id==q.data.id);if(i>=0)MB.pay[i]=q.data;else MB.pay.push(q.data);
+   if(!P&&G("my_em")&&G("my_em").checked){mbMsg("my_msg","Saved ✓ · emailing the receipt…");const r=await mbPayMail(q.data);if(!r.ok){mbMsg("my_msg","Saved ✓ · receipt NOT emailed: "+r.error,true);render();return}}
+   d.remove();render()}
   catch(e){mbMsg("my_msg","Not saved: "+dberr(e),true)}}}
 
+/* b977: payment receipt email to the customer (from ar@), new payments only */
+async function mbPayMail(p){const a=mbAcc(p.account_id),to=inMail(a.email),cc=inMail(a.cc);if(!to.length)return {ok:false,error:"no email on this account"};
+ const td='style="padding:6px 8px;border-bottom:1px solid #eee"',tr='style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right"',ap=Object.entries(p.applied||{}).map(([k,v])=>({i:MB.inv.find(x=>x.id==k),v:Number(v)})).filter(x=>x.i);
+ const used=mbR(ap.reduce((t,x)=>t+x.v,0)),cr=mbR(Number(p.amount)-used);
+ const rows=ap.map(x=>`<tr><td ${td}>Invoice #${esc(x.i.inv_no)} · ${mbFD(x.i.inv_date)}</td><td ${tr}>$${inM2(x.v)}</td><td ${tr}>${mbLeft(x.i)>0.004?"$"+inM2(mbLeft(x.i))+" still open":"Paid in full"}</td></tr>`).join("")+(cr>0.004?`<tr><td ${td}>Not applied to an invoice (credit on your account)</td><td ${tr}>$${inM2(cr)}</td><td ${tr}></td></tr>`:"");
+ const how=[p.ptype,p.ref?"#"+p.ref:""].filter(Boolean).join(" ");
+ const html=`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Thank you! We received your payment of <b>$${inM2(p.amount)}</b> on ${mbFD(p.paid_on)}${how?" ("+esc(how)+")":""}.</p>${rows?`<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th style="text-align:left;padding:6px 8px;background:#f4f4f4">Applied to</th><th style="text-align:right;padding:6px 8px;background:#f4f4f4">Paid</th><th style="text-align:right;padding:6px 8px;background:#f4f4f4"></th></tr>${rows}</table>`:""}<p>Balance now: <b>$${inM2(mbBal(p.account_id))}</b></p>${mbBalHtml(p.account_id)}<p>Thank you,<br>Satmar Meats</p></div>`;
+ const text="Hello "+a.name+",\n\nThank you! We received your payment of $"+inM2(p.amount)+" on "+mbFD(p.paid_on)+(how?" ("+how+")":"")+".\n"+ap.map(x=>"Invoice #"+x.i.inv_no+": $"+inM2(x.v)).join("\n")+(cr>0.004?"\nCredit on your account: $"+inM2(cr):"")+"\n\nBalance now: $"+inM2(mbBal(p.account_id))+"\n\nThank you,\nSatmar Meats";
+ return mbMailRaw(to,cc,"Payment received · Satmar Meats",html,text)}
 /* ---- statement: every invoice and payment with the running balance ---- */
 function mbStmtRows(aid){const R=MB.inv.filter(i=>i.account_id==aid&&mbLive(i)).map(i=>({d:i.inv_date,t:"Invoice #"+i.inv_no,c:Number(i.total),p:0})).concat(MB.pay.filter(p=>p.account_id==aid&&!p.voided).map(p=>({d:p.paid_on,t:"Payment · "+p.ptype+(p.ref?" "+p.ref:""),c:0,p:Number(p.amount)}))).sort((x,y)=>String(x.d).localeCompare(String(y.d)));
  let b=0;R.forEach(r=>{b=mbR(b+r.c-r.p);r.b=b});return R}
