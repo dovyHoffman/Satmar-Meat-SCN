@@ -174,7 +174,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 
 /* b971 (owner): Raw menu week, wide screens: the item table scrolls inside its own card (both ways), so it never sticks out past the
    summary card and no rows show next to it; the column titles stay at the top of the table box, so the first row is not hidden. */
-@media(min-width:900px){.rwwide:not(.meatw) .rwscroll{overflow:auto!important;max-height:calc(100vh - var(--rwtop,0px) - 24px);overscroll-behavior:contain}.rwwide:not(.meatw) .rwtbl th{top:0!important}.rwwide:not(.meatw) .rwscroll::after{height:0}}
+@media(min-width:900px){.rwwide:not(.meatw) .rwscroll{overflow:auto!important;max-height:calc(100vh - var(--rwtop,0px) - 90px);overscroll-behavior:contain}.rwwide:not(.meatw) .rwtbl th{top:0!important}.rwwide:not(.meatw) .rwscroll::after{height:0}}
 </style><style>.pt{overflow-x:auto}.pt th.sk,.pt td.sk{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 4px -2px rgba(20,30,70,.18)}.pt th.sk{z-index:3}</style>
 
 <style>.cfz{position:sticky;top:0;z-index:15;background:var(--card);margin:-16px -16px 8px;padding:14px 16px 4px;border-radius:12px 12px 0 0;box-shadow:0 6px 8px -8px rgba(20,30,70,.35)}
@@ -211,7 +211,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b971">
+<meta name="build" content="b972">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b970;shipping:b967;timings:b910">
 <script>
