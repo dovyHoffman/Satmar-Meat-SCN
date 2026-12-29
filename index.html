@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b987">
+<meta name="build" content="b988">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b987;shipping:b981;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b988;shipping:b981;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -5978,7 +5978,7 @@ function mbGo(tab,sel){MB.tab=tab;MB.sel=sel==null?null:sel;S.msg="";S.err="";re
 function vMeat(){
  if(!MB.loaded){if(!MB.loading&&!MB.err)setTimeout(()=>mbLoad(),0);return `<div class="card">${MB.err?`<p class="err">${esc(MB.err)}</p><button onclick="MB.err='';mbLoad(true)">Try again</button>`:`<p class="note">Loading Meat Billing…</p>`}</div>`}
  const full=S.user.role=="owner"||upages(S.user).indexOf("meatbill")>=0;if(!full)MB.tab="ship";
- const T=full?[["dash","Dashboard"],["orders","Orders"],["ship","Shipping"],["acc","Accounts"],["pays","Payments"],["prod","Products"]]:[["ship","Shipping"]],on=MB.tab=="one"?"acc":MB.tab;
+ const T=full?[["dash","Dashboard"],["orders","Orders"],["ship","Shipping"],["acc","Accounts"],["prod","Products"]]:[["ship","Shipping"]],on=MB.tab=="one"?"acc":MB.tab;
  return `<div class="mb">${MB.err?`<p class="err">${esc(MB.err)}</p>`:""}<div class="mbstick"><div class="mbtabs">${T.map(t=>`<button class="${on==t[0]?"pri":""}" onclick="mbGo('${t[0]}')">${t[1]}</button>`).join("")}${full?`<button class="mbnew" onclick="mbEdit(null,${MB.tab=="one"?MB.sel:"null"})">+ New order</button>`:`<button onclick="mbLoad(true)">Refresh</button>`}</div>${MB.tab=="orders"?mbVOrders():""}</div>
  ${MB.tab=="acc"?mbVAcc():MB.tab=="one"?mbVOne(MB.sel):MB.tab=="prod"?mbVProd():MB.tab=="ship"?mbShipList():MB.tab=="orders"?mbVOrdersBody():MB.tab=="pays"?mbVPays():MB.tab=="rep"?mbVRep():mbVDash()}</div>`}
 /* b888: Orders tab — every order and invoice of every customer, with filters, search and totals */
