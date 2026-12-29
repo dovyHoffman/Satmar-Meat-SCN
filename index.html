@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b985">
+<meta name="build" content="b986">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b985;shipping:b981;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b986;shipping:b981;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6376,7 +6376,7 @@ async function mbSharePdf(doc,name){const blob=doc.output("blob"),f=new File([bl
  doc.save(name)}
 async function mbHead(doc,title,no,date,extra){const lg=await invLogoData();let hx=40;if(lg.u){const h=54,w=h*lg.w/lg.h;try{doc.addImage(lg.u,"PNG",40,36,w,h);hx=40+w+12}catch(e){}}
  doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text(title,hx,62);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(100);doc.text((no?"No. "+no+"   ":"")+"Date: "+date,hx,78);
- const BR=brandOf("");doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(BR.name,572,50,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(9);BR.lines.concat(extra?[extra]:[]).forEach((t,i)=>doc.text(t,572,63+i*12,{align:"right"}))}
+ const BR=brandOf("");doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(BR.name,572,50,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(9);BR.lines.concat([extra||"106@satmarmeat.com"]).forEach((t,i)=>doc.text(t,572,63+i*12,{align:"right"}))}
 const mbBillA=a=>[a.addr,a.apt].filter(Boolean).join(", ")||((a.id&&typeof MB!="undefined"&&MB.acc.find(x=>x.id==a.id))||a).ship_addr||"",mbShipA=a=>a.ship_addr||[a.addr,a.apt].filter(Boolean).join(", ");
 /* b963: invoice: Bill to (bill address, or the ship address when none) and Ship to side by side */
 function mbTo2(doc,a,y,noShip){const col=(x,lbl,adr,ph)=>{doc.setTextColor(100);doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text(lbl,x,y);doc.setTextColor(17);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(doc.splitTextToSize(a.name,250)[0],x,y+17);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=[].concat(adr?doc.splitTextToSize(adr,250):[],ph?[mbPh(a.phone)]:[]);L.forEach((t,i)=>doc.text(t,x,y+31+i*13));return y+31+L.length*13};

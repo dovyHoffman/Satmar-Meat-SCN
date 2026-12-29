@@ -130,7 +130,7 @@ async function savePhoto(orderId: string, idx: number, url: string, ms = 7000): 
 // ---- b883: meat delivery photo (POD). No login: the order's private key (QR on the delivery slip, or the Shipping page) is the pass.
 //      "podinfo": what this delivery holds. "podup": save the photo and email ONLY the customer from ar@ (the meat mailbox).
 // b980: Satmar Meats logo on top of every meat email (customer-facing)
-const MEAT_LOGO_HDR = '<div style="padding:0 0 12px;margin:0 0 14px;border-bottom:2px solid #eee;font:14px Arial,sans-serif"><img src="https://office.satmarmeat.com/logo.png" alt="Satmar Meats" width="64" height="70" style="display:inline-block;vertical-align:middle;border:0"><span style="display:inline-block;vertical-align:middle;margin-left:12px;color:#111"><b style="font-size:18px">Satmar Meats</b><br><span style="color:#555;font-size:12px">82 Lee Avenue, Brooklyn, NY 11211 · 718-963-1100</span></span></div>';
+const MEAT_LOGO_HDR = '<div style="padding:0 0 12px;margin:0 0 14px;border-bottom:2px solid #eee;font:14px Arial,sans-serif"><img src="https://office.satmarmeat.com/logo.png" alt="Satmar Meats" width="64" height="70" style="display:inline-block;vertical-align:middle;border:0"><span style="display:inline-block;vertical-align:middle;margin-left:12px;color:#111"><b style="font-size:18px">Satmar Meats</b><br><span style="color:#555;font-size:12px">82 Lee Avenue, Brooklyn, NY 11211 · 718-963-1100 · 106@satmarmeat.com</span></span></div>';
 const meatLogo = (h: string) => (h && h.indexOf("office.satmarmeat.com/logo.png") < 0 ? MEAT_LOGO_HDR + h : h);
 async function meatPod(body: any, json: (o: unknown, s?: number) => Response): Promise<Response> {
   const k = String(body.k || "");
