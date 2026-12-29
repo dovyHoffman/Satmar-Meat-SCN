@@ -214,7 +214,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b986">
+<meta name="build" content="b976">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b986;shipping:b981;timings:b910">
 <script>
@@ -278,8 +278,8 @@ let S={user:null,view:"customers",sel:null,q:"",allowMid:false,ccsRaw:true,ryAdd
 const NAV={owner:[["dashboard","Dashboard"],["customers","Customers"],["changes","Updates & comments"],["delivery","Delivery"],["menu","Menu"],["billing","Billing"],["history","History"]],secretary:[["customers","Customers"],["changes","Updates & comments"],["delivery","Delivery"],["menu","Menu"]],billing:[["billing","Billing"]]};
 const canEdit=()=>S.user&&S.user.role!=="billing";
 const PAGES=[["dashboard","Dashboard"],["customers","Customers"],["changes","Updates & comments"],["delivery","Delivery"],["delivery_prev","Previous deliveries"],["menu","Menu"],["chat","Office chat"],["menuchat","Menus updates"],["raw","Menu · Raw"],["rawbill","Menu · Raw billing"],["kitchen","Menu · Kitchen"],["recording","Menu · Recording"],["meat","Menu · Meat"],["billing","Billing"],["meatbill","Meat Billing"],["shipping","Meat Billing · Shipping only"],["history","History"],["import","Import"],["newlist","New list"],["settings","Settings"]];
-const ROLE_PAGES={owner:PAGES.map(p=>p[0]),admin:PAGES.map(p=>p[0]).filter(x=>x!="import"&&x!="settings"&&x!="newlist"&&x!="meatbill"&&x!="shipping"),manager:["dashboard","customers","changes","delivery","menu"],secretary:["customers","changes","delivery","menu"],billing:["billing"],demo:[]};
-const ROLE_NAMES={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",billing:"Billing",demo:"Demo only"};
+const ROLE_PAGES={owner:PAGES.map(p=>p[0]),admin:PAGES.map(p=>p[0]).filter(x=>x!="import"&&x!="settings"&&x!="newlist"&&x!="meatbill"&&x!="shipping"),manager:["dashboard","customers","changes","delivery","menu"],secretary:["customers","changes","delivery","menu"],billing:["billing"],demo:[],employee:[]};
+const ROLE_NAMES={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",billing:"Billing",demo:"Demo only",employee:"Employee"};
 function upages(u){if(!u)return [];if(u.role=="owner")return ROLE_PAGES.owner;const a=Array.isArray(u.pages)?u.pages.filter(p=>PAGES.some(q=>q[0]==p)&&p!="import"&&p!="settings"&&p!="newlist"):[];if(a.indexOf("customers")>=0&&a.indexOf("changes")<0)a.push("changes");if(a.indexOf("customers")<0){const k=a.indexOf("changes");if(k>=0)a.splice(k,1)}/* b904: Changes goes with Customers only */return a}
 const NAVHID={shipping:1,history:1,import:1,delivery_prev:1,chat:1,menuchat:1,raw:1,rawbill:1,meat:1,kitchen:1,recording:1};
 const MTABS=[["menu","Menu"],["raw","Raw"],["kitchen","Kitchen"],["meat","Meat"],["recording","Recording"]];
@@ -3777,7 +3777,7 @@ async function loadUsers(){
  render()}
 const RD=r=>((S.rolePages||{})[r])||(ROLE_PAGES[r]||[]).filter(x=>x!="import"&&x!="settings"&&x!="newlist");
 async function roleTick(r,pgk,v){
- const cur=RD(r).filter(x=>x!=pgk);if(v)cur.push(pgk);
+ const cur=RD(r).filter(x=>x!=pgk&&!(pgk=="delivery"&&x=="delivery_prev"));if(v)cur.push(pgk);
  const all=Object.assign({},S.rolePages||{});all[r]=cur;
  const {error}=await sb.from("app_settings").upsert({key:"role_pages",value:all,updated_at:new Date().toISOString()});
  if(error){S.err="Not saved: "+dberr(error);S.msg="";render();return}
@@ -3788,7 +3788,7 @@ async function updProfile(id,patch){
  const {error}=await sb.from("profiles").update(patch).eq("id",id);
  if(error){S.err="Not saved: "+dberr(error);S.msg=""}else{S.msg="Saved.";S.err=""}await loadUsers()}
 function urole(i,v){updProfile(USERS[i].id,{role:v,pages:RD(v).slice()})}
-function upage(i,p,v){const u=USERS[i],cur=(u.pages||[]).filter(x=>x!=p);if(v)cur.push(p);updProfile(u.id,{pages:cur})}
+function upage(i,p,v){const u=USERS[i],cur=(u.pages||[]).filter(x=>x!=p&&!(p=="delivery"&&x=="delivery_prev"));if(v)cur.push(p);updProfile(u.id,{pages:cur})}   /* b976: one Delivery box (it includes Previous deliveries) */
 function uactive(i,v){updProfile(USERS[i].id,{active:!!v})}
 async function setOpt(k,v){
  const key={allowMid:"allow_middleton",ccsRaw:"ccs_raw",ryAddr:"ry_addr",smsAi:"sms_ai_on"}[k]||"cutoff_passed",lab={allowMid:"Allow new Middleton requests",ccsRaw:"CCS can choose Raw / Raw - No Beef",ryAddr:"RY customers can change the address",smsAi:"Text AI answers customers"}[k]||"Cut-off has passed";
@@ -3859,7 +3859,7 @@ function vSms(){if(S.user.role!="owner")return `<div class="card"><p class="err"
  return smsHead()+smhCard()}
 function vSettings(){
  if(S.user.role!="owner")return `<div class="card"><p class="err">Only the owner can open Settings.</p></div>`;
- const pg=(o=>PAGES.filter(p=>p[0]!="settings"&&p[0]!="import"&&p[0]!="history"&&p[0]!="newlist"&&p[0]!="changes").sort((x,y)=>(o.indexOf(x[0])<0?99:o.indexOf(x[0]))-(o.indexOf(y[0])<0?99:o.indexOf(y[0]))))(["dashboard","customers","changes","delivery","delivery_prev","menu","raw","kitchen","meat","chat","menuchat","billing"]),RN0={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary"},RNL={billing:"Billing",demo:"Demo only"};
+ const pg=(o=>PAGES.filter(p=>p[0]!="settings"&&p[0]!="import"&&p[0]!="history"&&p[0]!="newlist"&&p[0]!="changes"&&p[0]!="delivery_prev").sort((x,y)=>(o.indexOf(x[0])<0?99:o.indexOf(x[0]))-(o.indexOf(y[0])<0?99:o.indexOf(y[0]))))(["dashboard","customers","changes","delivery","delivery_prev","menu","raw","kitchen","meat","chat","menuchat","billing"]),RN0={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",employee:"Employee"},RNL={billing:"Billing",demo:"Demo only"};
  return `<div class="card"><h2>Access by category</h2>
  <p class="note">Choose which pages each category can open. Ticking a box changes it for <b>everyone in that category</b> right away. You can still change one person in the table below. Owner (you) always has everything.</p>
  <div class="wrap pt"><table><tr><th class="sk">Category</th><th style="font-size:11px">People</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}</tr>
@@ -3870,12 +3870,12 @@ function vSettings(){
  <div class="wrap pt"><table><tr><th class="sk">Name</th><th></th><th>Email</th><th>Role</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}<th>Active</th></tr>
  ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)"></td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td>${esc(u.email)}</td>
  <td><select onchange="urole(${i},this.value)" ${u.id==S.user.id?"disabled":""}>${Object.keys(RN0).concat(RNL[u.role]?[u.role]:[]).map(r=>`<option value="${r}" ${u.role==r?"selected":""}>${RN0[r]||RNL[r]}</option>`).join("")}</select></td>
- ${pg.map(p=>`<td style="text-align:center"><input type="checkbox" style="width:auto" ${u.role=="owner"||(u.pages||[]).indexOf(p[0])>=0?"checked":""} ${u.role=="owner"?"disabled":""} onchange="upage(${i},'${p[0]}',this.checked)"></td>`).join("")}
+ ${pg.map(p=>{const pp=u.pages||[],half=p[0]=="delivery"&&u.role!="owner"&&pp.indexOf("delivery")<0&&pp.indexOf("delivery_prev")>=0;return `<td style="text-align:center">${half?`<div class="note" style="font-size:10px;line-height:1.1">Previous only</div>`:""}<input type="checkbox" style="width:auto" ${u.role=="owner"||pp.indexOf(p[0])>=0?"checked":""} ${half?`title="Only Previous deliveries today. Tick to give the full Delivery page."`:""} ${u.role=="owner"?"disabled":""} onchange="upage(${i},'${p[0]}',this.checked)"></td>`}).join("")}
  <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${u.active?"checked":""} ${u.id==S.user.id?"disabled":""} onchange="uactive(${i},this.checked)"> ${u.active?"On":"Off"}</label></td></tr>`).join("")||`<tr><td colspan="${pg.length+5}" class="no">Loading…</td></tr>`}</table></div>
  <h3 class="gh">Invite a new person</h3>
 
  <p class="note">Type their email and choose a role. They get an email with a link; they click it once, and then they sign in here (they can also make their own password). You can change their pages in the table above afterwards.</p>
- <div class="bar" style="align-items:flex-end;flex-wrap:wrap"><label>Email<br><input id="iv_em" type="email" placeholder="name@email.com" style="width:240px"></label><label>Name (optional)<br><input id="iv_nm" style="width:170px"></label><label>Role<br><select id="iv_ro"><option value="secretary">Office secretary</option><option value="manager">Manager</option><option value="admin">Admin</option><option value="owner">Owner (full control)</option></select></label><button class="pri" onclick="inviteUser()" ${S.inviting?"disabled":""}>${S.inviting?"Sending…":"Send invitation"}</button></div></div>`}
+ <div class="bar" style="align-items:flex-end;flex-wrap:wrap"><label>Email<br><input id="iv_em" type="email" placeholder="name@email.com" style="width:240px"></label><label>Name (optional)<br><input id="iv_nm" style="width:170px"></label><label>Role<br><select id="iv_ro"><option value="secretary">Office secretary</option><option value="manager">Manager</option><option value="admin">Admin</option><option value="employee">Employee (no pages until you tick them)</option><option value="owner">Owner (full control)</option></select></label><button class="pri" onclick="inviteUser()" ${S.inviting?"disabled":""}>${S.inviting?"Sending…":"Send invitation"}</button></div></div>`}
 
 /* ===== Settings > Agencies: the contact details of each agency (owner only). Saved in app_settings key "agency_info". The first rows below are only a starting list from your sheet, saved when you press Save. ===== */
 const AGI={rows:null,msg:"",err:""};
