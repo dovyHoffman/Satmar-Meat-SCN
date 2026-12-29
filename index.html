@@ -214,9 +214,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b988">
+<meta name="build" content="b989">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b988;shipping:b981;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b989;shipping:b981;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6239,8 +6239,21 @@ function mbSpec(aid){
   catch(e){mbMsg("ms_msg","Not saved: "+dberr(e),true)}}}
 
 /* ---- order / invoice editor (one screen, phone first) ---- */
+/* b989: invoices loaded from QuickBooks / the POS are only an open balance: simple screen, no items/slip/photo */
+function mbOldInv(iv){const a=mbAcc(iv.account_id),from=iv.source=="pos"?"the POS":"QuickBooks",left=iv.voided?0:mbLeft(iv),paid=mbR(Number(iv.total)-mbLeft(iv));
+ const P=MB.pay.filter(p=>!p.voided&&p.applied&&p.applied[iv.id]).sort((x,y)=>String(y.paid_on).localeCompare(String(x.paid_on)));
+ const no=String(iv.inv_no||"").indexOf("POS-")==0?"POS balance":"Invoice #"+iv.inv_no;
+ const d=mbModal(`<div class="mbhd"><b style="font-size:18px">${esc(no)}</b><button data-x="1" style="font-size:20px;padding:2px 12px">×</button></div>
+ <div class="mbrow" style="cursor:default"><span><b>${esc(a.name)}</b><small>${esc(mbPh(a.phone)||"")}</small></span></div>
+ <p class="note">Loaded from ${from} as an open balance. The items are in ${from}.</p>
+ <div class="mbaget"><div><span>Date</span><b>${mbFD(iv.inv_date)}</b></div><div><span>Amount</span><b>${mbM(iv.total)}</b></div><div><span>Paid</span><b>${paid>0.004?mbM(paid):"—"}</b></div><div><span>Still open</span><b style="${left>0.004?"color:#b42318":""}">${iv.voided?"Void":left>0.004?mbM(left):"Paid"}</b></div></div>
+ ${P.length?`<b>Payments on this invoice</b>${P.map(p=>`<button class="mbrow" onclick="mbPay(${p.account_id},${p.id})"><span><b>${mbFD(p.paid_on)} · ${esc(p.ptype||"")}${p.ref?" "+esc(p.ref):""}</b></span><b>${mbM(p.applied[iv.id])}</b></button>`).join("")}`:""}
+ <div class="mbgrid">${!iv.voided&&left>0.004?`<button class="pri" onclick="this.closest('.mbov').remove();mbPay(${iv.account_id})">+ Payment</button>`:""}${!iv.voided?`<button id="oi_mv">Move to another customer</button><button id="oi_vd" style="color:#b42318">Void</button>`:""}<button data-x="1">Close</button></div><p id="oi_msg" class="note"></p>`,true);
+ const G=x=>document.getElementById(x);
+ if(G("oi_mv"))G("oi_mv").onclick=()=>{d.remove();mbMoveInv(iv.id)};
+ if(G("oi_vd"))G("oi_vd").onclick=async()=>{if(!await uiConfirm("Void "+no+" ("+mbM(iv.total)+")?\nIt is taken off the balance."))return;try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",iv.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("oi_msg","Not saved: "+dberr(e),true)}}}
 function mbEdit(iid,aid){
- const src=iid?MB.inv.find(i=>i.id==iid):null;
+ const src=iid?MB.inv.find(i=>i.id==iid):null;if(src&&(src.source=="qb"||src.source=="pos"))return mbOldInv(src);
  const E=src?{id:src.id,account_id:src.account_id,status:src.status,inv_no:src.inv_no,deliver_on:src.deliver_on||mbToday(),note:src.note||"",lines:JSON.parse(JSON.stringify(src.lines||[])),voided:src.voided,source:src.source}:{id:null,account_id:aid||null,status:"order",deliver_on:mbToday(),note:"",lines:[],voided:false,source:"office"};
  E.ship_to=src&&src.ship_to||"";E._at=src?src.updated_at:null;E._k=src?mbKey(src):null; /* b963: save only if nobody changed it since it was opened */
  const shp=src&&src.status=="order"&&(src.ship||[]).length>0; /* b892: part delivered: sent weights are read-only here, Shipping finishes it */
