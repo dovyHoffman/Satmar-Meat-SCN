@@ -178,6 +178,10 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 
 /* b975 (owner): phone / home-screen app: nothing may make the page wider than the phone (it made iOS zoom out: Customers, Menu, Settings) */
 @media(max-width:700px){#app .bar{flex-wrap:wrap!important;max-width:100%}#app .bar>*{min-width:0;max-width:100%}#app .bar>div{flex-wrap:wrap!important}#app code{white-space:normal;word-break:break-all}#app select{max-width:100%}}
+
+/* b977: phone, Raw menu > Items: title row copy stays at the top of the screen */
+#rwfh{position:sticky;top:0;z-index:6;overflow:hidden;background:var(--card);box-shadow:0 2px 0 var(--ln)}#rwfh th{background:var(--card)}#rwfh th:nth-child(2){z-index:2;box-shadow:2px 0 0 var(--ln)}
+@media(max-width:899px){body.rwfhon .rwwide:not(.meatw) .rwscroll{max-height:none!important}body.rwfhon .rwwide:not(.meatw) .rwscroll>table>thead{display:none}}
 </style><style>.pt{overflow-x:auto}.pt th.sk,.pt td.sk{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 4px -2px rgba(20,30,70,.18)}.pt th.sk{z-index:3}</style>
 
 <style>.cfz{position:sticky;top:0;z-index:15;background:var(--card);margin:-16px -16px 8px;padding:14px 16px 4px;border-radius:12px 12px 0 0;box-shadow:0 6px 8px -8px rgba(20,30,70,.35)}
@@ -214,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b990">
+<meta name="build" content="b977">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b990;shipping:b981;timings:b910">
 <script>
@@ -6732,4 +6736,18 @@ function mbStmt(aid){
 
 render();
 boot();
+
+/* b977 (owner): phone, Raw menu > Items: the column titles stay at the top while you scroll down (a copy of the title row, kept in line with the table) */
+function rwHdr(){try{
+ const box=document.querySelector('.rwwide:not(.meatw) .rwscroll'),old=document.getElementById('rwfh');
+ const tb=box&&box.querySelector('table.rwtbl'),hr=tb&&tb.tHead&&tb.tHead.rows[0],br=tb&&tb.tBodies[0]&&tb.tBodies[0].rows[0];
+ if(!box||innerWidth>=900||!hr||!br){if(old)old.remove();document.body.classList.remove('rwfhon');return}
+ document.body.classList.add('rwfhon');
+ let fh=old;if(!fh||fh.nextElementSibling!==box){if(fh)fh.remove();fh=document.createElement('div');fh.id='rwfh';box.parentNode.insertBefore(fh,box)}
+ const cw=[...br.cells].map(c=>c.offsetWidth);if(cw.length!==hr.cells.length){fh.remove();document.body.classList.remove('rwfhon');return}
+ fh.innerHTML='<table class="rwtbl" style="table-layout:fixed;width:'+tb.offsetWidth+'px;min-width:0"><thead><tr>'+[...hr.cells].map((t,i)=>'<th style="width:'+cw[i]+'px;min-width:'+cw[i]+'px;max-width:'+cw[i]+'px;position:relative;top:auto;left:auto">'+t.innerHTML+'</th>').join('')+'</tr></thead></table>';
+ const ft=fh.firstChild,c2=ft.rows[0].cells[1],l2=br.cells[1]?br.cells[1].offsetLeft:0;
+ const sync=()=>{const sl=box.scrollLeft;ft.style.transform='translateX('+(-sl)+'px)';if(c2)c2.style.transform='translateX('+Math.max(0,sl-l2)+'px)'};
+ box.onscroll=sync;sync()}catch(e){}}
+{const _rwR=render;render=function(){_rwR.apply(this,arguments);rwHdr()};addEventListener('resize',()=>rwHdr())}
 </script></body></html>
