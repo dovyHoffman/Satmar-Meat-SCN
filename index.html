@@ -218,9 +218,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b994">
+<meta name="build" content="b995">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b993;shipping:b994;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b995;shipping:b994;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6472,7 +6472,10 @@ async function mbMoveInv(id){const iv=MB.inv.find(x=>x.id==id);if(!iv||iv.status
    const r=await sb.from("meat_invoices").update({account_id:to.id,lines:L2,total:tot,note,updated_at:new Date().toISOString()}).eq("id",iv.id).eq("status","sent").select().single();if(r.error)throw r.error;mbPut(r.data);
    let m1=to.email?(await mbSend(r.data)):{ok:false,error:to.name+" has no email"};
    let m2={ok:true,skip:true};
-   if(old.email){m2=await mbMailRaw(inMail(old.email),inMail(old.cc),"Invoice #"+iv.inv_no+" was sent to you by mistake · Satmar Meats",`<div style="font:14px Arial,sans-serif;color:#111"><p>Hello ${esc(old.name)},</p><p>Invoice <b>#${esc(iv.inv_no)}</b> (${mbM(iv.total)}) was emailed to you by mistake. Please ignore it. It is not on your account.</p><p>Sorry for the mix-up.<br>Satmar Meats</p></div>`,"Hello "+old.name+",\n\nInvoice #"+iv.inv_no+" ("+mbM(iv.total)+") was emailed to you by mistake. Please ignore it. It is not on your account.\n\nSorry for the mix-up.\nSatmar Meats")}
+   if(old.email){/* b995: also show their real balance; open invoices attached when they owe */
+    const ob=mbBal(old.id);let pdf="",fn="";if(ob>0.004){try{const k=MR.aid;MR.aid=String(old.id);pdf=(await mbRepDoc()).output("datauristring").split(",")[1];fn="Open Balance Report "+mbToday()+" - "+old.name.replace(/[^A-Za-z0-9 ]/g,"")+".pdf";MR.aid=k}catch(e){pdf=""}}
+    const balH=ob>0.004?`<p>Your current balance is <b>${mbM(ob)}</b>.${pdf?" Your open invoices are attached.":""}</p>${mbBalHtml(old.id)}`:`<p>Your account has no open balance.</p>`,balT=ob>0.004?"Your current balance is "+mbM(ob)+"."+(pdf?" Your open invoices are attached.":""):"Your account has no open balance.";
+    m2=await mbMailRaw(inMail(old.email),inMail(old.cc),"Invoice #"+iv.inv_no+" was sent to you by mistake · Satmar Meats",`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(old.name)},</p><p>Invoice <b>#${esc(iv.inv_no)}</b> (${mbM(iv.total)}) was emailed to you by mistake. Please ignore it. It is not on your account.</p>${balH}<p>Sorry for the mix-up.<br>Satmar Meats</p></div>`,"Hello "+old.name+",\n\nInvoice #"+iv.inv_no+" ("+mbM(iv.total)+") was emailed to you by mistake. Please ignore it. It is not on your account.\n\n"+balT+"\n\nSorry for the mix-up.\nSatmar Meats",pdf,fn)}
    G("mv_m").innerHTML=`<b style="color:var(--ok)">Moved to ${esc(to.name)} ✓</b><br>${m1.ok?"Invoice emailed to "+esc(to.email)+" ✓":"Invoice not emailed: "+esc(m1.error||"")}<br>${m2.skip?"":m2.ok?"Mistake email sent to "+esc(old.name)+" ✓":"Mistake email not sent: "+esc(m2.error||"")}`;
    document.querySelectorAll(".mbov,.ov").forEach(x=>{if(!x.contains(G("mv_m")))x.remove()});render()}
   catch(e){G("mv_m").textContent="Not moved: "+dberr(e);G("mv_go").disabled=false}}}
