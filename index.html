@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1001">
+<meta name="build" content="b1002">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
 <script>
@@ -4596,8 +4596,10 @@ async function rwCount(wid,code,field,val){
  const v=rwNum(val);let c=RW.cnt.find(x=>x.week_id==wid&&x.code==code);
  if(!c){c={week_id:wid,code:code,ordered:null,counted:null,budget:null};RW.cnt.push(c)}c[field]=v;render();
  const {error}=await sb.from("raw_week_counts").upsert({week_id:wid,code:code,ordered:c.ordered,counted:c.counted,budget:c.budget},{onConflict:"week_id,code"});if(error)rwSaveErr(error)}
+/* b1002 (owner): the box types to add come only from Settings (the Box settings table, all households and columns) */
+function rwSetCodes(){const o=new Set();try{Object.keys(SET).forEach(n=>(SET[n]||[]).forEach(v=>String(v||"").split(/\s+/).forEach(t=>{if(t)o.add(t)})))}catch(e){}return LET.filter(k=>o.has(k)).concat([...o].filter(k=>LET.indexOf(k)<0))}
 async function rwAddType(wid){
- const code=(document.getElementById("rw_tc").value||"").trim(),kind=document.getElementById("rw_tk").value;if(!code){RW.err="Type a box name, for example D.";render();return}
+ const code=(document.getElementById("rw_tc").value||"").trim(),kind=document.getElementById("rw_tk").value;if(!code){RW.err="Choose a box type.";render();return}if(rwSetCodes().indexOf(code)<0){RW.err="Box "+code+" is not in Settings.";render();return}
  if(!RW.types[code]){const r={code:code,name:"Box "+code,kind:kind,sort:rwMeatCode(code)?20:50,active:true};const {error}=await sb.from("raw_box_types").insert(r);if(error)return rwSaveErr(error);RW.types[code]=r}
  RW.err="";await rwCount(wid,code,"ordered",0)}
 async function rwStatus(wid){const w=RW.weeks.find(x=>x.id==wid);const s=w.status=="live"?"draft":"live";w.status=s;render();const {error}=await sb.from("raw_weeks").update({status:s}).eq("id",wid);if(error)rwSaveErr(error)}
@@ -4993,7 +4995,7 @@ function rwBoxes(w,c){
   <div class="rwres"><span>Cost per box <b>${rwMoney(pb)}</b></span><span>${(a=>a?`<button onclick="rwImport(${w.id},['${esc(k)}'],true)" title="Approved ${esc(new Date(a.at).toLocaleString())}">✓ Approved · update menu</button>`:`<button class="pri" onclick="rwImport(${w.id},['${esc(k)}'],true)">Approve box ${esc(k)}</button>`)(rwApprOf(w.id,k))}</span>${rem==null?"":`<span class="${rem<0?"bad":"ok"}">${rem<0?"Over budget by "+rwMoney(-rem):"Left in budget "+rwMoney(rem)}</span>`}</div></div>`}).join(""):"";
  return `<div class="card"><p class="note">Type how many boxes of each kind you are ordering this week. Later this can come from the dashboard.</p></div>`
   +grp(rwMM()?"Meat boxes":"Grocery boxes",types)
-  +(rwMM()?"":`<div class="card"><b>Add a box type</b><div class="rwfld" style="margin-top:8px"><label>Name (for example D)<input id="rw_tc" maxlength="8"></label><input type="hidden" id="rw_tk" value="${rwMM()?"meat":"grocery"}"></div><button class="rwbig" onclick="rwAddType(${w.id})">Add box type</button></div>`)}
+  +(rwMM()?"":`<div class="card"><b>Add a box type</b><div class="rwfld" style="margin-top:8px"><label>Box type (from Settings)<select id="rw_tc">${(()=>{const have=new Set(Object.keys(RW.types).filter(k=>rwKeep(k)&&(c.cm[k]||c.rows.some(r=>(r.it.qty||{})[k])))),L=rwSetCodes().filter(k=>!rwMeatCode(k)&&!have.has(k));return L.length?`<option value="">Choose…</option>`+L.map(k=>`<option value="${esc(k)}">${esc(k)}${LD[k]?" · "+esc(LD[k]):""}</option>`).join(""):`<option value="">All box types from Settings are already here</option>`})()}</select></label><input type="hidden" id="rw_tk" value="${rwMM()?"meat":"grocery"}"></div><button class="rwbig" onclick="rwAddType(${w.id})">Add box type</button></div>`)}
 /* b822 (owner): delete a box from one week (Boxes page): its counts/budget for the week and its quantities on that week's items. Other weeks, the box type, the Dashboard and Box settings stay. Logged in History. */
 async function rwDelBox(wid,k){
  if(!S.user||!/^(owner|admin)$/.test(S.user.role))return;const w=RW.weeks.find(x=>x.id==wid);if(!w)return;
@@ -6781,7 +6783,7 @@ render();
 boot();
 
 /* b977 (owner): phone, Raw menu > Items: the column titles stay at the top while you scroll down (a copy of the title row, kept in line with the table) */
-function rwHdr(){try{
+function rwFixHdr(){try{
  const box=document.querySelector('.rwwide:not(.meatw) .rwscroll'),old=document.getElementById('rwfh');
  const tb=box&&box.querySelector('table.rwtbl'),hr=tb&&tb.tHead&&tb.tHead.rows[0],br=tb&&tb.tBodies[0]&&tb.tBodies[0].rows[0];
  if(!box||innerWidth>=900||!hr||!br){if(old)old.remove();document.body.classList.remove('rwfhon');return}
@@ -6792,5 +6794,5 @@ function rwHdr(){try{
  const ft=fh.firstChild,c2=ft.rows[0].cells[1],l2=c2?c2.offsetLeft:0;
  const sync=()=>{const sl=box.scrollLeft;ft.style.transform='translateX('+(-sl)+'px)';if(c2)c2.style.transform='translateX('+Math.max(0,sl-l2)+'px)'};
  box.onscroll=sync;sync()}catch(e){}}
-{const _rwR=render;render=function(){_rwR.apply(this,arguments);rwHdr()};addEventListener('resize',()=>rwHdr())}
+{const _rwR=render;render=function(){_rwR.apply(this,arguments);rwFixHdr()};addEventListener('resize',()=>rwFixHdr())}
 </script></body></html>
