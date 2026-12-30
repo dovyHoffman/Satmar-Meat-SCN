@@ -135,7 +135,7 @@ const meatLogo = (h: string) => (h && h.indexOf("office.satmarmeat.com/logo.png"
 async function meatPod(body: any, json: (o: unknown, s?: number) => Response): Promise<Response> {
   const k = String(body.k || "");
   if (!/^[0-9a-f]{64}$/.test(k)) return json({ ok: false, error: "This link is not valid." }, 400);
-  const { data: iv } = await sb.from("meat_invoices").select("id,account_id,status,voided,inv_no,deliver_on,inv_date,lines,ship,note,pod_key").eq("pod_key", k).maybeSingle();
+  const { data: iv } = await sb.from("meat_invoices").select("id,account_id,status,voided,inv_no,deliver_on,inv_date,lines,ship,note,pod_key,pay_first,total").eq("pod_key", k).maybeSingle();
   if (!iv || iv.voided) return json({ ok: false, error: "This order was not found or was cancelled." }, 404);
   const { data: acc } = await sb.from("meat_accounts").select("name,email,cc,addr,apt,ship_addr").eq("id", iv.account_id).single();
   const ship: any[] = Array.isArray(iv.ship) ? iv.ship.slice() : [];
@@ -162,6 +162,12 @@ async function meatPod(body: any, json: (o: unknown, s?: number) => Response): P
     return json(info);
   }
   if (body.mode !== "podup") return json({ ok: false, error: "unknown" }, 400);
+  // b996: pay-first order: no delivery photo until this invoice is paid in full
+  if ((iv as any).pay_first) {
+    let paid = 0;
+    if (iv.status === "sent") { const { data: P } = await sb.from("meat_payments").select("applied,voided").eq("account_id", iv.account_id); for (const p of P || []) if (!p.voided && p.applied && p.applied[iv.id] != null) paid += Number(p.applied[iv.id]) || 0; }
+    if (iv.status !== "sent" || Number((iv as any).total) - paid > 0.004) return json({ ok: false, error: "Waiting for payment. Do not deliver this order until it is paid." }, 409);
+  }
   const b64 = String(body.img || "").replace(/^data:image\/\w+;base64,/, "");
   if (b64.length < 2000 || b64.length > 8_000_000) return json({ ok: false, error: "The photo is missing or too big." }, 400);
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
