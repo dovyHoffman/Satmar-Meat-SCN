@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1002">
+<meta name="build" content="b1003">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
 <script>
@@ -1258,7 +1258,7 @@ function vDash(){
  const cnt={};LET.forEach(l=>cnt[l]={});
  A.forEach(c=>cdOf(c).split(" ").forEach(l=>{if(cnt[l])cnt[l][c.area]=(cnt[l][c.area]||0)+1}));
  
- const own=S.user&&S.user.role=="owner",ex=(l,a)=>+((EXTRA[l]||{})[a])||0,exIn=(l,a)=>own?`<input type="number" min="0" value="${ex(l,a)||""}" placeholder="+0" title="Manual extra: add boxes by hand on top of the count" onchange="setExtra('${l}','${a}',this.value)" style="width:56px;margin:0 0 0 6px;padding:1px 3px;font-size:11px">`:(ex(l,a)?` <span class="note">(+${ex(l,a)} extra)</span>`:"");
+ const own=S.user&&/^(owner|admin)$/.test(S.user.role),ex=(l,a)=>+((EXTRA[l]||{})[a])||0   /* b1003: Admin can change the extras too */,exIn=(l,a)=>own?`<input type="number" min="0" value="${ex(l,a)||""}" placeholder="+0" title="Manual extra: add boxes by hand on top of the count" onchange="setExtra('${l}','${a}',this.value)" style="width:56px;margin:0 0 0 6px;padding:1px 3px;font-size:11px">`:(ex(l,a)?` <span class="note">(+${ex(l,a)} extra)</span>`:"");
  const tile=(l,sm)=>{const isMN=l.indexOf("MN")==0,tot=Object.keys(cnt[l]).reduce((t,a)=>t+cnt[l][a],0)+Object.keys(EXTRA[l]||{}).reduce((t,a)=>t+ex(l,a),0),UP=["Monsey/Monroe","Monsey","Monroe"],vv=a=>a=="Upstate"?UP.reduce((t,u)=>t+(cnt[l][u]||0)+ex(l,u),0):(cnt[l][a]||0)+ex(l,a),ARU=["Lee","Bedford","BP","Upstate"],mx=Math.max(...ARU.map(vv));return `<div class="bx" style="--c:${LC[l]}"><div class="bh"><div class="lt">${l}</div><div><div class="big">${tot}</div><div class="note">${LD[l]}</div></div></div>${/* b875: MN boxes show the area split too */ARU.map(a=>`<div class="br"><span>${a}</span><div class="tr"><i style="width:${mx?Math.round(vv(a)/mx*100):0}%"></i></div><b>${vv(a)}</b></div>`).join("")}${own||ex(l,"_")?`<div class="br"><span>Extra</span><div class="tr"></div><b>${ex(l,"_")||""}</b>${exIn(l,"_")}</div>`:""}</div>`};
  const kp=(l,v,cls)=>`<div class="kpi"><span class="note">${l}</span><b ${cls?`style="color:var(--${cls})"`:""}>${v}</b></div>`;
  const fk=["meals","supper","shabbos","raw","rawnb"],hh=[...Array(10).keys()].map(i=>i+1);
