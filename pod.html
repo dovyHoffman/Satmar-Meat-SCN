@@ -33,8 +33,8 @@ function draw(msg,cls){const i=INFO;if(i.photo){app.innerHTML=`<div class="mut">
  ${i.rest?`<div class="rest">Part delivery: the rest comes later.</div>`:""}
  ${i.photo?`<p class="ok">✓ Photo taken${i.photo_at?" · "+E(new Date(i.photo_at).toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})):""}${i.mailed?" · customer emailed":""}</p>`:""}
  <img id="pv" alt="">
- <input id="cam" type="file" accept="image/*" capture="environment" style="display:none">
- <button class="btn${i.photo?" g":""}" id="tk">📷 ${i.photo?"Take a new photo":"Delivered · take photo"}</button>
+ <input id="cam" type="file" accept="image/*" style="display:none">
+ <button class="btn${i.photo?" g":""}" id="tk">${i.photo?"New photo":"Delivered · add photo"}</button>
  <button class="btn" id="sd" style="display:none">Send photo</button>
  <p id="st" class="${cls||""}">${E(msg||"")}</p>`;
  const cam=document.getElementById("cam");document.getElementById("tk").onclick=()=>cam.click();

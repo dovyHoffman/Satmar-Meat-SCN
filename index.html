@@ -218,9 +218,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b996">
+<meta name="build" content="b997">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b996;shipping:b996;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b997;shipping:b997;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6446,7 +6446,7 @@ const mbPodUrl=iv=>{const k=iv.pk||iv.pod_key;if(!k)return "";const n=iv.pn||(mb
 function mbQrPng(url){return new Promise((ok,no)=>{const go=()=>{try{const q=qrcode(0,"M");q.addData(url);q.make();const m=q.getModuleCount(),c=document.createElement("canvas"),z=6;c.width=c.height=m*z;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";for(let r=0;r<m;r++)for(let k=0;k<m;k++)if(q.isDark(r,k))x.fillRect(k*z,r*z,z,z);ok(c.toDataURL("image/png"))}catch(e){no(e)}};if(window.qrcode)return go();const s=document.createElement("script");s.src=QRLIB;s.onload=go;s.onerror=()=>no(new Error("QR tool not loaded"));document.head.appendChild(s)})}
 const mbPodMissing=i=>!i.voided&&(i.ship||[]).filter(x=>!x.pod&&String(x.at||"")>="2026-12-23").map(x=>x.n);
 async function mbPod(id,n){const i=MB.inv.find(x=>x.id==id);if(!i||!i.pod_key)return;if(mbPayWait(i)){alert("Waiting for payment. Do not deliver until it is paid.");return}
- const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
+ const inp=document.createElement("input");inp.type="file";inp.accept="image/*"; /* b997: no capture, so the phone offers camera or photo library */inp.style.display="none";document.body.appendChild(inp);
  inp.onchange=async()=>{const f=inp.files&&inp.files[0];inp.remove();if(!f)return;
   const d=mbModal(`<b style="font-size:20px">Delivery photo · ${esc(mbAcc(i.account_id).name)}${n?" · delivery "+n:""}</b><img id="pd_im" style="width:100%;border-radius:10px;margin:10px 0" alt=""><p id="pd_st" class="note">Sending…</p><div class="mbgrid"><button data-x="1">Close</button></div>`);
   try{const img=await new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const M=1600,sc=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.8))};im.onerror=()=>no(new Error("This photo could not be read."));im.src=u});
