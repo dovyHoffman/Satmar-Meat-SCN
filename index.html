@@ -218,9 +218,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1000">
+<meta name="build" content="b1001">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b1000;shipping:b1000;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6300,11 +6300,11 @@ function mbEdit(iid,aid,edit){
  const unitSel=(l,i)=>`<select data-f="ou" data-i="${i}" style="font-size:16px;padding:8px 2px;width:74px;flex:0 0 74px;${!l.ou&&!l.misc?"border:2px solid #d92d20;color:#d92d20":""}" ${ro?"disabled":""}>${!l.ou&&!l.misc?`<option value="" selected disabled>Pick</option>`:""}${[["case","Cases"],["lb","LB"],["pcs","Pcs"]].map(u=>`<option value="${u[0]}" ${(l.misc?(l.ou||"case"):l.ou)==u[0]?"selected":""}>${u[1]}</option>`).join("")}</select>`;
  const qtyF=(l,i)=>`<label>Order<span style="display:flex;gap:6px"><input data-f="oq" data-i="${i}" inputmode="decimal" value="${Number(l.oq)>0?esc(l.oq):""}" placeholder="${Number(l.oq)>0?"":esc(l.ord||"how many")}" style="flex:1 1 50px;min-width:50px;width:auto" ${ro?"disabled":""}>${unitSel(l,i)}</span></label>`;
  const boxB=(l,i)=>`<div class="mbbx"><div class="mbbxh"><span>LB per box</span><b id="me_bt${i}">${boxHead(l)}</b></div><div class="mbbxl">${l.boxes.map((w,j)=>`<span class="mbbxi"><input data-b="${j}" data-i="${i}" inputmode="decimal" enterkeyhint="next" value="${w==null?"":esc(w)}" placeholder="box ${j+1}" class="${sent||!E.id?"":"mbneed"}" ${ro?"disabled":""}>${ro||l.boxes.length<2&&w==null?"":`<button data-bx="${j}" data-i="${i}" aria-label="Remove box">×</button>`}</span>`).join("")}${ro?"":`<button class="mbbxa" data-ba="${i}">+ Box</button>`}</div></div></div>`;
- const lineH=(l,i)=>l.misc?`<div class="mbln"><div class="mblt"><b>Misc item · code ${l.misc}${l.misc==2&&!(Number(l.price)>0)?" "+mbTag("Price later","#b42318"):""}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
+ const lineH=(l,i)=>l.misc?`<div class="mbln"><div class="mblt"><b>Misc item · code ${l.misc}${l.misc==2&&!(Number(l.price)>0)?" "+mbTag("Price later","#b42318"):""}</b>${ro?"":`<button data-rm="${i}" style="padding:5px 12px;color:#b42318;border-color:#f1a8a2">Delete</button>`}</div>
    <div class="mblf" style="grid-template-columns:1fr"><label>Item name<input data-f="name" data-i="${i}" value="${esc(l.name||"")}" placeholder="e.g. Platter" ${ro?"disabled":""}></label></div>
    <div class="mblf">${qtyF(l,i)}<label>$ per ${mbUnitW(l.ou)}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" placeholder="${l.misc==2?"price later":""}" ${ro?"disabled":""}></label><label class="mbamt">Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>
    ${l.misc==1?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-f="disc" data-i="${i}" style="width:22px;height:22px" ${l.disc?"checked":""} ${ro?"disabled":""}> Catering discount (15% off this item)</label>`:""}`
-  :`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" aria-label="Remove">🗑</button>`}</div>
+  :`<div class="mbln"><div class="mblt"><b>${esc(l.code)} · ${esc(l.name)}</b>${ro?"":`<button data-rm="${i}" style="padding:5px 12px;color:#b42318;border-color:#f1a8a2">Delete</button>`}</div>
    ${!l.ou&&!l.misc?`<p style="color:#d92d20;font-weight:700;margin:4px 0">Pick Cases / LB / Pcs for this item</p>`:""}<div class="mblf">${qtyF(l,i)}<label>$ / ${mbPerPc(l)?"pc":"LB"}<input data-f="price" data-i="${i}" inputmode="decimal" value="${l.price==null?"":esc(l.price)}" ${ro?"disabled":""}></label><label class="mbamt">Amount<output id="me_am${i}">${mbAmtTxt(l)}</output></label></div>`;
  const draw=()=>{
   const a=E.account_id?mbAcc(E.account_id):null,tot=mbTotal(E.lines);
@@ -6339,8 +6339,8 @@ function mbEdit(iid,aid,edit){
    if(j<l.boxes.length-1){const n=d.querySelector(`input[data-i="${i}"][data-b="${j+1}"]`);if(n)n.focus();return}
    if(!(Number(l.boxes[j])>0))return;l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw()};
   G("me_ls").onclick=e=>{const b=e.target.closest("[data-rm],[data-bx],[data-ba]");if(!b)return;
-   if(b.dataset.rm!=null){const k=Number(b.dataset.rm),l=E.lines[k];if((Array.isArray(l.sent)?l.sent:[]).length){mbMsg("me_msg",(l.name||"This item")+" already went out in a delivery, so it can't be removed.",true);return}
-    uiConfirm("Remove "+(l.misc?(l.name||"this misc item"):l.name)+" from this order?",{ok:"Remove"}).then(ok=>{if(ok){E.lines.splice(k,1);draw()}});return}
+   if(b.dataset.rm!=null){const k=Number(b.dataset.rm),l=E.lines[k];const S2=mbSent(l),sc=mbSentCnt(l),wasS=S2.length||sc>0; /* b1001: a sent item can be deleted too (customer cancelled / returned it) */
+    uiConfirm(wasS?"Delete "+(l.name||"this item")+"?\nIt already went out: "+(sc?mbOQTxt({q:sc,u:(mbOQ(l)||{}).u||"case"})+" · ":"")+(S2.length?S2.length+" box"+(S2.length==1?"":"es")+" · "+inM2(mbSum(S2))+" LB":"")+".\nThe customer will not be charged for it.":"Remove "+(l.misc?(l.name||"this misc item"):l.name)+" from this order?",{ok:"Delete"}).then(ok=>{if(ok){E.lines.splice(k,1);draw()}});return}
    if(b.dataset.ba!=null){const i=Number(b.dataset.ba),l=E.lines[i];l.boxes.push(null);focusAfter=[i,l.boxes.length-1];draw();return}
    const i=Number(b.dataset.i),l=E.lines[i];l.boxes.splice(Number(b.dataset.bx),1);if(!l.boxes.length)l.boxes=[null];syncLb(l);focusAfter=[i,Math.min(Number(b.dataset.bx),l.boxes.length-1)];draw()};
   if(focusAfter){const [fi,fj]=focusAfter;focusAfter=null;const n=d.querySelector(`input[data-i="${fi}"][data-b="${fj}"]`);if(n){n.focus();try{n.scrollIntoView({block:"center"})}catch(x){}}}
