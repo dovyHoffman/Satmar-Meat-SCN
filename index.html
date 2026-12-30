@@ -220,7 +220,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <meta name="build" content="b994">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b993;shipping:b991;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b993;shipping:b994;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6527,7 +6527,7 @@ function mbShipChk(l,cur,nc){const sent=mbSent(l),sc=mbSentCnt(l),o=mbOQ(l),cnt=
 function mbShipState(i){if((i.ship||[]).length)return ["Part delivered","#1d5fd1"];if((i.lines||[]).some(l=>mbBoxes(l).length))return ["In progress","#b54708"];return ["New","#667085"]}
 function mbShipList(){
  const td=mbToday(),ord=MB.inv.filter(i=>!i.voided&&i.status=="order").sort((a,b)=>String(a.deliver_on||"0").localeCompare(String(b.deliver_on||"0"))||a.id-b.id);
- const prt=i=>(i.ship||[]).length?`<button onclick="event.stopPropagation();mbShipPrint(${i.id})" style="padding:6px 14px">Print</button>`:"";
+ const prt=i=>{const D=(i.ship||[]).slice().sort((x,y)=>x.n-y.n);if(!D.length)return "";if(D.length==1)return `<button onclick="event.stopPropagation();mbShipPrint(${i.id},${D[0].n})" style="padding:6px 14px">Print</button>`;return D.map(x=>`<button onclick="event.stopPropagation();mbShipPrint(${i.id},${x.n})" style="padding:6px 12px">Print · delivery ${x.n}</button>`).join("")}; /* b994: one Print per delivery */
  const row=i=>{const a=mbAcc(i.account_id),s=mbShipState(i),sa=mbShipOf(i),late=(i.deliver_on||td)<td;return `<div class="mbrow" role="button" tabindex="0" style="cursor:pointer" onclick="mbShipOpen(${i.id})"><span><b>${esc(a.name)}</b><small>${late?'<span style="color:#b42318;font-weight:700">Late · </span>':""}${(i.deliver_on||td)==td?"Today":mbFD(i.deliver_on)} · ${(i.lines||[]).length} item${(i.lines||[]).length==1?"":"s"}${(i.ship||[]).length?" · "+(i.ship||[]).length+" deliver"+((i.ship||[]).length==1?"y":"ies")+" made":""}${mbBy(i)}${sa?`<br>${esc(sa)}${i.ship_to?" <b>(this order only)</b>":""}`:""}</small></span><span class="mbact">${phB(i)}${noP(i)}${mbPodMissing(i).map(n=>camB(i,n)).join("")}${prt(i)}${mbTag(s[0],s[1])}</span></div>`};
  const now=ord.filter(i=>(i.deliver_on||td)<=td),later=ord.filter(i=>(i.deliver_on||td)>td);
  const ld=x=>{const d=new Date(x||0);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")},done=MB.inv.filter(i=>!i.voided&&(i.status=="sent"||i.status=="hold")&&(i.ship||[]).length&&ld(mbShipLast(i).at)==mbToday()).sort((a,b)=>String(mbShipLast(b).at).localeCompare(String(mbShipLast(a).at)));
