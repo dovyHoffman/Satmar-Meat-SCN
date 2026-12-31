@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1013">
+<meta name="build" content="b1014">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -4600,7 +4600,9 @@ async function rwCount(wid,code,field,val){
  if(!c){c={week_id:wid,code:code,ordered:null,counted:null,budget:null};RW.cnt.push(c)}c[field]=v;render();
  const {error}=await sb.from("raw_week_counts").upsert({week_id:wid,code:code,ordered:c.ordered,counted:c.counted,budget:c.budget,raw_too:!!c.raw_too},{onConflict:"week_id,code"});if(error)rwSaveErr(error)}
 /* b1002 (owner): the box types to add come only from Settings (the Box settings table, all households and columns) */
-function rwPartsTxt(c,k){let mp=0,gp=0;(c.rows||[]).forEach(r=>{const q=+((r.it.qty||{})[k])||0;if(!q)return;if(r.meat)mp+=q*r.cp;else gp+=q*(r.upc?r.cp/r.upc:0)});
+/* b1014 (owner): H, F, E, 3 = kitchen part (Kitchen page) + raw part (Raw menu), one budget for the box */
+function rwKit(wid,k){if(rwMM()||!KC_BOX.includes(k))return 0;if(KC.v==null){KC.v={};kcLoad()}const w=RW.weeks.find(x=>x.id==wid);return w?(+kcCost(w,k)||0):0}
+function rwPartsTxt(c,k){const kt=rwKit(RW.open,k);if(kt>0)return `<span class="note" style="display:block;font-weight:400">Kitchen ${rwMoney(kt)} + Raw ${rwMoney(c.perBox[k]||0)}</span>`;let mp=0,gp=0;(c.rows||[]).forEach(r=>{const q=+((r.it.qty||{})[k])||0;if(!q)return;if(r.meat)mp+=q*r.cp;else gp+=q*(r.upc?r.cp/r.upc:0)});
  return (mp>0&&gp>0)||rwCombOn(RW.open,k)?`<span class="note" style="display:block;font-weight:400">Meat ${rwMoney(mp)} + Raw ${rwMoney(gp)}</span>`:""}
 function rwSetCodes(){const o=new Set();try{Object.keys(SET).forEach(n=>(SET[n]||[]).forEach(v=>String(v||"").split(/\s+/).forEach(t=>{if(t)o.add(t)})))}catch(e){}return LET.filter(k=>o.has(k)).concat([...o].filter(k=>LET.indexOf(k)<0))}
 async function rwAddType(wid){
@@ -4852,13 +4854,13 @@ function vKitchen(){if(!RW.ok){rwLoad();return `<div class="card"><h2>Kitchen</h
  const R=kcRows(w),past=rwPast(w);let nb=0,tot=0;
  const rows=R.map(x=>{nb+=x.n;tot+=x.n*(x.cost||x.bud||0);const ic=kcItemsCost(w,x.k),hint=x.kc==null?kcPrev(w,x.k):null;
   const kin=ed?`<input id="kc_${x.k}" data-keepv="1" inputmode="decimal" value="${x.kt==null?"":x.kt}" placeholder="${ic!=null?"items "+ic:hint!=null?"last "+hint:"$"}" style="width:90px;margin:0;text-align:right;padding:5px 7px" onchange="kcSet(${w.id},'${x.k}',this.value)">${hint!=null&&x.kc==null?` <button style="padding:3px 8px;font-size:12px" title="Use last week's cost" onclick="kcSet(${w.id},'${x.k}',${hint})">use ${rwMoney(hint)}</button>`:""}`:(x.kc==null?`<span class="note">–</span>`:rwMoney(x.kc));
-  const bin=ed?`<input id="kcb_${x.k}" data-keepv="1" inputmode="decimal" value="${x.bud==null?"":x.bud}" placeholder="$" style="width:72px;margin:0;text-align:right;padding:5px 7px" onchange="dcBud('${x.k}',this.value,${w.id})">`:(x.bud==null?"–":rwMoney(x.bud));
+  const bin=ed?`<input id="kcb_${x.k}" data-keepv="1" inputmode="decimal" value="${x.bud==null?"":x.bud}" placeholder="$" style="width:72px;margin:0;text-align:right;padding:5px 7px" onchange="rwCount(${w.id},'${x.k}','budget',this.value)">`:(x.bud==null?"–":rwMoney(x.bud));
   const cc=x.cost!=null?rwMoney(x.cost)+(x.bud!=null?` <span title="${x.cost>x.bud?"over budget":"under budget"}" style="color:${x.cost>x.bud?"var(--bad,#b42318)":"var(--ok,#067647)"}">${x.cost>x.bud?"▲":"▼"}</span>`:""):`<span class="note" style="color:var(--bad,#b42318)">no cost yet</span>`;
-  return `<tr><td><span class="tag">${x.k}</span></td><td style="text-align:right">${rwN(x.n,0)}</td><td style="text-align:right">${x.gp?rwMoney(x.gp):`<span class="note">–</span>`}</td><td style="text-align:right;white-space:nowrap">${kin}</td><td style="text-align:right"><b>${cc}</b></td><td style="text-align:right">${bin}</td><td style="text-align:right"><b>${rwMoney(x.n*(x.cost||0))}</b></td></tr>`}).join("");
+  return `<tr><td><span class="tag">${x.k}</span></td><td style="text-align:right">${rwN(x.n,0)}</td><td style="text-align:right">${x.gp?rwMoney(x.gp):`<span class="note">–</span>`}</td><td style="text-align:right;white-space:nowrap">${kin}</td><td style="text-align:right"><b>${cc}</b></td><td style="text-align:right">${bin}</td><td style="text-align:right">${x.bud!=null&&x.cost!=null?`<span style="color:${x.bud-x.cost<0?"var(--bad,#b42318)":"var(--ok,#067647)"}">${x.bud-x.cost<0?"over "+rwMoney(x.cost-x.bud):rwMoney(x.bud-x.cost)}</span>`:"–"}</td><td style="text-align:right"><b>${rwMoney(x.n*(x.cost||0))}</b></td></tr>`}).join("");
  return `<div class="card dccard"><div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Kitchen box cost</h2><select onchange="KC.wid=+this.value;render()" style="max-width:220px;margin:0">${ws.map(x=>`<option value="${x.id}"${x.id==w.id?" selected":""}>Week ${esc(x.label)}${cur&&x.id==cur.id?" (this week)":""}</option>`).join("")}</select></div>
  <p class="note">Type what the <b>kitchen</b> part of one box costs this week. F and E also have grocery items: their price comes from the Raw menu by itself. Cost / box = grocery part + kitchen cost. ${past?"<b>This week is over</b>: what you saved stays.":""}</p>
- <div class="wrap dcw"><table class="dct"><tr><th>Box</th><th style="text-align:right">Boxes</th><th style="text-align:right">Grocery part</th><th style="text-align:right">Kitchen cost</th><th style="text-align:right">Cost/box</th><th style="text-align:right">Budget</th><th style="text-align:right">Total</th></tr>${rows}
- <tr><td><b>Total</b></td><td style="text-align:right"><b>${rwN(nb,0)}</b></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${rwMoney(R.reduce((t,x)=>t+x.n*(x.cost||0),0))}</b></td></tr></table></div>
+ <div class="wrap dcw"><table class="dct"><tr><th>Box</th><th style="text-align:right">Boxes</th><th style="text-align:right">Grocery part</th><th style="text-align:right">Kitchen cost</th><th style="text-align:right">Cost/box</th><th style="text-align:right">Budget</th><th style="text-align:right">Left</th><th style="text-align:right">Total</th></tr>${rows}
+ <tr><td><b>Total</b></td><td style="text-align:right"><b>${rwN(nb,0)}</b></td><td></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${rwMoney(R.reduce((t,x)=>t+x.n*(x.cost||0),0))}</b></td></tr></table></div>
  <p class="note">The Dashboard's Box cost card uses these costs for H, F, E and 3. ▼ under budget · ▲ over budget.</p></div>${kcItemsCard(w,ed)}`}
 function kcItemsCard(w,ed){const k=KC.box||"H";if(!(KC.edit&&KC.edit.k==k&&KC.edit.w==w.id))KC.edit={k:k,w:w.id,T:kcItems(w,k).map(x=>x.n).join("\n"),dirty:false};
  const T=KC.edit.T,prevW=RW.weeks.filter(x=>x.week_date&&kcWk(x)<kcWk(w)&&kcItems(x,k).length).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)))[0],n=T.split("\n").filter(x=>x.trim()).length;
@@ -4954,14 +4956,14 @@ function rwBillWeeks(msg){
   return `<button class="rwwk" onclick="RW.open=${w.id};RW.tab='bill';RW.bf='${t.bad?"bad":"all"}';RW.msg='';RW.err='';render();rwSoft()"><div><b>Week ${esc(w.label)}</b>${rbTag(w)||'<span class="ctag" style="--c:#98a2b3">not started</span>'}</div><div class="note">${t.ent} of ${t.n} items entered</div><div class="note">Menu ${rwMoney(exp)}${t.ent?" · charged "+rwMoney(chg)+" ("+(dif>0?"+":"")+rwMoney(dif)+")":""}</div></button>`}).join("")||`<div class="card"><p class="note">No weeks with priced items yet.</p></div>`}</div>`}
 function rwHdr(w,c){
  const ks=c.codes.filter(k=>(c.cm[k]||{}).ordered!=null||c.perBox[k]||c.eff(k));
- return ks.map(k=>{const x=c.cm[k]||{},n=c.eff(k),pb=c.perBox[k]||0,bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb,meat=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat";
+ return ks.map(k=>{const x=c.cm[k]||{},n=c.eff(k),pb=(c.perBox[k]||0)+rwKit(RW.open,k),bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb,meat=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat";
   return `<div class="rwchip ${rem==null?"":rem<0?"over":"fit"}" onclick="rwOpenBox(RW.open,'${esc(k)}')"><div><span class="tag">${esc(k)}</span> <b>${rwN(n,0)}</b> <small>boxes${c.auto(k)?" (dashboard)":""} · ${rwNIt(c,k)} items</small></div><div class="rwpb">${rwMoney(pb)}</div><small>${rem==null?(meat?"per box":"no budget"):`<span class="rwleft">${rem<0?"over "+rwMoney(-rem):rwMoney(rem)+" left"}</span>`}${bud!=null?" · of "+rwMoney(bud):""}</small>${RW.open&&n>0?(rwApprOf(RW.open,k)?`<button class="rwap ok" onclick="event.stopPropagation();rwImport(${RW.open},['${esc(k)}'],true)" title="Approved - tap to update the Menu tab again">✓ Approved</button>`:`<button class="rwap" onclick="event.stopPropagation();rwImport(${RW.open},['${esc(k)}'],true)">Approve</button>`):""}</div>`}).join("")}
 
 /* ---- Weekly menu -> Menu tab: Import + per-box Approved ---- */
 async function rwApprLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","menu_approvals").limit(1);RW.appr=(r.data&&r.data[0]&&r.data[0].value)||{}}catch(e){RW.appr=RW.appr||{}}render()}
 function rwApprOf(wid,k){return ((RW.appr||{})[wid]||{})[k]||null}
-function rwMenuLines(wid,k){const M=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat";
- return RW.wi.filter(x=>x.week_id==wid&&+((x.qty||{})[k]||0)>0).sort((a,b)=>(a.sort||0)-(b.sort||0)||a.id-b.id).map(it=>{const q=+it.qty[k],n=String(rwNameOf(it)||"").trim();return (M||q!=1)?q+"  "+n:n}).filter(x=>x.trim())}
+function rwMenuLines(wid,k){const M=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat",w0=RW.weeks.find(x=>x.id==wid),kit=(KC_BOX.includes(k)&&w0&&KC.v)?kcItems(w0,k).map(x=>{const q=parseFloat(x.q);return (q&&q!=1?q+"  ":"")+String(x.n||"").trim()}).filter(x=>x.trim()):[];
+ return kit.concat(RW.wi.filter(x=>x.week_id==wid&&+((x.qty||{})[k]||0)>0).sort((a,b)=>(a.sort||0)-(b.sort||0)||a.id-b.id).map(it=>{const q=+it.qty[k],n=String(rwNameOf(it)||"").trim();return (M||q!=1)?q+"  "+n:n}).filter(x=>x.trim()))}
 async function rwImport(wid,codes,approve){
  const w=RW.weeks.find(x=>x.id==wid);if(!w||!sb)return;const done=[];
  try{
@@ -4993,7 +4995,7 @@ function rwWeekView(msg){
  <div class="rwtabs" style="${tabs.length<2?"display:none":""}">${tabs.map(t=>`<button class="${RW.tab==t[0]?"on":""}" onclick="RW.tab='${t[0]}';RW.ex=null;RW.add=false;render();scrollTo(0,0);rwSoft()">${t[1]}</button>`).join("")}</div><div style="height:76px"></div></div>`}
 function rwBoxes(w,c){
  const types=Object.keys(RW.types).filter(k=>rwKeep(k)&&(c.cm[k]||c.rows.some(r=>(r.it.qty||{})[k])));
- const grp=(title,list)=>list.length?`<h3 class="rwh">${title}</h3>`+list.map(k=>{const x=c.cm[k]||{},pb=c.perBox[k]||0,bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb;
+ const grp=(title,list)=>list.length?`<h3 class="rwh">${title}</h3>`+list.map(k=>{const x=c.cm[k]||{},pb=(c.perBox[k]||0)+rwKit(w.id,k),bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb;
   return `<div class="card rwbx" id="rwbx_${esc(k)}"><div class="rwbxh"><span class="tag">${esc(k)}</span><b>${esc((RW.types[k]||{}).name||k)}</b>${S.user&&/^(owner|admin|manager)$/.test(S.user.role)?`<button style="margin-left:auto;padding:2px 10px;font-size:12px;min-height:28px;color:#b42318" onclick="rwDelBox(${w.id},'${esc(k)}')" title="Delete this box from this week">Delete</button>`:""}</div>
   <div class="rwfld"><label>Boxes to order${c.auto(k)?` <small class="note">(from dashboard${c.eff(k)!=c.dash(k)?", rounded up to full cases of 12 · +"+(c.eff(k)-c.dash(k)):""})</small>`:""}<input type="number" inputmode="decimal" value="${c.eff(k)||""}" placeholder="0" onchange="rwCount(${w.id},'${esc(k)}','ordered',this.value)"></label>
   <label>Counted on dashboard${x.counted==null&&c.dash(k)?` <small class="note">(${rwIsNext(w)?"next week":"live"})</small>`:""}<input type="number" inputmode="decimal" value="${x.counted==null?(c.dash(k)||""):x.counted}" placeholder="optional" onchange="rwCount(${w.id},'${esc(k)}','counted',this.value)"></label>
