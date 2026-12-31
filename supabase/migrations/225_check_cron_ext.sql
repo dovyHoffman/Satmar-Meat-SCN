@@ -1,0 +1,1 @@
+select (select json_agg(extname) from pg_extension where extname in ('pg_cron','pg_net','http')) as installed, (select json_agg(name) from pg_available_extensions where name in ('pg_cron','pg_net')) as available;
