@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1014">
+<meta name="build" content="b1015">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -4581,12 +4581,13 @@ function rwCalc(wid){
    if(best)cm[k]=Object.assign({},x||{week_id:wid,code:k,ordered:null,counted:null},{budget:+best.budget,budInh:1})})}catch(e){}
  const rows=its.map(it=>{let n=0;Object.keys(it.qty||{}).forEach(c=>{n+=(+it.qty[c]||0)*eff(c)});
   const cp=+it.case_price||0,upc=+it.units_per_case||0;
+  if(it.section=="kitchen")return {it,need:n,cp,cost:n*cp,kit:true};   /* b1015: Kitchen page items (price each) */
   if(it.section=="meat")return {it,need:n,cp,cost:n*cp,meat:true};
   const cn=upc?n/upc:0,sug=upc?Math.ceil(cn-1e-9):0,co=it.cases_ordered==null?null:+it.cases_ordered,use=co==null?sug:co;
   return {it,need:n,upc,cp,cn,sug,co,use,left:upc?use*upc-n:0,cost:use*cp,short:!!upc&&co!=null&&co<cn-1e-9,nocase:co==null&&n>0}});
- const perBox={};rows.forEach(r=>{const u=r.meat?r.cp:(r.upc?r.cp/r.upc:0);Object.keys(r.it.qty||{}).forEach(c=>{perBox[c]=(perBox[c]||0)+(+r.it.qty[c]||0)*u})});
- const g=rows.filter(r=>!r.meat),m=rows.filter(r=>r.meat);
- return {cm,eff,dash,auto:k=>(eff(k),!!autoC[k]),rows,g,m,perBox,total:g.reduce((s,r)=>s+r.cost,0),meatTotal:m.reduce((s,r)=>s+r.cost,0),codes:Object.keys(cm).concat(rows.reduce((a,r)=>a.concat(Object.keys(r.it.qty||{})),[])).filter((c,i,a)=>a.indexOf(c)===i).filter(rwKeep).sort((a,b)=>((RW.types[a]||{}).sort||100)-((RW.types[b]||{}).sort||100)||a.localeCompare(b))}}
+ const perBox={};rows.forEach(r=>{const u=(r.meat||r.kit)?r.cp:(r.upc?r.cp/r.upc:0);Object.keys(r.it.qty||{}).forEach(c=>{perBox[c]=(perBox[c]||0)+(+r.it.qty[c]||0)*u})});
+ const g=rows.filter(r=>!r.meat&&!r.kit),m=rows.filter(r=>r.meat),kt=rows.filter(r=>r.kit);
+ return {cm,eff,dash,auto:k=>(eff(k),!!autoC[k]),rows,g,m,kt,perBox,total:g.reduce((s,r)=>s+r.cost,0),meatTotal:m.reduce((s,r)=>s+r.cost,0),kitTotal:kt.reduce((s,r)=>s+r.cost,0),codes:Object.keys(cm).concat(rows.filter(r=>!r.kit).reduce((a,r)=>a.concat(Object.keys(r.it.qty||{})),[])).filter((c,i,a)=>a.indexOf(c)===i).filter(rwKeep).sort((a,b)=>((RW.types[a]||{}).sort||100)-((RW.types[b]||{}).sort||100)||a.localeCompare(b))}}
 function rwSaveErr(e){RW.err="Not saved: "+dberr(e);RW.msg="";render()}
 async function rwItemPatch(id,p,rerender){
  const it=RW.wi.find(x=>x.id==id);if(!it)return;Object.assign(it,p);if(rerender!==false)render();
@@ -4600,9 +4601,10 @@ async function rwCount(wid,code,field,val){
  if(!c){c={week_id:wid,code:code,ordered:null,counted:null,budget:null};RW.cnt.push(c)}c[field]=v;render();
  const {error}=await sb.from("raw_week_counts").upsert({week_id:wid,code:code,ordered:c.ordered,counted:c.counted,budget:c.budget,raw_too:!!c.raw_too},{onConflict:"week_id,code"});if(error)rwSaveErr(error)}
 /* b1002 (owner): the box types to add come only from Settings (the Box settings table, all households and columns) */
-/* b1014 (owner): H, F, E, 3 = kitchen part (Kitchen page) + raw part (Raw menu), one budget for the box */
+/* b1014 (owner): H, F, E, 3 = kitchen part (Kitchen page) + raw part (Raw menu), one budget for the box. b1015: here only the typed cost of a box with no kitchen items (the items are in perBox) */
 function rwKit(wid,k){if(rwMM()||!KC_BOX.includes(k))return 0;if(KC.v==null){KC.v={};kcLoad()}const w=RW.weeks.find(x=>x.id==wid);return w?(+kcCost(w,k)||0):0}
-function rwPartsTxt(c,k){const kt=rwKit(RW.open,k);if(kt>0)return `<span class="note" style="display:block;font-weight:400">Kitchen ${rwMoney(kt)} + Raw ${rwMoney(c.perBox[k]||0)}</span>`;let mp=0,gp=0;(c.rows||[]).forEach(r=>{const q=+((r.it.qty||{})[k])||0;if(!q)return;if(r.meat)mp+=q*r.cp;else gp+=q*(r.upc?r.cp/r.upc:0)});
+function rwPartsTxt(c,k){let mp=0,gp=0,kp=rwKit(RW.open,k);(c.rows||[]).forEach(r=>{const q=+((r.it.qty||{})[k])||0;if(!q)return;if(r.kit)kp+=q*r.cp;else if(r.meat)mp+=q*r.cp;else gp+=q*(r.upc?r.cp/r.upc:0)});
+ if(kp>0)return `<span class="note" style="display:block;font-weight:400">Kitchen ${rwMoney(kp)} + Raw ${rwMoney(gp)}</span>`;
  return (mp>0&&gp>0)||rwCombOn(RW.open,k)?`<span class="note" style="display:block;font-weight:400">Meat ${rwMoney(mp)} + Raw ${rwMoney(gp)}</span>`:""}
 function rwSetCodes(){const o=new Set();try{Object.keys(SET).forEach(n=>(SET[n]||[]).forEach(v=>String(v||"").split(/\s+/).forEach(t=>{if(t)o.add(t)})))}catch(e){}return LET.filter(k=>o.has(k)).concat([...o].filter(k=>LET.indexOf(k)<0))}
 async function rwAddType(wid){
@@ -4839,7 +4841,8 @@ const kcGet=(w,k)=>{const o=KC.v&&KC.v[kcWk(w)];return o&&o[k]!=null&&o[k]!==""?
 /* b815 (owner): the kitchen items of each box, per week (kept in the same "kitchen_cost" setting, under _it). With prices, they make the kitchen cost. */
 const kcItems=(w,k)=>{const o=KC.v&&KC.v[kcWk(w)];return (o&&o._it&&Array.isArray(o._it[k]))?o._it[k]:[]};
 const kcItemsCost=(w,k)=>{const L=kcItems(w,k).filter(x=>+x.p>0);return L.length?Math.round(L.reduce((t,x)=>t+(parseFloat(x.q)||1)*(+x.p),0)*100)/100:null};
-const kcCost=(w,k)=>{const t=kcGet(w,k);return t!=null?t:kcItemsCost(w,k)};
+const kcHasIt=(w,k)=>!!w&&RW.wi.some(x=>x.week_id==w.id&&x.section=="kitchen"&&+((x.qty||{})[k])>0);
+const kcCost=(w,k)=>kcHasIt(w,k)?null:kcGet(w,k);   /* b1015: items on the Kitchen page give the cost; the typed cost is used only for a box with no items */
 function kcPrev(w,k){const ws=RW.weeks.filter(x=>x.week_date&&kcWk(x)<kcWk(w)).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)));for(const x of ws){const v=kcGet(x,k);if(v!=null)return v}return null}
 async function kcSet(wid,k,val){const w=RW.weeks.find(x=>x.id==wid);if(!w||KC.busy)return;const v=String(val).trim()===""?null:rwNum(val);KC.busy=true;
  try{const r0=await sb.from("app_settings").select("value").eq("key","kitchen_cost").maybeSingle();const all=(r0.data&&r0.data.value)||{},d=kcWk(w);all[d]=all[d]||{};if(v==null)delete all[d][k];else all[d][k]=v;
@@ -4847,7 +4850,72 @@ async function kcSet(wid,k,val){const w=RW.weeks.find(x=>x.id==wid);if(!w||KC.bu
  catch(e){S.err="Kitchen cost not saved: "+dberr(e)}KC.busy=false;render()}
 function kcRows(w){const m0=RW.mode;RW.mode="raw";let c;try{c=rwCalc(w.id)}finally{RW.mode=m0}
  return KC_BOX.map(k=>{const n=c.eff(k)||0,gp=c.perBox[k]||0,kc=kcCost(w,k),kt=kcGet(w,k),x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+(RW.types[k]||{}).budget:null);return {k,n,gp,kc,kt,cost:(kc!=null||gp)?(gp+(kc||0)):null,bud}})}
+/* b1015 (owner, Dec 30): the Kitchen page, like the Meat page: weeks (same as Raw/Meat) > Items (from the Library, price each) and Box counts
+   (H, F, E, 3: Kitchen + Raw part, one budget, Approve / Menu). The old typed costs and box items stay saved (moved into the items once). */
+const KP={open:null,tab:"items",add:false,q:""};
+function kpCanEd(){return !!(S.user&&/^(owner|admin)$/.test(S.user.role))}
+function kpWeeks(){return RW.weeks.filter(w=>w.week_date&&/^\d/.test(w.label||"")).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)))}
+function kpCalc(wid){const m0=RW.mode;RW.mode="raw";try{return rwCalc(wid)}finally{RW.mode=m0}}
+function kpRows(wid){return RW.wi.filter(x=>x.week_id==wid&&x.section=="kitchen").sort((a,b)=>(a.sort||0)-(b.sort||0)||a.id-b.id)}
+function kpParts(w,c,k){let kp=0,gp=0;(c.rows||[]).forEach(r=>{const q=+((r.it.qty||{})[k])||0;if(!q)return;if(r.kit)kp+=q*r.cp;else if(!r.meat)gp+=q*(r.upc?r.cp/r.upc:0)});const man=kcCost(w,k);if(man!=null)kp+=+man;return {kp,gp,pb:kp+gp,man}}
 function vKitchen(){if(!RW.ok){rwLoad();return `<div class="card"><h2>Kitchen</h2><p class="note">Loading…</p></div>`}if(KC.v==null){KC.v={};kcLoad()}
+ const msg=(RW.msg?`<p class="msg">${esc(RW.msg)}</p>`:"")+(RW.err?`<p class="err">${esc(RW.err)}</p>`:"");
+ if(S.kpLib)return kpLibView(msg);
+ const w=KP.open&&RW.weeks.find(x=>x.id==KP.open);if(w)return kpWeekView(w,msg);KP.open=null;
+ const m0=RW.mode;RW.mode="raw";const cur=rwCurrent();RW.mode=m0;
+ return `<div class="card"><div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Kitchen</h2><button onclick="S.kpLib=1;render()">Library</button></div><p class="note">Tap a week. The items are saved in the Library, so next week you pick them.</p>${msg}</div>
+ <div class="rwgrid">${kpWeeks().map(x=>{const c=kpCalc(x.id),n=kpRows(x.id).length,tot=KC_BOX.reduce((t,k)=>t+c.eff(k)*kpParts(x,c,k).kp,0);return `<button class="rwwk" onclick="KP.open=${x.id};KP.tab='items';RW.msg='';RW.err='';render();scrollTo(0,0)"><div><b>Week ${esc(x.label)}</b>${cur&&x.id==cur.id?' <span class="ctag" style="--c:#2a9d5c">this week</span>':""}</div><div class="note">${n} item${n==1?"":"s"}${tot?" · kitchen "+rwMoney(tot):""}</div></button>`}).join("")}</div>`}
+function kpWeekView(w,msg){const c=kpCalc(w.id),ed=kpCanEd(),tabs=[["items","Items"],["boxes","Box counts"]];
+ const hdr=KC_BOX.map(k=>{const P=kpParts(w,c,k),x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+RW.types[k].budget:null),rem=bud==null?null:bud-P.pb;return `<div class="rwchip ${rem==null?"":rem<0?"over":"fit"}" onclick="KP.tab='boxes';render()"><div><span class="tag">${k}</span> <b>${rwN(c.eff(k),0)}</b> <small>boxes</small></div><div class="rwpb">${rwMoney(P.pb)}</div><small>${rem==null?"no budget":`<span class="rwleft">${rem<0?"over "+rwMoney(-rem):rwMoney(rem)+" left"}</span>`}${bud!=null?" · of "+rwMoney(bud):""}</small></div>`}).join("");
+ return `<div class="card rwtop"><div class="bar" style="flex-wrap:wrap;gap:8px;align-items:center"><button onclick="KP.open=null;RW.msg='';RW.err='';render()">← All weeks</button><h2 style="margin:0">Kitchen · Week ${esc(w.label)}</h2><button onclick="S.kpLib=1;render()">Library</button><span class="rwsum" style="margin-left:auto">${rwMoney(KC_BOX.reduce((t,k)=>t+c.eff(k)*kpParts(w,c,k).kp,0))}</span></div><div class="rwhdr">${hdr}</div>
+ <div class="rwtabs">${tabs.map(t=>`<button class="${KP.tab==t[0]?"on":""}" onclick="KP.tab='${t[0]}';render();scrollTo(0,0)">${t[1]}</button>`).join("")}</div></div>${msg}${KP.tab=="boxes"?kpBoxes(w,c,ed):kpItems(w,c,ed)}`}
+function kpItems(w,c,ed){const L=kpRows(w.id),need=it=>KC_BOX.reduce((t,k)=>t+(+((it.qty||{})[k])||0)*c.eff(k),0);
+ const prev=kpWeeks().filter(x=>kcWk(x)<kcWk(w)&&kpRows(x.id).length)[0];
+ const inp=(it,f,v,wd)=>ed?`<input class="rwti" style="width:${wd||64}px" type="number" inputmode="decimal" step="any" value="${v==null?"":v}" onchange="kpSet(${it.id},'${f}',this.value)">`:(v==null?"":esc(String(v)));
+ return `<div class="card">${ed?`<button class="pri rwbig" onclick="KP.add=!KP.add;KP.q='';render();setTimeout(()=>{const e=document.getElementById('kp_q');e&&e.focus()},50)">+ Add item</button>${!L.length&&prev?` <button class="rwbig" onclick="kpCopy(${prev.id},${w.id})">Copy week ${esc(prev.label)}</button>`:""}`:""}${KP.add?kpAddPanel(w):""}<p class="note">${L.length} item${L.length==1?"":"s"} · kitchen total <b>${rwMoney(L.reduce((t,it)=>t+need(it)*(+it.case_price||0),0))}</b></p></div>
+ <div class="card"><div class="wrap"><table class="rwtbl" style="width:100%"><thead><tr><th>Item</th>${KC_BOX.map(k=>`<th>${k}<small>qty per box</small></th>`).join("")}<th>Price each</th><th>Units needed</th><th>Cost</th>${ed?"<th></th>":""}</tr></thead><tbody>
+ ${L.map(it=>{const n=need(it);return `<tr><td>${ed?`<input class="rwti" style="min-width:180px;font-weight:600" value="${esc(it.name||"")}" onchange="kpSet(${it.id},'name',this.value)">`:`<b>${esc(it.name||"")}</b>`}</td>${KC_BOX.map(k=>`<td>${inp(it,"q:"+k,(it.qty||{})[k],54)}</td>`).join("")}<td>${inp(it,"case_price",it.case_price,70)}</td><td class="n">${rwN(n,0)}</td><td class="n">${rwMoney(n*(+it.case_price||0))}</td>${ed?`<td><button onclick="kpDel(${it.id})" style="color:#b42318">Delete</button></td>`:""}</tr>`}).join("")||`<tr><td colspan="9" class="note">No items yet.${ed?" Press + Add item.":""}</td></tr>`}
+ </tbody></table></div></div>`}
+function kpAddPanel(w){const q=rwNk(KP.q),have=new Set(kpRows(w.id).map(x=>x.item_id)),lib=RW.lib.filter(x=>x.section=="kitchen"&&!x.merged_into&&!have.has(x.id)&&(!q||rwNk(x.name).indexOf(q)>=0)).sort((a,b)=>String(b.last_used||"").localeCompare(String(a.last_used||""))).slice(0,40);
+ return `<div class="rwadd"><input id="kp_q" placeholder="Type the item name (${RW.lib.filter(x=>x.section=="kitchen").length} in the Library)" value="${esc(KP.q)}" oninput="KP.q=this.value;clearTimeout(KP.t);KP.t=setTimeout(()=>{render();const e=document.getElementById('kp_q');e&&(e.focus(),e.setSelectionRange(e.value.length,e.value.length))},250)" onkeydown="if(event.key==='Enter'&&KP.q.trim())kpAdd(${w.id},null)">
+ ${KP.q.trim()&&!RW.lib.some(x=>x.section=="kitchen"&&rwNk(x.name)==q)?`<button class="rwbig" onclick="kpAdd(${w.id},null)">+ New item “${esc(KP.q.trim())}” (saved to the Library)</button>`:""}
+ ${lib.map(x=>`<button class="rwres1" onclick="kpAdd(${w.id},${x.id})"><b>${esc(x.name)}</b><span class="note">${x.case_price!=null?rwMoney(x.case_price)+" each":"no price"} · last used ${x.last_used?usD(x.last_used):"never"}</span></button>`).join("")}</div>`}
+async function kpLibGet(name,price){const nm=String(name||"").trim(),nk=rwNk(nm);let li=RW.lib.find(x=>x.section=="kitchen"&&rwNk(x.name)==nk);if(li)return li;
+ const r=await sb.from("raw_items").insert({name:nm,name_key:"kitchen|"+nk,section:"kitchen",case_price:price==null?null:price,units_per_case:1}).select().single();if(r.error)throw r.error;RW.lib.push(r.data);return r.data}
+async function kpAdd(wid,libId){try{const w=RW.weeks.find(x=>x.id==wid);let li=libId?RW.lib.find(x=>x.id==libId):await kpLibGet(KP.q,null);if(!li)return;
+ const row={week_id:wid,item_id:li.id,section:"kitchen",name:li.name,vendor:"",qty:{},units_per_case:1,case_price:li.case_price,sort:(RW.wi.filter(x=>x.week_id==wid).reduce((m,x)=>Math.max(m,x.sort||0),0))+1};
+ const {data,error}=await sb.from("raw_week_items").insert(row).select().single();if(error)throw error;RW.wi.push(data);
+ if(w&&w.week_date&&(!li.last_used||String(w.week_date)>String(li.last_used))){li.last_used=w.week_date;sb.from("raw_items").update({last_used:w.week_date}).eq("id",li.id).then(()=>{},()=>{})}
+ KP.add=false;KP.q="";RW.msg="Added "+li.name+". Type the quantity per box.";RW.err=""}catch(e){RW.err="Not added: "+dberr(e)}render()}
+async function kpSet(id,f,v){const it=RW.wi.find(x=>x.id==id);if(!it)return;let p={};
+ if(f.indexOf("q:")==0){const k=f.slice(2),q=Object.assign({},it.qty||{}),n=rwNum(v);if(n)q[k]=n;else delete q[k];p.qty=q}
+ else if(f=="case_price"){p.case_price=rwNum(v)}else if(f=="name"){const nm=String(v||"").trim();if(!nm){render();return}p.name=nm}
+ await rwItemPatch(id,p);if(f=="case_price"&&it.item_id){const li=RW.lib.find(x=>x.id==it.item_id);await sb.from("raw_items").update({case_price:p.case_price}).eq("id",it.item_id);if(li)li.case_price=p.case_price}}
+async function kpDel(id){const it=RW.wi.find(x=>x.id==id);if(!it)return;if(!await uiConfirm("Delete "+(it.name||"this item")+" from this week?\n\nIt stays in the Library and in other weeks.",{ok:"Delete",danger:true}))return;
+ const {error}=await sb.from("raw_week_items").delete().eq("id",id);if(error){RW.err="Not deleted: "+dberr(error);render();return}RW.wi=RW.wi.filter(x=>x.id!=id);render()}
+async function kpCopy(from,to){try{const src=kpRows(from);if(!src.length)return;const rows=src.map((x,i)=>({week_id:to,item_id:x.item_id,section:"kitchen",name:x.name,vendor:x.vendor||"",qty:x.qty||{},units_per_case:1,case_price:x.case_price,sort:i+1}));
+ const {data,error}=await sb.from("raw_week_items").insert(rows).select();if(error)throw error;RW.wi.push(...data);RW.msg="Copied "+data.length+" items.";RW.err=""}catch(e){RW.err="Not copied: "+dberr(e)}render()}
+function kpBoxes(w,c,ed){return KC_BOX.map(k=>{const P=kpParts(w,c,k),x=c.cm[k]||{},bud=x.budget!=null?+x.budget:((RW.types[k]||{}).budget!=null?+RW.types[k].budget:null),rem=bud==null?null:bud-P.pb,ap=rwApprOf(w.id,k),nIt=kpRows(w.id).filter(it=>+((it.qty||{})[k])>0).length;
+ return `<div class="card rwbx"><div class="rwbxh"><span class="tag">${k}</span><b>${esc((RW.types[k]||{}).name||("Box "+k))}</b><span class="note" style="margin-left:8px">${esc(LD[k]||"")}</span></div>
+ <div class="rwfld"><label>Boxes to order${c.auto(k)?` <small class="note">(from dashboard)</small>`:""}<input type="number" inputmode="decimal" value="${c.eff(k)||""}" ${ed?"":"disabled"} onchange="rwCount(${w.id},'${k}','ordered',this.value)"></label>
+ <label>Budget per box $<input type="number" inputmode="decimal" value="${bud==null?"":bud}" ${ed?"":"disabled"} onchange="rwCount(${w.id},'${k}','budget',this.value)"></label>
+ ${nIt?"":`<label>Kitchen cost typed $ <small class="note">(only for a box with no items)</small><input type="number" inputmode="decimal" value="${kcGet(w,k)==null?"":kcGet(w,k)}" ${ed?"":"disabled"} onchange="kcSet(${w.id},'${k}',this.value)"></label>`}</div>
+ <div class="rwres"><span>Cost per box <b>${rwMoney(P.pb)}</b><span class="note" style="display:block;font-weight:400">Kitchen ${rwMoney(P.kp)} + Raw ${rwMoney(P.gp)} · ${nIt} kitchen item${nIt==1?"":"s"}</span></span>
+ ${ed&&c.eff(k)>0?(ap?`<button onclick="rwImport(${w.id},['${k}'],true)" title="Approved ${esc(new Date(ap.at).toLocaleString())}">✓ Approved · update menu</button>`:`<button class="pri" onclick="rwImport(${w.id},['${k}'],true)">Approve box ${k}</button>`):""}
+ <span class="${rem==null?"note":rem<0?"bad":"ok"}">${rem==null?"No budget":rem<0?"Over budget by "+rwMoney(-rem):"Left in budget "+rwMoney(rem)}</span></div></div>`}).join("")}
+function kpLibView(msg){const L=RW.lib.filter(x=>x.section=="kitchen"&&!x.merged_into).sort((a,b)=>String(a.name).localeCompare(String(b.name))),ed=kpCanEd();
+ return `<div class="card"><div class="bar" style="align-items:center;gap:8px"><button onclick="S.kpLib=0;render()">← Back</button><h2 style="margin:0">Kitchen Library</h2></div><p class="note">${L.length} items. A price here is used when the item is added to a week.</p>${msg}
+ <div class="wrap"><table><tr><th>Item</th><th>Price each</th><th>Last used</th></tr>${L.map(x=>`<tr><td>${esc(x.name)}</td><td>${ed?`<input type="number" inputmode="decimal" style="width:90px" value="${x.case_price==null?"":x.case_price}" onchange="kpLibPrice(${x.id},this.value)">`:(x.case_price==null?"–":rwMoney(x.case_price))}</td><td>${x.last_used?usD(x.last_used):"never"}</td></tr>`).join("")||'<tr><td colspan="3" class="note">No items yet.</td></tr>'}</table></div></div>`}
+async function kpLibPrice(id,v){const n=rwNum(v),r=await sb.from("raw_items").update({case_price:n}).eq("id",id);if(r.error){RW.err="Not saved: "+dberr(r.error)}else{const li=RW.lib.find(x=>x.id==id);if(li)li.case_price=n}render()}
+/* one time: the old typed Box items (with prices) of every week become Kitchen items + Library items. The old data stays saved as it was. */
+async function kpMigrate(){const out={weeks:0,items:0,lib:0};const V=KC.v||{};
+ for(const w of RW.weeks){const o=V[kcWk(w)];if(!o||!o._it)continue;if(kpRows(w.id).length)continue;const by={};
+  KC_BOX.forEach(k=>(Array.isArray(o._it[k])?o._it[k]:[]).forEach(x=>{const nm=String(x.n||"").trim();if(!nm)return;const pr=+x.p>0?+x.p:null,key=rwNk(nm)+"|"+(pr==null?"":pr);by[key]=by[key]||{n:nm,p:pr,q:{}};by[key].q[k]=(by[key].q[k]||0)+(parseFloat(x.q)||1)}));
+  const L=Object.values(by);if(!L.length)continue;let i=0;const rows=[];
+  for(const x of L){const had=RW.lib.length;const li=await kpLibGet(x.n,x.p);if(RW.lib.length>had)out.lib++;rows.push({week_id:w.id,item_id:li.id,section:"kitchen",name:x.n,vendor:"",qty:x.q,units_per_case:1,case_price:x.p,sort:++i})}
+  const {data,error}=await sb.from("raw_week_items").insert(rows).select();if(error)throw error;RW.wi.push(...data);out.weeks++;out.items+=data.length}
+ return out}
+function vKitchenOld(){if(!RW.ok){rwLoad();return `<div class="card"><h2>Kitchen</h2><p class="note">Loading…</p></div>`}if(KC.v==null){KC.v={};kcLoad()}
  const ed=!!(S.user&&(S.user.role=="owner"||S.user.role=="admin")),m0=RW.mode;RW.mode="raw";const cur=rwCurrent();RW.mode=m0;
  const ws=RW.weeks.filter(w=>w.week_date&&/^\d/.test(w.label||"")).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)));if(!KC.wid&&cur)KC.wid=cur.id;const w=ws.find(x=>x.id==KC.wid)||cur||ws[0];
  if(!w)return `<div class="card"><h2>Kitchen</h2><p class="note">No week yet.</p></div>`;
@@ -4962,7 +5030,7 @@ function rwHdr(w,c){
 /* ---- Weekly menu -> Menu tab: Import + per-box Approved ---- */
 async function rwApprLoad(){try{const r=await sb.from("app_settings").select("value").eq("key","menu_approvals").limit(1);RW.appr=(r.data&&r.data[0]&&r.data[0].value)||{}}catch(e){RW.appr=RW.appr||{}}render()}
 function rwApprOf(wid,k){return ((RW.appr||{})[wid]||{})[k]||null}
-function rwMenuLines(wid,k){const M=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat",w0=RW.weeks.find(x=>x.id==wid),kit=(KC_BOX.includes(k)&&w0&&KC.v)?kcItems(w0,k).map(x=>{const q=parseFloat(x.q);return (q&&q!=1?q+"  ":"")+String(x.n||"").trim()}).filter(x=>x.trim()):[];
+function rwMenuLines(wid,k){const M=rwMeatCode(k)||(RW.types[k]||{}).kind=="meat",kit=[];
  return kit.concat(RW.wi.filter(x=>x.week_id==wid&&+((x.qty||{})[k]||0)>0).sort((a,b)=>(a.sort||0)-(b.sort||0)||a.id-b.id).map(it=>{const q=+it.qty[k],n=String(rwNameOf(it)||"").trim();return (M||q!=1)?q+"  "+n:n}).filter(x=>x.trim()))}
 async function rwImport(wid,codes,approve){
  const w=RW.weeks.find(x=>x.id==wid);if(!w||!sb)return;const done=[];
@@ -4994,7 +5062,7 @@ function rwWeekView(msg){
  return `<div class="rwwrap"><div class="card rwtop"><button onclick="RW.open=null;RW.msg='';RW.err='';render()">← All weeks</button><h2 style="margin:0">Week ${esc(w.label)}</h2>${rbOnly()?"":`<button onclick="RW.page='lib';RW.msg='';render()">Library</button>`}${rbOnly()?"":`<button class="rwimp" onclick="rwImportAll(${w.id})" title="Write this week's items into the Menu tab (unapproved boxes too)">↻ Menu</button><button onclick="rwStatus(${w.id})" class="ctag" style="--c:${w.status=="live"?"#2a9d5c":"#98a2b3"}" title="Tap to change">${w.status=="live"?"live":"draft"}</button>`}<span class="rwsum">${rwTot(c)?rwMoney(rwTot(c)):""}</span>${rwMM()?`<div class="rwtb"><span>Total boxes needed</span><b>${rwN(rwMeatCodes(c).reduce((t,k)=>t+c.eff(k),0),0)}</b></div>`:""}${rbOnly()?"":`<div id="rw_hdr" class="rwhdr">${rwHdr(w,c)}</div>`}</div>${rbOnly()?"":rwAlert()}${msg}${body}
  <div class="rwtabs" style="${tabs.length<2?"display:none":""}">${tabs.map(t=>`<button class="${RW.tab==t[0]?"on":""}" onclick="RW.tab='${t[0]}';RW.ex=null;RW.add=false;render();scrollTo(0,0);rwSoft()">${t[1]}</button>`).join("")}</div><div style="height:76px"></div></div>`}
 function rwBoxes(w,c){
- const types=Object.keys(RW.types).filter(k=>rwKeep(k)&&(c.cm[k]||c.rows.some(r=>(r.it.qty||{})[k])));
+ const types=Object.keys(RW.types).filter(k=>rwKeep(k)&&(c.cm[k]||c.rows.some(r=>!r.kit&&(r.it.qty||{})[k])));
  const grp=(title,list)=>list.length?`<h3 class="rwh">${title}</h3>`+list.map(k=>{const x=c.cm[k]||{},pb=(c.perBox[k]||0)+rwKit(w.id,k),bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb;
   return `<div class="card rwbx" id="rwbx_${esc(k)}"><div class="rwbxh"><span class="tag">${esc(k)}</span><b>${esc((RW.types[k]||{}).name||k)}</b>${S.user&&/^(owner|admin|manager)$/.test(S.user.role)?`<button style="margin-left:auto;padding:2px 10px;font-size:12px;min-height:28px;color:#b42318" onclick="rwDelBox(${w.id},'${esc(k)}')" title="Delete this box from this week">Delete</button>`:""}</div>
   <div class="rwfld"><label>Boxes to order${c.auto(k)?` <small class="note">(from dashboard${c.eff(k)!=c.dash(k)?", rounded up to full cases of 12 · +"+(c.eff(k)-c.dash(k)):""})</small>`:""}<input type="number" inputmode="decimal" value="${c.eff(k)||""}" placeholder="0" onchange="rwCount(${w.id},'${esc(k)}','ordered',this.value)"></label>
