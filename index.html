@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1032">
+<meta name="build" content="b1033">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -5831,7 +5831,15 @@ function dvBase(){
  const m={};cust.forEach(c=>{m[String(c.agency||"").toUpperCase()+"|"+nk(c.ref)]=c});
  const out=[];sn.forEach(r=>{const c=m[String(r.agency||"").toUpperCase()+"|"+nk(r.agency_ref)];if(c)out.push(Object.assign({},c,{active:true,base:r.base||c.base,food:r.food||c.food,hh:(r.hh!=null?r.hh:c.hh)}))});
  return out}
-const dvWaitList=()=>{const k=weekDel.ws;weekDel.ws=dvWS();try{return dvBase().filter(c=>weekDel(c,0).state!="full")}finally{weekDel.ws=k}};
+/* b1033 (owner, Dec 31): Delivery status reads each family's boxes from this week's delivery files (3&5, A, E, MN...), not from billing:
+   a two-case RY family billed as "meals 1" + "(2) box 1" still needs every box on its labels. Families in no file yet keep the list's boxes. */
+function dvFileBoxes(base){if(!DV.loaded)return base;const wkS=isoD(new Date(weekStart())),last={};
+ dvTabsList().filter(t=>t.d>=wkS&&!/^BG_/i.test(t.name||"")).forEach(t=>{const o=last[t.name];   /* the BG file is the grocery copy of the D boxes that are already in the A file */if(!o||String(t.at)>String(o.at))last[t.name]=t});
+ const L={};Object.values(last).forEach(t=>(t.rows||[]).forEach(r=>{const ls=String(r.letters||"").split(/[,\s]+/).filter(Boolean);if(!ls.length)return;(L[r.customer_id]=L[r.customer_id]||[]).push(...ls)}));
+ const seen=new Set(),out=base.map(c=>{seen.add(c.uuid);const ls=L[c.uuid];return ls?Object.assign({},c,{bc:ls.join(" "),fileBc:1}):c});
+ Object.keys(L).forEach(id=>{if(seen.has(id))return;const c=cust.find(x=>x.uuid==id);if(c)out.push(Object.assign({},c,{bc:L[id].join(" "),fileBc:1}))});
+ return out}
+const dvWaitList=()=>{const k=weekDel.ws;weekDel.ws=dvWS();try{return dvFileBoxes(dvBase()).filter(c=>weekDel(c,0).state!="full")}finally{weekDel.ws=k}};
 DV.w=DV.w||{q:"",st:"",ag:"",ar:"",bx:"",pg:0};
 const dvAr=c=>{let a=c.area;if(a=="Middleton"||!a){const r=detectArea({st:(c.a||{}).st,city:(c.a||{}).city,zip:(c.a||{}).zip});a=r&&r!="Middleton"&&r!="?"?r:"Lee"}return a=="Monsey/Monroe"?(isMonroe(c.addr||"")?"Monroe":"Monsey"):a};   /* the real area (Lee, Bedford, BP, Monsey, Monroe): Middleton is a box type, not an area */
 function vWait(){const k=weekDel.ws;weekDel.ws=dvWS();try{return vWait0()}finally{weekDel.ws=k}}
@@ -5841,7 +5849,7 @@ function vWait0(){
  if(!DV.loaded&&!DV.ld){DV.ld=1;Promise.resolve(loadSends()).then(()=>render())}
  const W=DV.w,wkS=isoD(new Date(weekStart())),TLs=DV.loaded?dvTabsList().filter(t=>t.d>=wkS):[],tbN=[];TLs.forEach(t=>{if(tbN.indexOf(t.name)<0)tbN.push(t.name)});if(W.tb&&tbN.indexOf(W.tb)<0&&DV.loaded)W.tb="";
  const inTb=new Set();if(W.tb)TLs.filter(t=>t.name==W.tb).forEach(t=>t.rows.forEach(x=>inTb.add(x.customer_id)));const tbOk=c=>!W.tb||inTb.has(c.uuid);
- const wait=dvWaitList().filter(tbOk),done=dvBase().filter(c=>tbOk(c)&&weekDel(c,0).state=="full"),all=W.st=="done"?done:wait,q=String(W.q||"").toLowerCase().trim();
+ const wait=dvWaitList().filter(tbOk),done=dvFileBoxes(dvBase()).filter(c=>tbOk(c)&&weekDel(c,0).state=="full"),all=W.st=="done"?done:wait,q=String(W.q||"").toLowerCase().trim();
  const nP=wait.filter(c=>weekDel(c,0).state=="part").length,nN=wait.length-nP;
  /* b682: the numbers in the Box and Area lists now follow every other filter (status, agency, search and the other list), so they match the count shown under the filters. skip = the list being counted. */
  const fl=(c,skip)=>{const d=weekDel(c,0);if(W.st=="none"&&d.state!="none")return false;if(W.st=="part"&&d.state!="part")return false;if(skip!="ag"&&W.ag&&c.agency!=W.ag)return false;if(skip!="ar"&&W.ar&&dvAr(c)!=W.ar)return false;if(skip!="bx"&&W.bx&&cdOf(c).split(" ").indexOf(W.bx)<0)return false;
