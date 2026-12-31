@@ -144,13 +144,13 @@ Deno.serve(async (req) => {
     if (ct) { const w = await getK("phone_cron"); if (!w || w.length < 32 || ct !== w) return j({ error: "Not allowed." }, 403); return j(await tick()); }
     const p = await who((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
     if (!p) return j({ error: "Sign in first." }, 401);
-    const own = p.role === "owner";
+    const own = p.role === "owner", adm = own || p.role === "admin"; // Settings: owner and admins (owner, Dec 31); the phone login stays owner only
     if (!p.active || !(own || (Array.isArray(p.pages) && p.pages.includes("calls")))) return j({ error: "Not allowed." }, 403);
     const b = await req.json().catch(() => ({})), c = await cfg();
-    if (b.action === "status") { const s = own ? await getSt() : {}; return j({ hasLogin: !!(await getK("asternic_login")), cfg: own ? c : pub(c), alert: own ? { txNote: s.txNote, txAt: s.txAt, at: s.at, mail: s.mail, note: s.note, err: s.err, open: isOpen(c.al, Date.now()) } : undefined }); }
+    if (b.action === "status") { const s = adm ? await getSt() : {}; return j({ hasLogin: !!(await getK("asternic_login")), cfg: adm ? c : pub(c), alert: adm ? { txNote: s.txNote, txAt: s.txAt, at: s.at, mail: s.mail, note: s.note, err: s.err, open: isOpen(c.al, Date.now()) } : undefined }); }
     // test: made-up numbers, clearly marked. kind "pause" or "wait"; to = one email address and/or one phone number
     if (b.action === "test") {
-      if (!own) return j({ error: "Only the owner can do this." }, 403);
+      if (!adm) return j({ error: "Only the owner or an admin can do this." }, 403);
       const none = b.kind === "pause", a = c.al, X: Bad[] = [{ q: "168", up: none ? ["Test phone (free)"] : ["Test phone (on a call)"], cnt: none ? 0 : 3, longest: none ? 0 : a.wait["168"] * 60 + 40, long: none ? 0 : 2, pausedMs: -1, none: false, nums: none ? [] : [{ num: "5550100001", wait: a.wait["168"] * 60 + 40 }, { num: "5550100002", wait: a.wait["168"] * 60 + 5 }, { num: "5550100003", wait: 50 }] },
         { q: "189", up: none ? [] : ["Test phone (free)"], cnt: none ? 1 : 0, longest: none ? 45 : 0, long: 0, pausedMs: none ? 6e5 : -1, none, nums: none ? [{ num: "5550100004", wait: 45 }] : [] }], res: Record<string, string> = {};
       const m = mailOf(X, a, c.names), to = String(b.email || ""), num = String(b.num || "").replace(/\D/g, "").slice(-10);
@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
       return j({ ok: true });
     }
     if (b.action === "setcfg") {
-      if (!own) return j({ error: "Only the owner can change this." }, 403);
+      if (!adm) return j({ error: "Only the owner or an admin can change this." }, 403);
       const n = b.cfg || {}, names: Record<string, string> = {}; for (const q of ["168", "189", "177"]) names[q] = String(n.names?.[q] ?? c.names[q] ?? "").trim().slice(0, 30);
       const al = cleanAl(n.al, c.al), v = { al, tx: cleanTx(n.tx, c.tx, al), hide: Array.isArray(n.hide) ? [...new Set(n.hide.map((x: unknown) => String(x).trim().slice(0, 60)).filter(Boolean))].slice(0, 60) as string[] : c.hide, on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
       await putK("asternic_cfg", JSON.stringify(v), p.name || ""); CFG = { at: Date.now(), v }; return j({ ok: true, cfg: v });

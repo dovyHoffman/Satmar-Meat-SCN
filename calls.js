@@ -23,7 +23,7 @@ const css=`.lc{--g:#157f3b;--a:#b54708;--r:#b42318;--b:#1d5fd1}.lcbar{display:fl
 @media(max-width:1000px){.lcg{grid-template-columns:1fr}.lcs{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:700px){.lcs{gap:8px}.lcs>div{padding:10px}.lcs b{font-size:23px}.lcs span{font-size:12px}.lct2 td,.lct2 th{padding:8px 6px;font-size:13px}}`;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
-const own=()=>S.user&&S.user.role=="owner",nyd=d=>(d||new Date()).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+const own=()=>S.user&&S.user.role=="owner",adm=()=>S.user&&(S.user.role=="owner"||S.user.role=="admin"),nyd=d=>(d||new Date()).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
 const two=n=>String(n).padStart(2,"0"),clk=s=>{s=Math.max(0,Math.round(s));return s>=3600?Math.floor(s/3600)+":"+two(Math.floor(s/60)%60)+":"+two(s%60):Math.floor(s/60)+":"+two(s%60)};
 const h12=t=>{const m=/^(\d\d):(\d\d)/.exec(t||"");return m?((+m[1]%12)||12)+":"+m[2]+(+m[1]<12?" AM":" PM"):""};
 const tm=(s)=>`<span data-lcs="${s}">${clk(s+(Date.now()-CALLX.at)/1000)}</span>`;
@@ -52,7 +52,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view=="
 
 function paint(){const r=document.getElementById("lcroot");if(!r)return;const a=document.activeElement;if(a&&r.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)&&a.type!="checkbox")return;r.innerHTML=body()}
 CALLX.paint=paint;CALLX.html=()=>`<div class="lc" id="lcroot">${body()}</div>`;
-CALLX.go=t=>{if(t=="set"&&!own())t="dash";/* Settings: owner only */CALLX.tab=t;CALLX.showOpen=0;if(t=="dash")CALLX.next=0;if(t=="rep"&&!CALLX.r.v&&!CALLX.r.busy)setTimeout(()=>CALLX.pick("today"),0);if(t=="set"){setTimeout(stat,0);if(!CALLX.live)setTimeout(async()=>{await pull();paint()},0)};paint();try{urlSync()}catch(e){}};
+CALLX.go=t=>{if(t=="set"&&!adm())t="dash";/* Settings: owner and admins */CALLX.tab=t;CALLX.showOpen=0;if(t=="dash")CALLX.next=0;if(t=="rep"&&!CALLX.r.v&&!CALLX.r.busy)setTimeout(()=>CALLX.pick("today"),0);if(t=="set"){setTimeout(stat,0);if(!CALLX.live)setTimeout(async()=>{await pull();paint()},0)};paint();try{urlSync()}catch(e){}};
 CALLX.tog=k=>{CALLX.open[k]=!CALLX.open[k];paint()};
 CALLX.show=()=>{CALLX.showOpen=!CALLX.showOpen;paint()};CALLX.box=(k,v)=>{const h=Object.assign({},hid());if(v)delete h[k];else h[k]=1;savePrefs({lc:{hide:h}});paint()};
 document.addEventListener("click",e=>{if(CALLX.showOpen&&!(e.target.closest&&e.target.closest(".lcshow"))&&document.contains(e.target)){CALLX.showOpen=0;paint()}});
@@ -60,13 +60,13 @@ const drop=(k,t,note,inner)=>{const o=!!CALLX.open[k];return `<div class="lcd"><
 
 function body(){const t=CALLX.tab,B=(k,n)=>`<button class="${t==k?"pri":""}" onclick="CALLX.go('${k}')">${n}</button>`;
  const live=t!="dash"?"":CALLX.err?`<span class="lclive bad"><i></i>Not updating</span>`:CALLX.live&&!CALLX.off?`<span class="lclive"><i></i>Live · updated <span id="lcage">${Math.max(0,Math.round((Date.now()-CALLX.at)/1000))} s ago</span></span>`:"";
- return `<div class="lcbar">${B("dash","Dashboard")}${B("rep","Report")}${own()?B("set","Settings"):""}<span class="sp"></span>${live}${t=="dash"?`<span class="lcshow"><button onclick="CALLX.show()">Show / hide</button>${CALLX.showOpen?`<div>${BOX.map(x=>`<label><input type="checkbox" ${on(x[0])?"checked":""} onchange="CALLX.box('${x[0]}',this.checked)">${esc(/^q/.test(x[0])?x[1]+(CALLX.cfg.names[x[1]]?" · "+CALLX.cfg.names[x[1]]:""):x[1])}</label>`).join("")}</div>`:""}</span>`:""}</div>`+(t=="rep"?rep():t=="set"&&own()?sett():dash())}
+ return `<div class="lcbar">${B("dash","Dashboard")}${B("rep","Report")}${adm()?B("set","Settings"):""}<span class="sp"></span>${live}${t=="dash"?`<span class="lcshow"><button onclick="CALLX.show()">Show / hide</button>${CALLX.showOpen?`<div>${BOX.map(x=>`<label><input type="checkbox" ${on(x[0])?"checked":""} onchange="CALLX.box('${x[0]}',this.checked)">${esc(/^q/.test(x[0])?x[1]+(CALLX.cfg.names[x[1]]?" · "+CALLX.cfg.names[x[1]]:""):x[1])}</label>`).join("")}</div>`:""}</span>`:""}</div>`+(t=="rep"?rep():t=="set"&&adm()?sett():dash())}
 
 /* phone state inside one queue */
 const isOff=p=>/unavail|invalid|logged|unknown/i.test(p.state),isRing=p=>/ring/i.test(p.state),isFree=p=>/^not in use$/i.test(p.state),isCall=p=>!isOff(p)&&!isRing(p)&&!isFree(p)&&!/^paused$/i.test(p.state);
 function dash(){
  if(CALLX.login)return `<div class="card"><b>The phone system login is needed.</b><p class="note" style="margin:6px 0 10px">${esc(CALLX.err)}</p>${own()?`<button class="pri" onclick="CALLX.go('set')">Type the login in Settings</button>`:`<span class="note">Ask the owner to type it in Live calls, Settings.</span>`}</div>`;
- if(CALLX.off)return `<div class="card"><b>Live calls is switched off.</b> <span class="note">${own()?"Turn it on in Settings.":"Ask the owner to turn it on."}</span></div>`;
+ if(CALLX.off)return `<div class="card"><b>Live calls is switched off.</b> <span class="note">${adm()?"Turn it on in Settings.":"Ask the owner to turn it on."}</span></div>`;
  const L=CALLX.live;if(!L)return CALLX.err?`<div class="card"><p class="err" style="margin:0">${esc(CALLX.err)}</p><p class="note" style="margin:6px 0 0">Trying again every 20 seconds.</p></div>`:`<div class="card"><span class="note">Reading the phone system…</span></div>`;
  const vq=QS.filter(q=>on("q"+q)&&L.queues[q]),qs=vq.length?vq:QS.filter(q=>L.queues[q]),sum=k=>qs.reduce((a,q)=>a+L.queues[q][k],0),ph=L.phones.filter(p=>qs.some(q=>p.queues[q]));
  const W=L.waiting.filter(w=>qs.includes(w.q)).sort((a,b)=>b.wait-a.wait),nw=sum("waiting"),free=ph.filter(p=>isFree(p)&&qs.some(q=>p.queues[q]&&!p.queues[q].paused)).length,mis=sum("abandoned")+sum("noans");
@@ -184,8 +184,8 @@ function sett(){const s=CALLX.set,c=s.d;if(!c){return s.err?`<p class="err">${es
  <label style="max-width:240px;margin-top:10px">Refresh every<select onchange="CALLX.sd('sec',+this.value)">${[5,10,30].map(x=>`<option value="${x}"${x==c.sec?" selected":""}>${x} seconds</option>`).join("")}</select></label>
  <div class="grid" style="margin-top:10px;max-width:700px">${QS.map(q=>`<label>Name for ${q}<input maxlength="30" value="${esc(c.names[q]||"")}" oninput="CALLX.sd('names.${q}',this.value)"></label>`).join("")}</div><h3 style="margin:18px 0 2px;font-size:16px">Hidden phones</h3><p class="note" style="margin:0 0 8px">Not shown on the dashboard and not counted in the alerts. Nothing changes in the phone system.</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${c.hide.map((x,i)=>`<span class="tag" style="display:inline-flex;gap:8px;align-items:center">${esc(x)} <button style="padding:1px 9px;font-size:12.5px" onclick="CALLX.hideRm(${i})">Show again</button></span>`).join("")}<select onchange="CALLX.hideAdd(this.value)" style="width:auto;margin:0"><option value="">Hide a phone…</option>${((CALLX.live||{}).phones||[]).map(p=>p.name).filter(x=>!c.hide.includes(x)).sort().map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
  <button class="pri" style="margin-top:14px" onclick="CALLX.saveCfg()">Save</button> <span class="note">${s.dirty?"Not saved yet":""}</span></div>
- <div class="card"><h2 style="margin:0 0 4px">Phone system login</h2><p class="note" style="margin:0 0 10px">${s.has?"Saved. Type a new one only to replace it.":"Not saved yet. Type the user and password of the phone dashboard."} It is kept on the server and never shown again. The phone dashboard is not a secure (https) page, so use a password that is not used anywhere else.</p>
- <div class="bar" style="flex-wrap:wrap"><input id="lc_u" placeholder="User" autocomplete="off" style="max-width:220px"><input id="lc_p" type="password" placeholder="Password" autocomplete="new-password" style="max-width:220px"><button class="pri" onclick="CALLX.saveLogin()" ${s.busy?"disabled":""}>${s.busy?"Checking…":"Save login"}</button></div></div>`}
+ ${!own()?"":`<div class="card"><h2 style="margin:0 0 4px">Phone system login</h2><p class="note" style="margin:0 0 10px">${s.has?"Saved. Type a new one only to replace it.":"Not saved yet. Type the user and password of the phone dashboard."} It is kept on the server and never shown again. The phone dashboard is not a secure (https) page, so use a password that is not used anywhere else.</p>
+ <div class="bar" style="flex-wrap:wrap"><input id="lc_u" placeholder="User" autocomplete="off" style="max-width:220px"><input id="lc_p" type="password" placeholder="Password" autocomplete="new-password" style="max-width:220px"><button class="pri" onclick="CALLX.saveLogin()" ${s.busy?"disabled":""}>${s.busy?"Checking…":"Save login"}</button></div></div>`}`}
 if(LC_TAB0){const t0=LC_TAB0;LC_TAB0="";CALLX.go(t0)}
 if(S.view=="calls")render();
 })();
