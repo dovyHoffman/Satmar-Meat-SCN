@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1010">
+<meta name="build" content="b1011">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -3481,7 +3481,7 @@ const nlAreaSplit=cn=>{const o={};Object.keys(cn).forEach(l=>{const a=cn[l]||{};
 function nlDashLive(ts){
  if(!NL.loaded&&sb){nlLoad();if(!NL.mapsReq){NL.mapsReq=1;nlMapsLoad().then(()=>{NL.dsT=0;render()})}return null}
  if(!NL.ok)return null;
- const key=[cust.length,NL.at,NL.W&&NL.W.next&&(NL.W.next.rows||[]).length,NL.W&&NL.W.cur&&(NL.W.cur.rows||[]).length,ts?JSON.stringify(ts):""].join("|");
+ const key=[S.view,NL.ws,cust.length,NL.at,NL.W&&NL.W.next&&(NL.W.next.rows||[]).length,NL.W&&NL.W.cur&&(NL.W.cur.rows||[]).length,ts?JSON.stringify(ts):""].join("|");
  if(!NL.dsV||NL.dsK!=key||Date.now()-NL.dsT>20000){const keep={};for(let n=1;n<=10;n++)keep[n]=SET[n].slice();try{if(ts)for(let n=1;n<=10;n++)SET[n]=ts[n].slice();NL.dsV=nlDashSum()}catch(e){NL.dsV=null}finally{for(let n=1;n<=10;n++)SET[n]=keep[n]}NL.dsK=key;NL.dsT=Date.now()}
  return NL.dsV}
 function vNl(){if(!S.user||!/^(owner|admin|manager)$/.test(S.user.role)||!S.real||!cust.length)return "";nlSumLoad();
