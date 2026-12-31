@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1016">
+<meta name="build" content="b1017">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -4789,7 +4789,7 @@ async function rwActGo(id,mode){const it=RW.wi.find(x=>x.id==id),m=document.getE
  try{let w;
   if(sel=="new"){const lab=(document.getElementById("rwa_nl").value||"").trim(),dt=document.getElementById("rwa_nd").value||null;
    if(!lab){ok();return bad("Give the new week a name, for example 12/7.")}
-   if(RW.weeks.find(x=>String(x.label).toLowerCase()==lab.toLowerCase())){ok();return bad("Week "+lab+" already exists. Choose it from the list.")}
+   {const sw=rwSameWeek(lab,dt);if(sw){ok();return bad("Week "+sw.label+" already exists. Choose it from the list.")}}
    const r=await sb.from("raw_weeks").insert({label:lab,week_date:dt,status:"draft"}).select().single();if(r.error)throw r.error;w=r.data;RW.weeks.unshift(w)}
   else w=RW.weeks.find(x=>x.id==sel);
   const there=RW.wi.filter(x=>x.week_id==w.id);
@@ -4802,10 +4802,13 @@ async function rwActGo(id,mode){const it=RW.wi.find(x=>x.id==id),m=document.getE
 async function rwRemoveItem(id){
  const it=RW.wi.find(x=>x.id==id);if(!it||!await uiConfirm("Remove "+it.name+" from this week? (It stays in the item library.)"))return;
  const {error}=await sb.from("raw_week_items").delete().eq("id",id);if(error)return rwSaveErr(error);RW.wi=RW.wi.filter(x=>x.id!=id);RW.ex=null;render()}
+/* b1017 (owner): a week can be made only once: "01/04" and "1/4", or the same date, are the same week */
+const rwLabN=l=>String(l||"").trim().split("/").map(x=>String(+x||x)).join("/");
+const rwSameWeek=(lab,dt)=>RW.weeks.find(w=>rwLabN(w.label)==rwLabN(lab)||(dt&&String(w.week_date||"").slice(0,10)==String(dt).slice(0,10)));
 async function rwCreateWeek(){
  const lab=(document.getElementById("rw_nl").value||"").trim(),dt=document.getElementById("rw_nd").value||null,from=document.getElementById("rw_nf").value;
  if(!lab){RW.err="Give the week a name, for example 11/16.";render();return}
- const ex=RW.weeks.find(w=>w.label==lab);if(ex&&rwHas(ex)){RW.err="Week "+lab+" already has "+(rwMM()?"meat":"raw")+" data.";render();return}
+ const ex=rwSameWeek(lab,dt);if(ex&&rwHas(ex)){RW.err="Week "+ex.label+" already exists and has "+(rwMM()?"meat":"raw")+" data. Open it from the list.";render();return}
  RW.busy=true;render();
  try{let w=ex;if(!w){const r=await sb.from("raw_weeks").insert({label:lab,week_date:dt,status:"draft"}).select().single();if(r.error)throw r.error;w=r.data;RW.weeks.unshift(w)}
   if(from){const src=RW.wi.filter(x=>x.week_id==from&&((x.section=="meat")==rwMM())).map(x=>({week_id:w.id,item_id:x.item_id,section:x.section,name:x.name,vendor:x.vendor,qty:x.qty,units_per_case:x.units_per_case,case_price:x.case_price,nutrient:x.nutrient,credits:x.credits,sort:x.sort}));
