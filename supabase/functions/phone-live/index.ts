@@ -172,6 +172,11 @@ Deno.serve(async (req) => {
     }
     if (!c.on) return j({ off: true, cfg: pub(c) });
     if (b.action === "live") { const l = await live(c.sec); return j({ ...vis(l, c), age: Date.now() - l.at, cfg: pub(c) }); }
+    if (b.action === "staffraw") { // owner only: the phone system's own pause / ring entries of one day, to check the staff numbers
+      if (!own || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) return j({ error: "Not allowed." }, 403);
+      const ck = await session(b.day, b.day), f = (r: string) => call("export.php", ck, new URLSearchParams({ report: r, type: "csv" }), 60000);
+      return j({ av: (await f("agent_availability")).text, rows: parseCsv((await f("agent_detail")).text) });
+    }
     if (b.action === "report") {
       const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
