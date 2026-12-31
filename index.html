@@ -218,9 +218,9 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1008">
+<meta name="build" content="b1009">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
-<meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
+<meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
 function bmParse(c){var o={};String(c||"").split(";").forEach(function(p){var k=p.split(":");if(k[0]&&k[1])o[k[0].trim()]=k[1].trim()});return o}
 var BM_RUN=bmParse((document.querySelector('meta[name=build-map]')||{}).content);
@@ -6072,7 +6072,15 @@ function loadPdfJs(){const ld=u=>new Promise((ok,no)=>{const s=document.createEl
 /* b990: invoice opens as the invoice itself; more actions + Edit invoice underneath */
 function mbViewMore(iv){const old=iv.source=="qb"||iv.source=="pos",left=iv.voided?0:mbLeft(iv);
  return `${old?"":`<button onclick="this.closest('.mbov').remove();mbEdit(${iv.id},null,true)">Edit invoice</button>`}${old?"":`<button onclick="mbSlip(MB.inv.find(x=>x.id==${iv.id}))">Print delivery slip</button>`}${iv.voided?"":`<button onclick="this.closest('.mbov').remove();mbMoveInv(${iv.id})">Move to another customer</button>`}${old?"":mbPodBtns(iv)}${iv.voided?"":`<button style="color:#b42318" onclick="mbVoidFromView(${iv.id},this)">Void invoice</button>`}${old?`<p class="note" style="margin:2px 0">Loaded from ${iv.source=="pos"?"the POS":"QuickBooks"} as an open balance.</p>`:""}`}
-async function mbVoidFromView(id,btn){const iv=MB.inv.find(x=>x.id==id);if(!await uiConfirm("Void invoice #"+iv.inv_no+"?\nIt stays in the list as Void and is taken off the balance."))return;try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(error)throw error;mbPut(data);btn.closest(".mbov").remove();render()}catch(e){alert("Not saved: "+dberr(e))}}
+/* b1009: when a sent invoice is voided, email the customer that it was voided (balance + open invoices attached when they owe) */
+async function mbVoidMail(iv){const a=mbAcc(iv.account_id);if(!iv||!iv.inv_no||iv.source=="qb"||iv.source=="pos"||!a||!a.email)return {ok:true,skip:true};
+ const ob=mbBal(a.id);let pdf="",fn="";if(ob>0.004){try{const k=MR.aid;MR.aid=String(a.id);pdf=(await mbRepDoc()).output("datauristring").split(",")[1];fn="Open Balance Report "+mbToday()+" - "+a.name.replace(/[^A-Za-z0-9 ]/g,"")+".pdf";MR.aid=k}catch(e){pdf=""}}
+ const balH=ob>0.004?`<p>Your current balance is <b>${mbM(ob)}</b>.${pdf?" Your open invoices are attached.":""}</p>${mbBalHtml(a.id)}`:`<p>Your account has no open balance.</p>`,balT=ob>0.004?"Your current balance is "+mbM(ob)+"."+(pdf?" Your open invoices are attached.":""):"Your account has no open balance.";
+ const r=await mbMailRaw(inMail(a.email),inMail(a.cc),"Invoice #"+iv.inv_no+" was voided · Satmar Meats",`<div style="font:14px Arial,sans-serif;color:#111;max-width:640px"><p>Hello ${esc(a.name)},</p><p>Invoice <b>#${esc(iv.inv_no)}</b> (${mbM(iv.total)}) was voided. Please ignore it. It is not on your account and you will not be charged for it.</p>${balH}<p>Sorry for the mix-up.<br>Satmar Meats</p></div>`,"Hello "+a.name+",\n\nInvoice #"+iv.inv_no+" ("+mbM(iv.total)+") was voided. Please ignore it. It is not on your account and you will not be charged for it.\n\n"+balT+"\n\nSorry for the mix-up.\nSatmar Meats",pdf,fn);
+ return Object.assign({to:a.email},r)}
+const mbVoidAsk=iv=>{const a=mbAcc(iv.account_id);return iv.source!="qb"&&iv.source!="pos"&&a&&a.email?"\n"+a.name+" gets an email that it was voided ("+a.email+").":""};
+const mbVoidRes=r=>r.skip?"":r.ok?"Void email sent to "+r.to+".":"Void email NOT sent: "+(r.error||"");
+async function mbVoidFromView(id,btn){const iv=MB.inv.find(x=>x.id==id);if(!await uiConfirm("Void invoice #"+iv.inv_no+"?\nIt stays in the list as Void and is taken off the balance."+mbVoidAsk(iv)))return;try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(error)throw error;mbPut(data);btn.closest(".mbov").remove();render();const vm=await mbVoidMail(data);if(!vm.skip)alert("Invoice #"+data.inv_no+" voided. "+mbVoidRes(vm))}catch(e){alert("Not saved: "+dberr(e))}}
 async function mbViewInv(id,all){const iv=MB.inv.find(x=>x.id==id);if(!iv)return;const a=mbAcc(iv.account_id),name=mbInvFile(iv);
  const d=mbModal(`<div class="mbvih"><b style="font-size:18px">Invoice #${esc(iv.inv_no)} · ${esc(a.name)}</b><button data-x="1" title="Close" style="font-size:18px;padding:4px 12px">✕</button></div>
  <div class="mbvib"><div class="mbopt"><button class="pri" id="vi_op" onclick="const m=this.nextElementSibling;m.hidden=!m.hidden">Options</button><div class="mbmenu" hidden onclick="if(event.target.tagName=='BUTTON')this.hidden=true"><button id="vi_sh">Share</button><button id="vi_em">Send email</button><button id="vi_dl">Download</button><button id="vi_pr">Print</button>${all=="full"?mbViewMore(iv):""}</div></div><button data-x="1">Close</button></div>
@@ -6407,8 +6415,8 @@ function mbEdit(iid,aid,edit){
   if(G("me_sl"))G("me_sl").onclick=()=>mbSlip(Object.assign({},src||{},E,{lines:E.lines}));
   if(G("me_pdf"))G("me_pdf").onclick=()=>mbViewInv(E.id,true);
   if(G("me_rs"))G("me_rs").onclick=async()=>{const iv=MB.inv.find(x=>x.id==E.id);if(!await uiConfirm("Email invoice #"+iv.inv_no+" again to "+(mbAcc(iv.account_id).email||"(no email)")+"?"))return;const r=await mbSend(iv);mbMsg("me_msg",r.ok?"Sent ✓":r.error,!r.ok)};
-  if(G("me_vd"))G("me_vd").onclick=async()=>{if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance.":"Cancel this order?\nIt stays in History."))return;
-   try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render()}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
+  if(G("me_vd"))G("me_vd").onclick=async()=>{const src0=MB.inv.find(x=>x.id==E.id)||{};if(!await uiConfirm(sent?"Void invoice #"+E.inv_no+"?\nIt stays in the list as Void and is taken off the balance."+mbVoidAsk(src0):"Cancel this order?\nIt stays in History."))return;
+   try{const {data,error}=await sb.from("meat_invoices").update({voided:true,updated_at:new Date().toISOString()}).eq("id",E.id).select().single();if(error)throw error;mbPut(data);d.remove();render();if(sent&&data.status=="sent"){const vm=await mbVoidMail(data);if(!vm.skip)alert("Invoice #"+data.inv_no+" voided. "+mbVoidRes(vm))}}catch(e){mbMsg("me_msg","Not saved: "+dberr(e),true)}};
  };
  const check=(full,canHold)=>{if(!E.account_id)return "Pick the account first.";if(!E.lines.length)return "Add at least one item.";const nn=E.lines.filter(l=>l.misc&&!String(l.name||"").trim());if(nn.length)return "Type the name of the misc item.";const nu=E.lines.filter(l=>!l.misc&&!l.ou);if(nu.length)return "Pick Cases / LB / Pcs for: "+nu.map(l=>l.name).join(", ");
   if(full){const mq=E.lines.filter(l=>(l.misc||mbNoW(l))&&!(mbMiscQ2(l)>0));if(mq.length)return "Type how many for: "+mq.map(l=>l.name).join(", ");const m=E.lines.filter(l=>!l.misc&&!mbNoW(l)&&!(Number(l.lb)>0));if(m.length)return "Type the LB weight for: "+m.map(l=>l.name).join(", ");const p=E.lines.filter(l=>!(Number(l.price)>0)&&!(canHold&&l.misc==2));if(p.length)return "Type the price for: "+p.map(l=>l.name).join(", ")}return ""};
