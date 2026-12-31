@@ -49,7 +49,7 @@ export function staffOf(ag: string[][], today: string, nowSec: number) {
   const seen = new Set<string>(), by: Record<string, Record<string, { t: number; q: string[]; e: string }[]>> = {}, out: Record<string, Staff> = {};
   for (const r of ag) { if (!/^\d{2}-\d{2}-\d{4} /.test(r[0]) || !r[2] || r[2] === "NONE") continue; const k = r.join("|"); if (seen.has(k)) continue; seen.add(k); ((by[r[2]] ||= {})[day(r[0])] ||= []).push({ t: tsec(r[0]), q: r[1].split(/\s*,\s*/), e: r[3] || "" }); }
   for (const name of Object.keys(by)) for (const d of Object.keys(by[name]).sort()) {
-    const E = by[name][d].map((x, i) => ({ ...x, i })).sort((a, b) => a.t - b.t || a.i - b.i), live = d === today, end = live ? Math.max(nowSec, E[E.length - 1].t) : E[E.length - 1].t, all: Seg[] = [], O = out[name] ||= { days: 0, first: -1, carry: false, onNow: false, avail: 0, n: 0, paused: 0, rang: 0, breaks: [], q: {} };
+    const E = by[name][d].map((x, i) => ({ ...x, i })).sort((a, b) => a.t - b.t || a.i - b.i), live = d === today, end = live ? Math.max(nowSec, E[E.length - 1].t) : E[E.length - 1].t, all: Seg[] = [], cat: Seg[] = [], O = out[name] ||= { days: 0, first: -1, carry: false, onNow: false, avail: 0, n: 0, paused: 0, rang: 0, breaks: [], q: {} };
     let carry = false;
     for (const q of SQ) {
       const Q = E.filter((x) => x.q.includes(q)); if (!Q.length) continue;
@@ -62,11 +62,12 @@ export function staffOf(ag: string[][], today: string, nowSec: number) {
       const onNow = live && on >= 0; if (on >= 0) S.push([on, end]);
       if (!S.length) continue;
       const g = gaps(S, end, live), T = O.q[q] ||= { avail: 0, n: 0, paused: 0, rang: 0, onNow: false };
-      T.avail += S.reduce((a, x) => a + x[1] - x[0], 0); T.n += g.length; T.paused += g.reduce((a, x) => a + x[1] - x[0], 0); T.rang += rang; T.onNow = onNow; O.rang += rang; all.push(...S);
+      T.avail += S.reduce((a, x) => a + x[1] - x[0], 0); T.n += g.length; T.paused += g.reduce((a, x) => a + x[1] - x[0], 0); T.rang += rang; T.onNow = onNow; O.rang += rang; (q === "177" ? cat : all).push(...S);
     }
-    if (!all.length) continue;
+    // Catering is often never paused, so it would hide a real pause: the totals use 168 and 189, and 177 only for someone who was on nothing else
+    const only = !all.length; if (only) all.push(...cat); if (!all.length) continue;
     all.sort((a, b) => a[0] - b[0]); const U: Seg[] = []; for (const x of all) { const l = U[U.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else U.push([x[0], x[1]]); }
-    const g = gaps(U, end, live); O.days++; O.first = U[0][0]; O.carry = carry && !E.some((x) => /^END PAUSE/.test(x.e) && x.t === U[0][0]); O.onNow = Object.values(O.q).some((x) => x.onNow);
+    const g = gaps(U, end, live); O.days++; O.first = U[0][0]; O.carry = carry && !E.some((x) => /^END PAUSE/.test(x.e) && x.t === U[0][0]); O.onNow = SQ.some((q) => (only || q !== "177") && O.q[q]?.onNow);
     O.avail += U.reduce((a, x) => a + x[1] - x[0], 0); O.n += g.length; O.paused += g.reduce((a, x) => a + x[1] - x[0], 0); O.breaks = g;
   }
   for (const n of Object.keys(out)) if (!out[n].days) delete out[n];
