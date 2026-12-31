@@ -3,7 +3,7 @@
    Nothing here is saved. It refreshes only while this page is open and visible on the screen. */
 (function(){
 const QS=["168","189","177"],BOX=[["sum","Totals"],["wait","Callers waiting"],["q168","168"],["q189","189"],["q177","177"],["missed","Missed today"],["first","First on today"]];
-const CALLX=window.CALLX={tab:"dash",live:null,at:0,next:0,busy:0,err:"",login:0,off:0,cfg:{on:true,sec:10,names:{"168":"Orders","189":"Meals","177":""}},open:{},day:null,dayAt:0,dayBusy:0,dayErr:"",
+const CALLX=window.CALLX={tab:"dash",live:null,at:0,next:0,busy:0,err:"",login:0,off:0,cfg:{on:true,sec:10,names:{"168":"Orders","189":"Meals","177":"Catering"}},open:{},day:null,dayAt:0,dayBusy:0,dayErr:"",
  r:{from:"",to:"",pick:"today",q:"all",v:null,busy:0,err:"",who:""},set:{msg:"",err:"",busy:0,has:null}};
 const css=`.lc{--g:#157f3b;--a:#b54708;--r:#b42318;--b:#1d5fd1}.lcbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.lcbar .sp{margin-left:auto}
 .lclive{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mut)}.lclive i{width:9px;height:9px;border-radius:50%;background:var(--ok)}.lclive.bad i{background:var(--bad)}
@@ -31,9 +31,10 @@ const qn=q=>CALLX.cfg.names&&CALLX.cfg.names[q]?CALLX.cfg.names[q]:"Queue";
 const fph=n=>{const d=String(n||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length==10?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):String(n||"No number")};
 const hid=()=>{try{return (myPrefs().lc||{}).hide||{}}catch(e){return {}}},on=k=>!hid()[k];
 /* caller = customer? by phone or cell, only for users who may open Customers; nothing is looked up on the server */
+const OURS={"7189631100":1,"9292501110":1};/* our own lines are never a customer */
 let CM={n:-1,t:0,m:new Map()};
 function custOf(num){try{if(!upages(S.user).includes("customers"))return null;if(CM.n!=cust.length||Date.now()-CM.t>300000){const m=new Map();cust.forEach(c=>[c.phone,c.cell].forEach(p=>{const d=String(p||"").replace(/\D/g,"").slice(-10);if(d.length==10){const o=m.get(d);if(!o||(!o.active&&c.active))m.set(d,c)}}));CM={n:cust.length,t:Date.now(),m}}
- const d=String(num||"").replace(/\D/g,"").slice(-10);return d.length==10?CM.m.get(d)||null:null}catch(e){return null}}
+ const d=String(num||"").replace(/\D/g,"").slice(-10);return d.length==10&&!OURS[d]?CM.m.get(d)||null:null}catch(e){return null}}
 const who=(num,nm)=>{const c=custOf(num);return `<span class="nm">${c?`<a class="c" href="#" onclick="event.preventDefault();go('card',${Number(c.id)})">${esc(c.name)}</a>`:esc(nm||fph(num))}<div class="sub">${c||nm?esc(fph(num)):""}${c?" · customer":""}</div></span>`};
 async function call(b){const {data:ss}=await sb.auth.getSession(),tok=ss&&ss.session&&ss.session.access_token;
  const r=await fetch(SB_URL+"/functions/v1/phone-live",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(b)});
