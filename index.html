@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1004">
+<meta name="build" content="b1005">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
 <script>
@@ -4424,7 +4424,7 @@ async function ccAdd(cid,body){const c=cust.find(x=>x.id==cid);body=String(body|
 async function ccRes(id,on){try{const u=await sb.from("customer_comments").update(on?{resolved_at:new Date().toISOString(),resolved_by:S.user.name}:{resolved_at:null,resolved_by:null}).eq("id",id).select().single();if(u.error)throw u.error;const i=(CCM.rows||[]).findIndex(x=>x.id==id);if(i>=0)CCM.rows[i]=u.data;if(on)uiToast("✓ Resolved",false,2000)}catch(e){uiToast("Not saved: "+dberr(e),true)}render();if(S.cardPop)cpPaint();ccPaint()}
 async function ccDel(id){const x=(CCM.rows||[]).find(y=>y.id==id);if(!x||!x.resolved_at)return;if(!await uiConfirm("Delete this comment?\n\n“"+x.body+"”\n\nIt is resolved. It goes off the list (kept in the database)."))return;
  try{const u=await sb.from("customer_comments").update({deleted_at:new Date().toISOString(),deleted_by:S.user.name}).eq("id",id);if(u.error)throw u.error;CCM.rows=CCM.rows.filter(y=>y.id!=id);uiToast("Deleted",false,2000)}catch(e){uiToast("Not deleted: "+dberr(e),true)}render();if(S.cardPop)cpPaint();ccPaint()}
-function ccAct(x){const mg=S.user.role=="manager";return x.resolved_at?`<span class="note">✓ ${esc(x.resolved_by||"")} · ${esc(ccWhen(x.resolved_at))}</span> <button onclick="event.stopPropagation();ccRes(${x.id},false)">Undo</button>${mg?"":` <button onclick="event.stopPropagation();ccDel(${x.id})">🗑 Delete</button>`}`:`<button class="pri" style="white-space:nowrap" onclick="event.stopPropagation();ccRes(${x.id},true)">✓ Resolved</button>`}
+function ccAct(x){const mg=S.user.role=="manager";return x.resolved_at?`<span class="note">✓ ${esc(x.resolved_by||"")} · ${esc(ccWhen(x.resolved_at))}</span> <button onclick="event.stopPropagation();ccRes(${x.id},false)">Undo</button>${mg?"":` <button onclick="event.stopPropagation();ccDel(${x.id})">Delete</button>`}`:`<button class="pri" style="white-space:nowrap" onclick="event.stopPropagation();ccRes(${x.id},true)">✓ Resolved</button>`}
 function ccFind(q){q=String(q||"").toLowerCase().trim();const qd=q.replace(/\D/g,"");if(q.length<2)return [];return cust.filter(c=>{const h=(c.name+" "+c.ref+" "+(c.addr||"")).toLowerCase();return h.indexOf(q)>=0||(qd.length>=4&&String((c.phone||"")+" "+(c.cell||"")).replace(/\D/g,"").indexOf(qd)>=0)}).slice(0,8)}
 function ccNewHtml(){const N=S.ccNew;if(!N)return "";const pk=N.pick?cust.find(c=>c.id==N.pick):null;
  return `<div class="card" style="background:#f6f9ff;margin:0 0 10px"><b>New comment</b>
@@ -4988,7 +4988,7 @@ function rwWeekView(msg){
 function rwBoxes(w,c){
  const types=Object.keys(RW.types).filter(k=>rwKeep(k)&&(c.cm[k]||c.rows.some(r=>(r.it.qty||{})[k])));
  const grp=(title,list)=>list.length?`<h3 class="rwh">${title}</h3>`+list.map(k=>{const x=c.cm[k]||{},pb=c.perBox[k]||0,bud=x.budget==null?(RW.types[k]||{}).budget:x.budget,rem=bud==null?null:bud-pb;
-  return `<div class="card rwbx" id="rwbx_${esc(k)}"><div class="rwbxh"><span class="tag">${esc(k)}</span><b>${esc((RW.types[k]||{}).name||k)}</b>${S.user&&/^(owner|admin)$/.test(S.user.role)?`<button style="margin-left:auto;padding:2px 10px;font-size:12px;min-height:28px;color:#b42318" onclick="rwDelBox(${w.id},'${esc(k)}')" title="Delete this box from this week">🗑 Delete</button>`:""}</div>
+  return `<div class="card rwbx" id="rwbx_${esc(k)}"><div class="rwbxh"><span class="tag">${esc(k)}</span><b>${esc((RW.types[k]||{}).name||k)}</b>${S.user&&/^(owner|admin)$/.test(S.user.role)?`<button style="margin-left:auto;padding:2px 10px;font-size:12px;min-height:28px;color:#b42318" onclick="rwDelBox(${w.id},'${esc(k)}')" title="Delete this box from this week">Delete</button>`:""}</div>
   <div class="rwfld"><label>Boxes to order${c.auto(k)?` <small class="note">(from dashboard${c.eff(k)!=c.dash(k)?", rounded up to full cases of 12 · +"+(c.eff(k)-c.dash(k)):""})</small>`:""}<input type="number" inputmode="decimal" value="${c.eff(k)||""}" placeholder="0" onchange="rwCount(${w.id},'${esc(k)}','ordered',this.value)"></label>
   <label>Counted on dashboard${x.counted==null&&c.dash(k)?` <small class="note">(${rwIsNext(w)?"next week":"live"})</small>`:""}<input type="number" inputmode="decimal" value="${x.counted==null?(c.dash(k)||""):x.counted}" placeholder="optional" onchange="rwCount(${w.id},'${esc(k)}','counted',this.value)"></label>
   <label>Budget per box $<input type="number" inputmode="decimal" value="${bud==null?"":bud}" onchange="rwCount(${w.id},'${esc(k)}','budget',this.value)"></label></div>
