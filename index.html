@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1029">
+<meta name="build" content="b1030">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -6993,12 +6993,12 @@ function rwFixHdr(){try{
 </script>
 <script>
 /* b1027 (owner, Dec 31): iPhone home-screen app has no pull-to-refresh (Android does): pull down at the top of the page to reload */
-(function(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),app=window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+(function(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),app=window.navigator.standalone===true||(window.matchMedia&&(matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches));
  if(!(ios&&app)&&!window.PTR_TEST)return;let y0=null,dy=0,el=null;const TH=80;
- const bar=()=>{if(!el){el=document.createElement("div");el.id="ptr";el.style.cssText="position:fixed;left:50%;top:0;transform:translate(-50%,-60px);z-index:9999;background:var(--card,#fff);color:var(--tx,#111);border:1px solid var(--ln,#e4e7ec);border-radius:20px;padding:6px 14px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(16,24,40,.15);transition:transform .15s;pointer-events:none";document.body.appendChild(el)}return el};
+ const bar=()=>{if(!el){el=document.createElement("div");el.id="ptr";el.style.cssText="position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translate(-50%,-60px);z-index:9999;background:var(--card,#fff);color:var(--tx,#111);border:1px solid var(--ln,#e4e7ec);border-radius:20px;padding:6px 14px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(16,24,40,.15);transition:transform .15s;pointer-events:none";document.body.appendChild(el)}return el};
  const scrolledParent=t=>{for(let n=t;n&&n!=document.body;n=n.parentElement){if(n.scrollTop>0)return true;if(n.classList&&n.classList.contains("ov"))return true}return false};
  window.addEventListener("touchstart",e=>{y0=null;dy=0;if(e.touches.length!=1||(window.scrollY||document.documentElement.scrollTop)>0)return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;if(scrolledParent(e.target))return;y0=e.touches[0].clientY},{passive:true});
  window.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){if(el)el.style.transform="translate(-50%,-60px)";return}const b=bar(),d=Math.min(dy,TH*1.5);b.textContent=dy>TH?"Release to refresh":"Pull to refresh";b.style.transform="translate(-50%,"+(d/1.5-10)+"px)"},{passive:true});
- window.addEventListener("touchend",()=>{if(y0==null)return;y0=null;if(dy>TH){const b=bar();b.textContent="Refreshing…";b.style.transform="translate(-50%,40px)";setTimeout(()=>location.reload(),150)}else if(el)el.style.transform="translate(-50%,-60px)";dy=0},{passive:true});
+ const end=()=>{if(y0==null)return;y0=null;if(dy>TH){const b=bar();b.textContent="Refreshing…";b.style.transform="translate(-50%,40px)";setTimeout(()=>location.reload(),150)}else if(el)el.style.transform="translate(-50%,-60px)";dy=0};window.addEventListener("touchend",end,{passive:true});window.addEventListener("touchcancel",end,{passive:true});
 })();
 </script></body></html>
