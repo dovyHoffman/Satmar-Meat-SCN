@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1009">
+<meta name="build" content="b1010">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -3361,7 +3361,7 @@ function nlProj0(useDraft,noNext){
 const PROD_GROUPS={kitchen:{name:"Kitchen",letters:["H","F","E","3"],rows:[["H"],["F","E"],["3"]]},raw:{name:"Raw production",letters:["A","B","Bc","C","F","MN1","MN2","MN3+"],rows:[["A"],["B","Bc"],["C"],["F"],["MN1"],["MN2"],["MN3+"]]}};
 const pgRows=G=>G.rows||G.letters.map(l=>[l]);
 function prodCounts(){
- const useDraft=NL.useDraft!==false&&!!nlDD(),J=nlProj(useDraft),now=cust.filter(c=>c.active),cn={},cx={};LET.forEach(l=>{cn[l]={};cx[l]={}});
+ const useDraft=NL.useDraft!==false&&!!nlDD(),J=(()=>{const w=NL.ws;NL.ws="next";try{return nlProjNext(useDraft)}finally{NL.ws=w}})(),now=cust.filter(c=>c.active),cn={},cx={};   /* b1009 (owner, Dec 30): the email is always NEXT week's numbers WITH the customers' changes, from whatever tab of New list it is sent (from the Week tab the changes were left out) */LET.forEach(l=>{cn[l]={};cx[l]={}});
  const add=(m,p)=>{if(!(Number.isInteger(p.hh)&&p.hh>=1))return;codesFor(p.food,p.hh,p.area,p.mid,p.base).split(" ").forEach(l=>{if(m[l])m[l][p.area]=(m[l][p.area]||0)+1})};
  /* b748: a customer's own box letters (set on the card) count here too, same as Boxes to prepare and the dashboard */
  const addC=(m,code,area)=>String(code||"").split(" ").forEach(l=>{if(l&&m[l])m[l][area]=(m[l][area]||0)+1});
