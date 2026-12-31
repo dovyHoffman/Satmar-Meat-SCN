@@ -16,7 +16,9 @@ const cors = { "access-control-allow-origin": "*", "access-control-allow-headers
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const BASE = "http://80lee.ddns.net:30081/stats/";
 const QUEUES = ["163", "168", "177", "189"];
-const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al, tx: [] as Tx[] };
+const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al, tx: [] as Tx[], hide: ["Monticello 2", "Queue 101", "SF Office", "Ext 110", "Ext. 111"] as string[] };
+// phones he does not want on the page: not shown and not counted, in the page and in the alerts (nothing changes in the phone system)
+const vis = <T extends { phones: { name: string }[] }>(l: T, c: { hide: string[] }): T => ({ ...l, phones: l.phones.filter((p) => !c.hide.includes(p.name)) });
 const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 const getK = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
@@ -120,7 +122,7 @@ async function tick() {
   CFG = null; const c = await cfg(), a = c.al, now = Date.now(); if (!c.on || !anyOpen(a, c.tx, now)) return { closed: true };
   const old = await getSt(); let st = old, sent = false;
   try {
-    const d = decide(await live(10), a, c.tx, c.names, old, Date.now()); st = { ...d.st, at: now, err: "" };
+    const d = decide(vis(await live(10), c), a, c.tx, c.names, old, Date.now()); st = { ...d.st, at: now, err: "" };
     if (d.mail) { try { await sendMail(a.to, d.mail.subject, d.mail.lines); sent = true; st.note = d.mail.subject; } catch (e) { st.mail = old.mail; st.err = "Email not sent: " + String((e as Error).message || e).slice(0, 160); } }
     for (const t of d.texts) { try { await sendText(t.num, t.text); st.txNote = t.text; st.txAt = now; } catch (e) { if (old.tx?.[t.id]) st.tx![t.id] = old.tx[t.id]; else delete st.tx![t.id]; st.err = "Text not sent: " + String((e as Error).message || e).slice(0, 160); } }
   } catch (e) { st = { ...old, at: now, err: String((e as Error).message || e).slice(0, 200) }; }
@@ -165,11 +167,11 @@ Deno.serve(async (req) => {
     if (b.action === "setcfg") {
       if (!own) return j({ error: "Only the owner can change this." }, 403);
       const n = b.cfg || {}, names: Record<string, string> = {}; for (const q of ["168", "189", "177"]) names[q] = String(n.names?.[q] ?? c.names[q] ?? "").trim().slice(0, 30);
-      const al = cleanAl(n.al, c.al), v = { al, tx: cleanTx(n.tx, c.tx, al), on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
+      const al = cleanAl(n.al, c.al), v = { al, tx: cleanTx(n.tx, c.tx, al), hide: Array.isArray(n.hide) ? [...new Set(n.hide.map((x: unknown) => String(x).trim().slice(0, 60)).filter(Boolean))].slice(0, 60) as string[] : c.hide, on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
       await putK("asternic_cfg", JSON.stringify(v), p.name || ""); CFG = { at: Date.now(), v }; return j({ ok: true, cfg: v });
     }
     if (!c.on) return j({ off: true, cfg: pub(c) });
-    if (b.action === "live") { const l = await live(c.sec); return j({ ...l, age: Date.now() - l.at, cfg: pub(c) }); }
+    if (b.action === "live") { const l = await live(c.sec); return j({ ...vis(l, c), age: Date.now() - l.at, cfg: pub(c) }); }
     if (b.action === "report") {
       const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
