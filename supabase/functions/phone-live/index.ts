@@ -4,16 +4,19 @@
 //   {action:"status"}                 -> {hasLogin, cfg}
 //   {action:"setlogin", user, pass}   -> owner only; checked against the phone system before it is saved
 //   {action:"setcfg", cfg}            -> owner only: {on, sec, names}
+//   {action:"testmail"}               -> owner only: one test email to the alert address
+//   header x-phone-cron               -> the database calls this every minute in office hours (alerts by email); no user sign-in
 //   {action:"live"}                   -> queues, phones, callers waiting (one shared reading, whoever is watching)
 //   {action:"report", from, to}       -> answered per user, missed calls, first unpause of the day
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { parseLive, parseCsv, buildReport } from "./parse.ts";
+import { AL_DEF, cleanAl, decide, isOpen, type Al, type St } from "./alert.ts";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info" };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const BASE = "http://80lee.ddns.net:30081/stats/";
 const QUEUES = ["163", "168", "177", "189"];
-const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "" } as Record<string, string> };
+const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al };
 const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 const getK = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
@@ -25,7 +28,7 @@ let CFG: { at: number; v: typeof DEF } | null = null;
 async function cfg() {
   if (CFG && Date.now() - CFG.at < 30e3) return CFG.v;
   let v = {}; try { v = JSON.parse((await getK("asternic_cfg")) || "{}"); } catch (_) { /* default */ }
-  CFG = { at: Date.now(), v: { ...DEF, ...v } }; return CFG.v;
+  const m = { ...DEF, ...v } as typeof DEF; m.al = cleanAl(m.al, AL_DEF); CFG = { at: Date.now(), v: m }; return m;
 }
 
 class NoLogin extends Error {}
@@ -96,6 +99,26 @@ async function report(from: string, to: string) {
   REPP.set(k, p); return await p;
 }
 
+const escH = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]);
+async function sendMail(to: string, subject: string, lines: string[]) {
+  const user = Deno.env.get("SMTP_USER"), pass = Deno.env.get("SMTP_PASS"); if (!user || !pass) throw new Error("The mailbox is not set on the server.");
+  const nm = (await import("npm:nodemailer@6.9.14")).default;
+  const tr = nm.createTransport({ host: Deno.env.get("SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000 });
+  const all = [...lines, "Live calls: https://office.satmarmeat.com/calls"];
+  await tr.sendMail({ from: '"Satmar Meat Phones" <' + user + ">", to, subject: subject.slice(0, 200), text: all.join("\n\n").replace(/\*\*/g, ""),
+    html: '<div style="font:15px/1.5 Arial,sans-serif;color:#111">' + all.map((l) => '<p style="margin:8px 0">' + escH(l).replace(/\*\*(.*?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>").join("") + "</div>" });
+}
+const getSt = async (): Promise<St> => { try { return JSON.parse((await getK("asternic_alert")) || "{}") || {}; } catch (_) { return {}; } };
+async function tick() {
+  CFG = null; const c = await cfg(), a = c.al, now = Date.now(); if (!c.on || !a.on || !isOpen(a, now)) return { closed: true };
+  const old = await getSt(); let st = old, sent = false;
+  try {
+    const d = decide(await live(10), a, c.names, old, Date.now()); st = { ...d.st, at: now, err: "" };
+    if (d.mail) { try { await sendMail(a.to, d.mail.subject, d.mail.lines); sent = true; st.note = d.mail.subject; } catch (e) { st.mail = old.mail; st.err = "Email not sent: " + String((e as Error).message || e).slice(0, 160); } }
+  } catch (e) { st = { ...old, at: now, err: String((e as Error).message || e).slice(0, 200) }; }
+  await putK("asternic_alert", JSON.stringify(st)); return { ok: !st.err, sent, err: st.err || undefined };
+}
+
 const WHO = new Map<string, { at: number; p: any }>();
 async function who(jwt: string) {
   const h = WHO.get(jwt); if (h && Date.now() - h.at < 60e3) return h.p;
@@ -106,12 +129,18 @@ async function who(jwt: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    const ct = req.headers.get("x-phone-cron");
+    if (ct) { const w = await getK("phone_cron"); if (!w || w.length < 32 || ct !== w) return j({ error: "Not allowed." }, 403); return j(await tick()); }
     const p = await who((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
     if (!p) return j({ error: "Sign in first." }, 401);
     const own = p.role === "owner";
     if (!p.active || !(own || (Array.isArray(p.pages) && p.pages.includes("calls")))) return j({ error: "Not allowed." }, 403);
     const b = await req.json().catch(() => ({})), c = await cfg();
-    if (b.action === "status") return j({ hasLogin: !!(await getK("asternic_login")), cfg: c });
+    if (b.action === "status") { const s = own ? await getSt() : {}; return j({ hasLogin: !!(await getK("asternic_login")), cfg: c, alert: own ? { at: s.at, mail: s.mail, note: s.note, err: s.err, open: isOpen(c.al, Date.now()) } : undefined }); }
+    if (b.action === "testmail") {
+      if (!own) return j({ error: "Only the owner can do this." }, 403);
+      await sendMail(c.al.to, "Phone alert: TEST, nothing is wrong", ["This is a test of the phone alerts. No action is needed.", "**Real alerts say which queue has a problem, how many calls are waiting, and who is on.**"]); return j({ ok: true, to: c.al.to });
+    }
     if (b.action === "setlogin") {
       if (!own) return j({ error: "Only the owner can set the login." }, 403);
       const user = String(b.user || "").trim(), pass = String(b.pass || ""); if (!user || !pass) return j({ error: "Type the user and the password." }, 400);
@@ -122,7 +151,7 @@ Deno.serve(async (req) => {
     if (b.action === "setcfg") {
       if (!own) return j({ error: "Only the owner can change this." }, 403);
       const n = b.cfg || {}, names: Record<string, string> = {}; for (const q of ["168", "189", "177"]) names[q] = String(n.names?.[q] ?? c.names[q] ?? "").trim().slice(0, 30);
-      const v = { on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
+      const v = { al: cleanAl(n.al, c.al), on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
       await putK("asternic_cfg", JSON.stringify(v), p.name || ""); CFG = { at: Date.now(), v }; return j({ ok: true, cfg: v });
     }
     if (!c.on) return j({ off: true, cfg: c });
