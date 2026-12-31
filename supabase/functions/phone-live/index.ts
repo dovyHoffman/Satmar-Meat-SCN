@@ -1,25 +1,141 @@
-// Live calls (owner, Dec 31): reads the office phone dashboard (Asternic) for the Live calls page. Read only.
+// Live calls page (owner, Dec 31 2026). Reads the office phone dashboard (Asternic Call Center Stats) and gives the site clean numbers.
+// READ ONLY: it only opens report pages. It never calls the pause / unpause / log off actions, and it saves no calls in the database.
+// The Asternic login is typed by the owner on the site, kept in private_keys (not readable by any signed-in user) and never sent back.
+//   {action:"status"}                 -> {hasLogin, cfg}
+//   {action:"setlogin", user, pass}   -> owner only; checked against the phone system before it is saved
+//   {action:"setcfg", cfg}            -> owner only: {on, sec, names}
+//   {action:"live"}                   -> queues, phones, callers waiting (one shared reading, whoever is watching)
+//   {action:"report", from, to}       -> answered per user, missed calls, first unpause of the day
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { parseLive, parseCsv, buildReport } from "./parse.ts";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info" };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const BASE = "http://80lee.ddns.net:30081/stats/";
+const QUEUES = ["163", "168", "177", "189"];
+const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "" } as Record<string, string> };
+const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+const getK = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
+async function putK(n: string, v: string, by = "") {
+  const { error } = await sb.from("private_keys").upsert({ name: n, value: v, updated_at: new Date().toISOString(), updated_by: by });
+  if (error) throw new Error("Not saved: " + error.message);
+}
+let CFG: { at: number; v: typeof DEF } | null = null;
+async function cfg() {
+  if (CFG && Date.now() - CFG.at < 30e3) return CFG.v;
+  let v = {}; try { v = JSON.parse((await getK("asternic_cfg")) || "{}"); } catch (_) { /* default */ }
+  CFG = { at: Date.now(), v: { ...DEF, ...v } }; return CFG.v;
+}
+
+class NoLogin extends Error {}
+const isLogin = (h: string) => /name=['"]password['"]/i.test(h);
+async function call(path: string, cookie: string, form?: URLSearchParams, ms = 25000) {
+  const r = await fetch(BASE + path, {
+    method: form ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(ms),
+    headers: { ...(cookie ? { cookie } : {}), ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}) }, body: form ? form.toString() : undefined,
+  });
+  return { status: r.status, text: await r.text(), set: r.headers.getSetCookie().map((c) => c.split(";")[0]) };
+}
+const merge = (a: string, set: string[]) => { const m = new Map(a.split("; ").filter(Boolean).map((x) => [x.split("=")[0], x])); set.forEach((x) => m.set(x.split("=")[0], x)); return [...m.values()].join("; "); };
+async function signIn(user: string, pass: string) {
+  let c = ""; const a = await call("index.php", ""); c = merge(c, a.set);
+  const b = await call("index.php", c, new URLSearchParams({ user, password: pass, submit: "Login" })); c = merge(c, b.set);
+  const h = await call("index.php", c); c = merge(c, h.set);
+  if (isLogin(h.text) || !/logout\.php/.test(h.text)) throw new NoLogin("The phone system did not accept this user and password.");
+  return { cookie: c, home: h.text };
+}
+// A session on the phone system remembers which queues, staff and dates are picked, so the live view and every report get their own session.
+async function session(from: string, to: string) {
+  const raw = await getK("asternic_login"); if (!raw) throw new NoLogin("The phone system login is not saved yet.");
+  const l = JSON.parse(raw), s = await signIn(l.user, l.pass);
+  const sel = /name=['"]List_Agent\[\]['"][\s\S]*?<\/select>/i.exec(s.home), agents = sel ? [...sel[0].matchAll(/<option[^>]*value="([^"]*)"/gi)].map((m) => m[1]) : [];
+  const dec = (x: string) => x.replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  if (!agents.length) throw new Error("Could not read the staff list from the phone system.");
+  const f = new URLSearchParams({ start: from + " 00:00:00", end: to + " 23:59:59", secondsstart: "0", secondsend: "86399", totagentes: String(agents.length), queueorgroup: "queues" });
+  QUEUES.forEach((q) => f.append("List_Queue[]", "'" + q + "'")); agents.forEach((a) => f.append("List_Agent[]", dec(a)));
+  const d = await call("distribution.php", s.cookie, f, 60000);
+  if (isLogin(d.text)) throw new NoLogin("The phone system signed us out.");
+  return s.cookie;
+}
+
+let SES: { day: string; cookie: string } | null = null;
+async function liveCookie(fresh = false) {
+  const day = nyDay();
+  if (!fresh && SES?.day === day) return SES.cookie;
+  if (!fresh) try { const k = JSON.parse((await getK("asternic_sess")) || "null"); if (k?.day === day) { SES = k; return k.cookie as string; } } catch (_) { /* sign in again */ }
+  SES = { day, cookie: await session(day, day) }; await putK("asternic_sess", JSON.stringify(SES)); return SES.cookie;
+}
+type Live = ReturnType<typeof parseLive> & { at: number };
+let LIVE: Live | null = null, LIVEP: Promise<Live> | null = null, FAIL: { at: number; e: unknown } | null = null;
+async function readLive(): Promise<Live> {
+  const f = () => new URLSearchParams({ queues: "" });
+  let r = await call("realtime_ajax.php", await liveCookie(), f(), 12000), p = isLogin(r.text) ? null : parseLive(r.text);
+  if (!p || !p.queues["168"]) { r = await call("realtime_ajax.php", await liveCookie(true), f(), 12000); p = parseLive(r.text); }
+  if (!p.queues["168"]) throw new Error("The phone system did not send the live numbers.");
+  return LIVE = { ...p, at: Date.now() };
+}
+async function live(sec: number) {
+  if (LIVE && Date.now() - LIVE.at < sec * 1000 - 700) return LIVE;
+  if (FAIL && Date.now() - FAIL.at < 15000) throw FAIL.e; // a wrong login or an outage is not retried on every refresh
+  if (!LIVEP) LIVEP = readLive().then((x) => (FAIL = null, x)).catch((e) => { FAIL = { at: Date.now(), e }; throw e; }).finally(() => { LIVEP = null; });
+  return await LIVEP;
+}
+const REP = new Map<string, { at: number; v: unknown }>(), REPP = new Map<string, Promise<unknown>>();
+async function report(from: string, to: string) {
+  const k = from + "|" + to, old = REP.get(k), keep = to >= nyDay() ? 60e3 : 30 * 60e3;
+  if (old && Date.now() - old.at < keep) return old.v;
+  if (REPP.has(k)) return await REPP.get(k);
+  const p = (async () => {
+    const c = await session(from, to), ex = (r: string) => call("export.php", c, new URLSearchParams({ report: r, type: "csv" }), 90000);
+    const d = await ex("distribution_detail"); if (!/^"?Date/.test(d.text.trim())) throw new Error("The phone system did not send the report.");
+    const a = from === to ? await ex("agent_detail") : null;
+    const v = { from, to, at: Date.now(), ...buildReport(parseCsv(d.text), a ? parseCsv(a.text) : null) };
+    REP.set(k, { at: Date.now(), v }); if (REP.size > 12) REP.delete(REP.keys().next().value!); return v;
+  })().finally(() => REPP.delete(k));
+  REPP.set(k, p); return await p;
+}
+
+const WHO = new Map<string, { at: number; p: any }>();
+async function who(jwt: string) {
+  const h = WHO.get(jwt); if (h && Date.now() - h.at < 60e3) return h.p;
+  const { data: u } = await sb.auth.getUser(jwt); if (!u?.user) return null;
+  const { data: p } = await sb.from("profiles").select("role,active,name,pages").eq("id", u.user.id).single();
+  if (WHO.size > 200) WHO.clear(); WHO.set(jwt, { at: Date.now(), p }); return p;
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    const { data: u } = await sb.auth.getUser(jwt);
-    if (!u?.user) return j({ error: "Sign in first." }, 401);
-    const { data: p } = await sb.from("profiles").select("role,active").eq("id", u.user.id).single();
-    if (!p || !p.active || p.role !== "owner") return j({ error: "Not allowed." }, 403);
-    const body = await req.json().catch(() => ({}));
-    if (body.action === "ping") {
-      const t = Date.now();
-      try {
-        const r = await fetch(BASE + "index.php", { signal: AbortSignal.timeout(15000) }), h = await r.text();
-        return j({ status: r.status, ms: Date.now() - t, asternic: /Asternic/i.test(h), login: /name=.?password/i.test(h) });
-      } catch (e) { return j({ unreachable: String((e as Error).message || e), ms: Date.now() - t }); }
+    const p = await who((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+    if (!p) return j({ error: "Sign in first." }, 401);
+    const own = p.role === "owner";
+    if (!p.active || !(own || (Array.isArray(p.pages) && p.pages.includes("calls")))) return j({ error: "Not allowed." }, 403);
+    const b = await req.json().catch(() => ({})), c = await cfg();
+    if (b.action === "status") return j({ hasLogin: !!(await getK("asternic_login")), cfg: c });
+    if (b.action === "setlogin") {
+      if (!own) return j({ error: "Only the owner can set the login." }, 403);
+      const user = String(b.user || "").trim(), pass = String(b.pass || ""); if (!user || !pass) return j({ error: "Type the user and the password." }, 400);
+      await signIn(user, pass);
+      await putK("asternic_login", JSON.stringify({ user, pass }), p.name || ""); SES = null; LIVE = null; FAIL = null; REP.clear(); await putK("asternic_sess", "null");
+      return j({ ok: true });
+    }
+    if (b.action === "setcfg") {
+      if (!own) return j({ error: "Only the owner can change this." }, 403);
+      const n = b.cfg || {}, names: Record<string, string> = {}; for (const q of ["168", "189", "177"]) names[q] = String(n.names?.[q] ?? c.names[q] ?? "").trim().slice(0, 30);
+      const v = { on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
+      await putK("asternic_cfg", JSON.stringify(v), p.name || ""); CFG = { at: Date.now(), v }; return j({ ok: true, cfg: v });
+    }
+    if (!c.on) return j({ off: true, cfg: c });
+    if (b.action === "live") { const l = await live(c.sec); return j({ ...l, age: Date.now() - l.at, cfg: c }); }
+    if (b.action === "report") {
+      const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
+      if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
+      if (Date.parse(to) - Date.parse(from) > 92 * 864e5) return j({ error: "Pick up to 3 months at a time." }, 400);
+      return j(await report(from, to));
     }
     return j({ error: "Unknown action." }, 400);
-  } catch (e) { return j({ error: String((e as Error).message || e) }, 500); }
+  } catch (e) {
+    const m = String((e as Error).message || e), nl = e instanceof NoLogin;
+    return j({ error: /timed? ?out|connect|network/i.test(m) ? "The phone system is not answering right now." : m, needLogin: nl || undefined }, nl ? 409 : 502);
+  }
 });
