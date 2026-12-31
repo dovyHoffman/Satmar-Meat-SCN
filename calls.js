@@ -52,7 +52,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view=="
 
 function paint(){const r=document.getElementById("lcroot");if(!r)return;const a=document.activeElement;if(a&&r.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)&&a.type!="checkbox")return;r.innerHTML=body()}
 CALLX.paint=paint;CALLX.html=()=>`<div class="lc" id="lcroot">${body()}</div>`;
-CALLX.go=t=>{CALLX.tab=t;CALLX.showOpen=0;if(t=="dash")CALLX.next=0;if(t=="rep"&&!CALLX.r.v&&!CALLX.r.busy)setTimeout(()=>CALLX.pick("today"),0);if(t=="set"){setTimeout(stat,0);if(!CALLX.live)setTimeout(async()=>{await pull();paint()},0)};paint();try{urlSync()}catch(e){}};
+CALLX.go=t=>{if(t=="set"&&!own())t="dash";/* Settings: owner only */CALLX.tab=t;CALLX.showOpen=0;if(t=="dash")CALLX.next=0;if(t=="rep"&&!CALLX.r.v&&!CALLX.r.busy)setTimeout(()=>CALLX.pick("today"),0);if(t=="set"){setTimeout(stat,0);if(!CALLX.live)setTimeout(async()=>{await pull();paint()},0)};paint();try{urlSync()}catch(e){}};
 CALLX.tog=k=>{CALLX.open[k]=!CALLX.open[k];paint()};
 CALLX.show=()=>{CALLX.showOpen=!CALLX.showOpen;paint()};CALLX.box=(k,v)=>{const h=Object.assign({},hid());if(v)delete h[k];else h[k]=1;savePrefs({lc:{hide:h}});paint()};
 document.addEventListener("click",e=>{if(CALLX.showOpen&&!(e.target.closest&&e.target.closest(".lcshow"))&&document.contains(e.target)){CALLX.showOpen=0;paint()}});
