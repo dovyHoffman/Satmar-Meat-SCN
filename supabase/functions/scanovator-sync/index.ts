@@ -70,7 +70,7 @@ async function who(req: Request): Promise<{ ok: boolean; owner: boolean; custome
   if (!data?.user) return { ok: false, owner: false, customers: false };
   const { data: p } = await sb.from("profiles").select("role,active,pages").eq("id", data.user.id).single();
   if (!p || !p.active) return { ok: false, owner: false, customers: false };
-  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), delivery: p.role === "owner" || (p.pages || []).includes("delivery"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") || (p.pages || []).includes("shipping") };
+  return { ok: true, id: data.user.id, owner: p.role === "owner", customers: p.role === "owner" || (p.pages || []).includes("customers"), billing: p.role === "owner" || (p.pages || []).includes("billing"), delivery: p.role === "owner" || (p.pages || []).includes("delivery"), menu: p.role === "owner" || p.role === "admin" || (p.pages || []).includes("menu"), meat: p.role === "owner" || (p.pages || []).includes("meatbill") || (p.pages || []).includes("shipping") };
 }
 
 async function search(phones: string[], page: number) {
@@ -878,6 +878,29 @@ Deno.serve(async (req) => {
         await tr.sendMail({ from: '"Satmar Meat" <' + Deno.env.get("SMTP_USER") + ">", to: to.join(", "), cc: cc.join(", ") || undefined, subject, text, html, attachments: [{ filename: xlName, content: xl, encoding: "base64" }] });
         return json({ ok: true });
       } catch (e) { return json({ ok: false, error: String((e as Error).message || e).slice(0, 300) }); }
+    }
+
+    // ---- b1006 (owner, Dec 30): Raw menu "By place" email. Each place gets only its own part, at the emails saved in Settings (app_settings raw_place_emails).
+    if (body.mode === "placemail") {
+      if (!(me as any).menu && !me.owner) return json({ ok: false, error: "Only people with the Menu page can send this." });
+      const okMail = (e: string) => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
+      const map = ((await sb.from("app_settings").select("value").eq("key", "raw_place_emails").maybeSingle()).data?.value || {}) as Record<string, string>;
+      const addr = (pl: string) => String(map[pl] || "").split(/[,;\s]+/).map((x) => x.trim()).filter(okMail).slice(0, 8);
+      const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10) as any[];
+      if (body.dry) return json({ ok: true, to: Object.fromEntries(items.map((x) => [String(x.place), addr(String(x.place))])) });
+      if (!Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) return json({ ok: false, error: "The mailbox password is not set in Supabase (SMTP_USER / SMTP_PASS)." });
+      const nm = (await import("npm:nodemailer@6.9.14")).default;
+      const tr = nm.createTransport({ host: Deno.env.get("SMTP_HOST") || "smtp.office365.com", port: Number(Deno.env.get("SMTP_PORT") || 587), secure: false, requireTLS: true, auth: { user: Deno.env.get("SMTP_USER"), pass: Deno.env.get("SMTP_PASS") } });
+      const escH = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]);
+      const res: any[] = [];
+      for (const x of items) {
+        const pl = String(x.place || ""), to = addr(pl), subject = String(x.subject || pl).slice(0, 200), text = String(x.text || "").slice(0, 20000);
+        if (!to.length) { res.push({ place: pl, ok: false, error: "no email in Settings" }); continue; }
+        const html = '<div style="font-family:Arial,sans-serif;font-size:14px">' + text.replace(/\r/g, "").trim().split(/\n\s*\n/).map((p) => "<p>" + escH(p).replace(/\n/g, "<br>") + "</p>").join("\n") + "</div>";
+        try { await tr.sendMail({ from: '"Satmar Meat" <' + Deno.env.get("SMTP_USER") + ">", to: to.join(", "), subject, text, html }); res.push({ place: pl, ok: true, to }); }
+        catch (e) { res.push({ place: pl, ok: false, error: String((e as Error).message || e).slice(0, 200) }); }
+      }
+      return json({ ok: res.some((r) => r.ok), res });
     }
 
     // ---- mode "sendinvoice": owner or billing. Emails an invoice (PDF attached) and records it. ----

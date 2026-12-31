@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1005">
+<meta name="build" content="b1006">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1001;shipping:b1000;timings:b910">
 <script>
@@ -3877,7 +3877,7 @@ function vSms(){if(S.user.role!="owner")return `<div class="card"><p class="err"
 function vSettings(){
  if(S.user.role!="owner")return `<div class="card"><p class="err">Only the owner can open Settings.</p></div>`;
  const pg=(o=>PAGES.filter(p=>p[0]!="settings"&&p[0]!="import"&&p[0]!="history"&&p[0]!="newlist"&&p[0]!="changes"&&p[0]!="delivery_prev").sort((x,y)=>(o.indexOf(x[0])<0?99:o.indexOf(x[0]))-(o.indexOf(y[0])<0?99:o.indexOf(y[0]))))(["dashboard","customers","changes","delivery","delivery_prev","menu","raw","kitchen","meat","chat","menuchat","billing"]),RN0={owner:"Owner",admin:"Admin",manager:"Manager",secretary:"Office secretary",employee:"Employee"},RNL={billing:"Billing",demo:"Demo only"};
- return `<div class="card"><h2>Access by category</h2>
+ return rwPlSetCard()+`<div class="card"><h2>Access by category</h2>
  <p class="note">Choose which pages each category can open. Ticking a box changes it for <b>everyone in that category</b> right away. You can still change one person in the table below. Owner (you) always has everything.</p>
  <div class="wrap pt"><table><tr><th class="sk">Category</th><th style="font-size:11px">People</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}</tr>
  <tr><td class="sk"><b>Owner</b></td><td>${USERS.filter(u=>u.role=="owner").length}</td>${pg.map(p=>`<td style="text-align:center"><input type="checkbox" style="width:auto" checked disabled></td>`).join("")}</tr>
@@ -5090,7 +5090,29 @@ function rwPlList(wid){const w=RW.weeks.find(x=>x.id==wid),c=rwCalc(wid),rows=(c
  const sec=pl=>{const part=f=>{const L=rows.filter(r=>rwPlOf(r.it,f)[pl]!=null).map(r=>({n:rwNameOf(r.it)||r.it.name,q:+rwPlOf(r.it,f)[pl]||0}));return L.length?`<h4 style="margin:10px 0 4px">${RWPLF[f]}</h4><table style="width:100%;border-collapse:collapse">${L.map(x=>`<tr><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec">${esc(x.n)}</td><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec;text-align:right;white-space:nowrap"><b>${rwN(x.q,0)}</b> units</td></tr>`).join("")}</table>`:""};const h=part("proc")+part("pack");return h?`<div class="rwplsec" style="page-break-inside:avoid;margin:0 0 18px"><h3 style="margin:0;border-bottom:2px solid #111;padding-bottom:4px">${esc(pl)}</h3>${h}</div>`:""};
  const body=RWPL.map(sec).join("")||`<p>No places chosen yet for this week.</p>`;return {title:"Week "+(w?w.label:"")+" · by place",body}}
 function rwPlShow(wid){const L=rwPlList(wid);let d=document.getElementById("rwplpop");if(!d){d=document.createElement("div");d.id="rwplpop";d.className="ov";d.style.zIndex=60;d.onclick=e=>{if(e.target==d)d.remove()};document.body.appendChild(d)}
- d.innerHTML=`<div class="mod" style="max-width:640px;width:94vw;max-height:88vh;overflow:auto;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(L.title)}</b><span><button onclick="rwPlPrint(${wid})">Print</button> <button onclick="document.getElementById('rwplpop').remove()">Close</button></span></div><div style="margin-top:10px">${L.body}</div></div>`}
+ d.innerHTML=`<div class="mod" style="max-width:640px;width:94vw;max-height:88vh;overflow:auto;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(L.title)}</b><span><button onclick="rwPlPrint(${wid})">Print</button> <button onclick="rwPlMail(${wid})">Email</button> <button onclick="document.getElementById('rwplpop').remove()">Close</button></span></div><div style="margin-top:10px">${L.body}</div></div>`}
+/* b1006 (owner): Settings > Raw places: the email of each place (more than one: separate with commas) */
+function rwPlSetCard(){if(!S.user||!/^(owner|admin)$/.test(S.user.role))return "";if(!S.rpe){S.rpe={};sb.from("app_settings").select("value").eq("key","raw_place_emails").maybeSingle().then(g=>{S.rpe=(g.data&&g.data.value)||{};S.rpeL=1;render()})}
+ return `<div class="card"><h2>Raw places</h2><p class="note">The email of each place. “Email” in Menu > Raw > week > Items > By place sends each place only its own part. More than one email: separate them with commas.</p>
+ <div class="wrap"><table>${RWPL.map((pl,i)=>`<tr><td style="white-space:nowrap"><b>${esc(pl)}</b></td><td style="width:100%"><input id="rpe_${i}" value="${esc((S.rpe||{})[pl]||"")}" placeholder="name@email.com" style="width:100%"></td></tr>`).join("")}</table></div>
+ <div class="bar" style="justify-content:flex-end"><button class="pri" onclick="rwPlSetSave()">Save</button></div></div>`}
+async function rwPlSetSave(){const v={},bad=[];RWPL.forEach((pl,i)=>{const t=String((document.getElementById("rpe_"+i)||{}).value||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);t.forEach(e=>{if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))bad.push(e)});if(t.length)v[pl]=t.join(", ")});
+ if(bad.length){uiToast("These do not look like emails: "+bad.join(", "),true);return}const r=await sb.from("app_settings").upsert({key:"raw_place_emails",value:v,updated_at:new Date().toISOString()});if(r.error){uiToast("Not saved: "+dberr(r.error),true);return}S.rpe=v;LG("Raw places","Emails","",Object.keys(v).join(", "));uiToast("✓ Saved",false,2500);render()}
+/* b1006 (owner): Email from "By place": each place gets only its own part, at the emails saved in Settings > Raw places */
+function rwPlParts(wid){const w=RW.weeks.find(x=>x.id==wid),c=rwCalc(wid),rows=(c.g||[]).filter(r=>r.it.section!="meat"),lab=w?w.label:"";
+ return RWPL.map(pl=>{const part=f=>rows.filter(r=>rwPlOf(r.it,f)[pl]!=null).map(r=>(rwNameOf(r.it)||r.it.name)+" - "+rwN(+rwPlOf(r.it,f)[pl]||0,0)+" units");const a=part("proc"),b=part("pack");if(!a.length&&!b.length)return null;
+  return {place:pl,n:a.length+b.length,subject:"Week "+lab+" · "+pl+" · Processing & Packing",text:"Hello,\n\nThis is what "+pl+" makes for week "+lab+".\n\n"+(a.length?"Processing:\n"+a.join("\n")+"\n\n":"")+(b.length?"Packing:\n"+b.join("\n")+"\n\n":"")+"Thank you,\nSatmar Meat"}}).filter(Boolean)}
+async function rwPlMail(wid){const P=rwPlParts(wid),d=document.getElementById("rwplpop");if(!d)return;if(!P.length){uiToast("No places chosen yet for this week",true);return}
+ const j=await dvFnCall({mode:"placemail",dry:true,items:P.map(x=>({place:x.place}))});if(!j||!j.ok){uiToast("Could not check the emails: "+((j&&j.error)||""),true);return}
+ const to=j.to||{},send=P.filter(x=>(to[x.place]||[]).length),skip=P.filter(x=>!(to[x.place]||[]).length),noItems=RWPL.filter(pl=>!P.some(x=>x.place==pl));
+ d.innerHTML=`<div class="mod" style="max-width:520px;width:94vw;max-height:88vh;overflow:auto;padding:16px"><b>Email each place its part</b>
+ <div style="margin:10px 0">${send.map(x=>`<div style="padding:6px 0;border-top:1px solid var(--ln)"><b>${esc(x.place)}</b> · ${x.n} item${x.n==1?"":"s"}<div class="note">${esc(to[x.place].join(", "))}</div></div>`).join("")||`<p class="note">No place has an email yet.</p>`}</div>
+ ${skip.length?`<p class="note" style="color:#b42318">No email in Settings (skipped): ${skip.map(x=>esc(x.place)).join(", ")}</p>`:""}${noItems.length?`<p class="note">Nothing this week: ${noItems.map(esc).join(", ")}</p>`:""}
+ <p class="note">From meals@ · subject “${esc(P[0].subject.replace(P[0].place,"[place]"))}”.</p>
+ <div class="bar" style="justify-content:flex-end;gap:6px"><button onclick="rwPlShow(${wid})">Back</button>${send.length?`<button class="pri" id="rwpl_send" onclick="rwPlSend(${wid})">Send ${send.length} email${send.length==1?"":"s"}</button>`:""}</div></div>`}
+async function rwPlSend(wid){const b=document.getElementById("rwpl_send");if(b){b.disabled=true;b.textContent="Sending…"}const P=rwPlParts(wid),j=await dvFnCall({mode:"placemail",items:P});
+ const res=(j&&j.res)||[],ok=res.filter(r=>r.ok),bad=res.filter(r=>!r.ok);if(ok.length){const w=RW.weeks.find(x=>x.id==wid);LG("Raw week "+(w?w.label:""),"Emailed by place","",ok.map(r=>r.place).join(", "))}
+ const d=document.getElementById("rwplpop");if(d)d.remove();if(bad.length)uiToast((ok.length?"Sent to "+ok.map(r=>r.place).join(", ")+". ":"")+"Not sent: "+bad.map(r=>r.place+" ("+r.error+")").join(", "),true,8000);else if(ok.length)uiToast("✓ Sent to "+ok.map(r=>r.place).join(", "),false,4000);else uiToast("Not sent: "+((j&&j.error)||"no answer"),true)}
 function rwPlPrint(wid){const L=rwPlList(wid),x=window.open("","_blank");if(!x){uiToast("Allow pop-ups to print",true);return}x.document.write(`<!doctype html><html><head><title>${esc(L.title)}</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:18px}h2{margin:0 0 12px}</style></head><body><h2>${esc(L.title)}</h2>${L.body}<script>setTimeout(()=>print(),300)<\/script></body></html>`);x.document.close()}
 function rwOrder(w,c){
  const vs={};c.g.filter(r=>r.need>0||r.co!=null).forEach(r=>{(vs[r.it.vendor||"No vendor"]=vs[r.it.vendor||"No vendor"]||[]).push(r)});
