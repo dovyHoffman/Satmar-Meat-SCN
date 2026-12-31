@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1052">
+<meta name="build" content="b1053">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1045">
 <script>
@@ -4921,7 +4921,7 @@ function kpSortBy(k){KP.so=KP.so&&KP.so.k==k?{k:k,d:-KP.so.d}:{k:k,d:1};render()
 function kpItems(w,c,ed){const L0=kpRows(w.id),KS=kpCodes(w),need=it=>KS.reduce((t,k)=>t+(+(kpQ(it,k))||0)*kpEff(c,k),0);
  const plT=(it,f)=>Object.keys(rwPlOf(it,f)).sort().join(", "),SV={name:it=>String(it.name||"").toLowerCase(),price:it=>+it.case_price||0,need:it=>need(it),cost:it=>need(it)*(+it.case_price||0),proc:it=>plT(it,"proc").toLowerCase(),pack:it=>plT(it,"pack").toLowerCase()};KS.forEach(k=>SV["q:"+k]=it=>+(kpQ(it,k))||0);
  const so=KP.so&&SV[KP.so.k]?KP.so:null,L=so?L0.slice().sort((a,b)=>{const x=SV[so.k](a),y=SV[so.k](b);if(typeof x=="string"){if(!x&&y)return 1;if(x&&!y)return -1}return (x<y?-1:x>y?1:0)*so.d}):L0;
- const SB=(k,h)=>`<button class="rwsb${so&&so.k==k?" on":""}" onclick="kpSortBy('${k}')" title="Sort">${h}${so&&so.k==k?(so.d>0?" ▲":" ▼"):""}</button>`;
+ const SB=(k,h)=>`<button class="rwsb${so&&so.k==k?" on":""}" onclick="kpSortBy('${k}')" title="Tap to sort" style="text-decoration:underline dotted;text-underline-offset:3px">${h}${so&&so.k==k?(so.d>0?" ▲":" ▼"):' <span style="opacity:.45">↕</span>'}</button>`;
  const prev=kpWeeks().filter(x=>kcWk(x)<kcWk(w)&&kpRows(x.id).length)[0];
  const inp=(it,f,v,wd)=>ed?`<input class="rwti" style="width:${wd||64}px" type="number" inputmode="decimal" step="any" value="${v==null?"":v}" onchange="kpSet(${it.id},'${f}',this.value)">`:(v==null?"":esc(String(v)));
  return `<div class="card">${ed?`<button class="pri rwbig" onclick="KP.add=!KP.add;KP.q='';render();setTimeout(()=>{const e=document.getElementById('kp_q');e&&e.focus()},50)">+ Add item</button>${!L.length&&prev?` <button class="rwbig" onclick="kpCopy(${prev.id},${w.id})">Copy week ${esc(prev.label)}</button>`:""}`:""} <button class="rwbig" onclick="rwPlShow(${w.id},'kitchen')" title="What each place processes and packs this week">By place</button>${KP.add?kpAddPanel(w):""}<p class="note">${L.length} item${L.length==1?"":"s"} · kitchen total <b>${rwMoney(L.reduce((t,it)=>t+need(it)*(+it.case_price||0),0))}</b></p></div>
