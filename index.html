@@ -184,7 +184,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 @media(max-width:899px){body.rwfhon .rwwide:not(.meatw) .rwscroll{max-height:none!important}body.rwfhon .rwwide:not(.meatw) .rwscroll>table>thead{display:none}}
 
 /* b1019 (owner): Menu page > Phone menus: each one opens like a dropdown (closed = only its title line); open = the whole section as before. Desktop: 3 in a row; phone: one under the other */
-.phdd:not(.open)>*:not(.pht){display:none!important}.phdd:not(.open){align-self:start}.phdd .pht{padding:2px 0}
+.phdd:not(.open)>*:not(.pht){display:none!important}.phdd:not(.open){align-self:start}.phdd .pht{padding:2px 0;flex-wrap:wrap}
 @media(max-width:899px){.phg3{grid-template-columns:1fr!important}}
 </style><style>.pt{overflow-x:auto}.pt th.sk,.pt td.sk{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 4px -2px rgba(20,30,70,.18)}.pt th.sk{z-index:3}</style>
 
@@ -222,7 +222,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1019">
+<meta name="build" content="b1020">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
