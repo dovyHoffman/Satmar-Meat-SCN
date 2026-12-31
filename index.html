@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1048">
+<meta name="build" content="b1049">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1045">
 <script>
@@ -5281,13 +5281,17 @@ function rwMakeData(w,c,sec){const rows=sec=="kit"?((c&&c.kt)||kpCalc(w.id).kt||
   if(main.length==1){if(o[main[0]]==null){const rest=need-giv;if(rest>0.0001)add(main[0],f,n,rest)}}
   else if(!ks.length&&need>0)un[f].push({n,q:need})})});
  return {main,P,un,others:Object.keys(P).filter(pl=>main.indexOf(pl)<0)}}
-function rwMakeHtml(D,pr){const tb=(L)=>`<table style="width:100%;border-collapse:collapse">${L.map(x=>`<tr><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec">${esc(x.n)}</td><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec;text-align:right;white-space:nowrap"><b>${rwN(x.q,0)}</b> units</td></tr>`).join("")}</table>`;
+const RW_SECN={raw:"Raw",kit:"Kitchen",meat:"Meat"};
+function rwMakeAll(w,sec,c){const m0=RW.mode,o={};try{["raw","kit","meat"].forEach(x=>{if(x==sec&&c){o[x]=rwMakeData(w,c,x);return}RW.mode=x=="meat"?"meat":"raw";o[x]=rwMakeData(w,rwCalc(w.id),x)})}finally{RW.mode=m0}return o}
+function rwMakeHtml(D,pr,ALL,sec){const tb=(L)=>`<table style="width:100%;border-collapse:collapse">${L.map(x=>`<tr><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec">${esc(x.n)}</td><td style="padding:4px 6px;border-bottom:1px solid #e4e7ec;text-align:right;white-space:nowrap"><b>${rwN(x.q,0)}</b> units</td></tr>`).join("")}</table>`;
  const blk=(pl,o,red)=>{const h=["proc","pack"].map(f=>o[f].length?`<h4 style="margin:10px 0 4px">${RWPLF[f]} <span class="note" style="font-weight:400">${o[f].length} item${o[f].length==1?"":"s"}</span></h4>${tb(o[f])}`:"").join("");
-  return `<div style="page-break-inside:avoid;margin:0 0 16px;${red?"color:#b42318":""}"><h3 style="margin:0;border-bottom:2px solid ${red?"#b42318":"#111"};padding-bottom:4px">${esc(pl)}</h3>${h||`<p class="note">Nothing this week.</p>`}</div>`};
+  /* b1049 (owner): work this place got from another department (ticked for it on another page) shows inside its part, on a different background */
+  const fromO=!ALL||D.main.indexOf(pl)<0?"":Object.keys(ALL).filter(x=>x!=sec&&ALL[x].P[pl]).map(x=>{const g=ALL[x].P[pl],hh=["proc","pack"].map(f=>g[f].length?`<h4 style="margin:8px 0 4px">${RWPLF[f]} <span class="note" style="font-weight:400">${g[f].length} item${g[f].length==1?"":"s"}</span></h4>${tb(g[f])}`:"").join("");return hh?`<div style="background:#fff4e5;border:1px solid #f5c37a;border-radius:10px;padding:8px 10px;margin-top:10px"><b style="color:#93370d">Got from ${RW_SECN[x]}</b> <span class="note">(given to ${esc(pl)} on the ${RW_SECN[x]} page)</span>${hh}</div>`:""}).join("");
+  return `<div style="page-break-inside:avoid;margin:0 0 16px;${red?"color:#b42318":""}"><h3 style="margin:0;border-bottom:2px solid ${red?"#b42318":"#111"};padding-bottom:4px">${esc(pl)}</h3>${h||(fromO?"":`<p class="note">Nothing this week.</p>`)}${fromO}</div>`};
  return D.main.map(pl=>blk(pl,D.P[pl]||{proc:[],pack:[]})).join("")
-  +(D.others.length?`<p style="margin:14px 0 6px"><b>Given out to other places</b></p>`+D.others.map(pl=>blk(pl,D.P[pl])).join(""):"")
+  +(D.others.length?`<div style="background:#f2f4f7;border-radius:10px;padding:8px 10px;margin-top:6px"><p style="margin:2px 0 6px"><b>Given out to other places</b></p>`+D.others.map(pl=>blk(pl,D.P[pl])).join("")+`</div>`:"")
   +((D.un.proc.length||D.un.pack.length)?blk("No place chosen yet",D.un,true):"")}
-function rwMakeSec(w,c,sec){const D=rwMakeData(w,c,sec);RW.mk=RW.mk||{};RW.mk[sec]={w:w.id,html:rwMakeHtml(D),title:"Week "+w.label+" · What to make · "+D.main.join(", ")};
+function rwMakeSec(w,c,sec){const ALL=rwMakeAll(w,sec,c),D=ALL[sec];RW.mk=RW.mk||{};RW.mk[sec]={w:w.id,html:rwMakeHtml(D,0,ALL,sec),title:"Week "+w.label+" · What to make · "+D.main.join(", ")};
  return `<div class="card"><div class="bar" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">What to make · ${esc(D.main.join(", "))}</h2><button onclick="rwMakePrint('${sec}')">Print</button></div>
  <p class="note" style="margin:4px 0 10px">${D.main.length==1?`Everything on this page is for ${esc(D.main[0])}, except what is given out to another place in the Processing / Packing columns.`:`Each place sees what is ticked for it in the Processing / Packing columns.`}</p>${RW.mk[sec].html}</div>`}
 function rwMakePrint(sec){const M=(RW.mk||{})[sec];if(!M)return;const x=window.open("","_blank");if(!x){uiToast("Allow pop-ups to print",true);return}x.document.write(`<!doctype html><html><head><title>${esc(M.title)}</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:18px}h2{margin:0 0 12px}.note{color:#667085}</style></head><body><h2>${esc(M.title)}</h2>${M.html}<script>setTimeout(()=>print(),300)<\/script></body></html>`);x.document.close()}
