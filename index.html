@@ -222,7 +222,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1025">
+<meta name="build" content="b1026">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -3379,7 +3379,7 @@ function prodCounts(){
  const PS=NL.ws=="cur"&&NL.W.prev&&NL.W.prev.snap&&NL.W.prev.snap.cn;if(PS)LET.forEach(l=>{cx[l]=PS[l]||{}});
  const DX=nlDX(),sum=m=>Object.keys(m).reduce((t,a)=>t+m[a],0),ex=l=>Object.keys(DX[l]||{}).reduce((t,a)=>t+(+DX[l][a]||0),0);
  return {cn:cn,cx:cx,sum:sum,ex:ex,useDraft:useDraft}}
-const pgLab=ls=>ls.join(",")=="E,F"?"EF":pgLab(ls);   /* b1025 (owner): E and F are one kitchen box: the email row is "EF" (E and F counts under it) */
+const pgLab=ls=>ls.join(",")=="E,F"?"EF":ls.join(" + ");   /* b1025 (owner): E and F are one kitchen box: the email row is "EF" (E and F counts under it) */
 function prodWeekLabel(){const s=new Date(wkKey(Date.now()).getTime()+7*864e5),a=new Date(s.getFullYear(),s.getMonth(),s.getDate()+2),b=new Date(s.getFullYear(),s.getMonth(),s.getDate()+8),f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});return f(a)+" – "+f(b)}
 function prodTot(l,b){const x=Math.max(0,Math.round(+document.getElementById("pm_x_"+l).value||0));document.getElementById("pm_t_"+l).textContent=b+x;const T=document.getElementById("pm_t_MNT");if(T)T.textContent=["MN1","MN2","MN3+"].reduce((a,k)=>{const e=document.getElementById("pm_t_"+k);return a+(e?+e.textContent||0:0)},0)}
 /* b1025 (owner): the Dashboard card "New list · next week" can send an ESTIMATE with its own numbers (test box settings when the test is on) */
