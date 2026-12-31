@@ -4,7 +4,7 @@ type Live = ReturnType<typeof parseLive>;
 // a holiday is: off (no alerts), fri / sun (that day's hours), reg (a regular day), or its own hours
 export type Hol = "off" | "fri" | "sun" | "reg" | [string, string];
 export type Al = { on: boolean; to: string; every: number; pauseMin: number; wait: Record<string, number>; hours: Record<string, [string, string] | null>; quiet: { on: boolean; d: number; from: string; to: string }; hol: Record<string, Hol> };
-export type St = { since?: Record<string, number>; mail?: number; at?: number; err?: string; note?: string };
+export type St = { since?: Record<string, number>; tx?: Record<string, number>; txNote?: string; txAt?: number; mail?: number; at?: number; err?: string; note?: string };
 // Jewish holidays (Hebrew calendar, outside Israel). The third value is what he chose on Dec 31. The same list is in calls.js.
 const HM = (ms: number): [string, number] => { const p: any = Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "America/New_York", day: "numeric", month: "long" }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return [String(p.month), Number(p.day)]; };
 const HOLS: [string, string, Hol, (m: string, d: number, y: () => boolean) => boolean][] = [
@@ -44,24 +44,61 @@ const clk = (s: number) => Math.floor(s / 60) + ":" + String(Math.round(s) % 60)
 const fph = (n: string) => { const d = n.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : n || "no number"; };
 const online = (s: string) => !/unavail|invalid|logged|unknown/i.test(s);
 
-// returns the new state and, when one is due, the email. One general email for both queues, then at most one every a.every minutes.
-export function decide(L: Live, a: Al, names: Record<string, string>, st: St, now: number): { st: St; mail: { subject: string; lines: string[] } | null } {
-  const n = nyNow(now), h = hoursOf(a, now), since: Record<string, number> = { ...(st.since || {}) };
-  if (!a.on || !h || !isOpen(a, now)) return { st: { ...st, since: {} }, mail: null };
-  const opened = now - ((n.m - mins(h[0])) * 60 + n.s) * 1000, quiet = a.quiet.on && n.d === a.quiet.d && n.m >= mins(a.quiet.from) && n.m < mins(a.quiet.to);
-  const lab = (q: string) => (names[q] ? names[q] + " " : "Queue ") + q, bad: string[] = [], lines: string[] = [], head: string[] = [];
+// ---- text alerts: one line per person, with what and when each one gets (owner, Dec 31) ----
+export type What = "w168" | "p168" | "w189" | "p189";
+export type Tx = { id: string; name: string; num: string; on: boolean; what: Record<What, boolean>; every: number; hours: Al["hours"] | null };
+const WH: What[] = ["w168", "p168", "w189", "p189"];
+export function cleanTx(L: any, old: Tx[], al: Al): Tx[] {
+  if (!Array.isArray(L)) return old; const out: Tx[] = [], seen = new Set<string>();
+  for (const x of L.slice(0, 20)) {
+    const num10 = String(x?.num || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); if (!/^[2-9]\d{9}$/.test(num10) || seen.has(num10)) continue; seen.add(num10);
+    const h = x.hours && typeof x.hours === "object" ? cleanAl({ hours: { ...x.hours, "6": null } }, { ...al, hours: { "6": null } } as Al).hours : null;
+    out.push({ id: num10, name: String(x.name || "").trim().slice(0, 40), num: num10, on: x.on !== false, what: Object.fromEntries(WH.map((k) => [k, x.what?.[k] !== false])) as Tx["what"], every: num(x.every, 5, 240, 15), hours: h });
+  }
+  return out;
+}
+type Issue = { q: string; up: string[]; cnt: number; longest: number; long: number; pausedMs: number; nums: { num: string; wait: number }[] };
+function look(L: Live, a: Al, since0: Record<string, number>, now: number) {
+  const since = { ...since0 }, I: Issue[] = [];
   for (const q of ["168", "189"]) {
     if (!L.queues[q]) continue;
-    const P = L.phones.filter((p) => p.queues[q]), up = P.filter((p) => !p.queues[q].paused && online(p.state)), W = L.waiting.filter((w) => w.q === q).sort((x, y) => y.wait - x.wait);
-    if (up.length) delete since[q]; else since[q] = Math.max(since[q] || now, opened);
-    const none = !up.length && now - since[q] >= a.pauseMin * 60e3 - 5e3, long = quiet ? [] : W.filter((w) => w.wait >= a.wait[q] * 60), cnt = Math.max(W.length, L.queues[q].waiting);
-    if (none) { bad.push(q); head.push("everyone is paused on " + lab(q)); }
-    if (long.length) { bad.push(q); head.push(long.length + (long.length === 1 ? " call" : " calls") + " waiting over " + a.wait[q] + " min on " + lab(q)); }
-    lines.push("**" + lab(q) + ": " + cnt + (cnt === 1 ? " call" : " calls") + " waiting" + (long.length ? ", " + long.length + " over " + a.wait[q] + " minutes" : "") + (W.length ? ", longest " + clk(W[0].wait) : "") + "**");
-    lines.push(up.length ? "On the queue: " + up.map((p) => p.name + (/^not in use$/i.test(p.state) ? " (free)" : /ring/i.test(p.state) ? " (ringing)" : " (on a call)")).join(", ") : "Nobody is on this queue. Everyone is paused or offline.");
-    if (W.length) lines.push(W.slice(0, 15).map((w) => fph(w.num) + " - " + clk(w.wait)).join("\n") + (W.length > 15 ? "\nand " + (W.length - 15) + " more" : ""));
+    const up = L.phones.filter((p) => p.queues[q] && !p.queues[q].paused && online(p.state)), W = L.waiting.filter((w) => w.q === q).sort((x, y) => y.wait - x.wait);
+    if (up.length) delete since[q]; else since[q] ||= now;
+    I.push({ q, cnt: Math.max(W.length, L.queues[q].waiting), longest: W.length ? W[0].wait : 0, long: W.filter((w) => w.wait >= a.wait[q] * 60).length, pausedMs: up.length ? -1 : now - since[q], nums: W.map((w) => ({ num: w.num, wait: w.wait })),
+      up: up.map((p) => p.name + (/^not in use$/i.test(p.state) ? " (free)" : /ring/i.test(p.state) ? " (ringing)" : " (on a call)")) });
   }
-  const out: St = { ...st, since };
-  if (!bad.length || (st.mail && now - st.mail < a.every * 60e3 - 20e3)) return { st: out, mail: null };
-  return { st: { ...out, mail: now }, mail: { subject: "Phone alert: " + head.join("; "), lines } };
+  return { since, I };
 }
+// what is wrong right now inside someone's hours; the paused time counts only from when their hours started that day
+function wrong(I: Issue[], a: Al, now: number) {
+  const n = nyNow(now), h = hoursOf(a, now); if (!h || !isOpen(a, now)) return null;
+  const open = ((n.m - mins(h[0])) * 60 + n.s) * 1000, quiet = a.quiet.on && n.d === a.quiet.d && n.m >= mins(a.quiet.from) && n.m < mins(a.quiet.to);
+  return I.map((x) => ({ ...x, none: x.pausedMs >= 0 && Math.min(x.pausedMs, open) >= a.pauseMin * 60e3 - 5e3, long: quiet ? 0 : x.long }));
+}
+const calls = (n: number) => n + (n === 1 ? " call" : " calls");
+export type Bad = Issue & { none: boolean };
+const lab = (names: Record<string, string>, q: string) => (names[q] ? names[q] + " " : "Queue ") + q;
+export function mailOf(X: Bad[], a: Al, names: Record<string, string>) {
+  const head: string[] = [], lines: string[] = [];
+  for (const x of X) {
+    const l = lab(names, x.q); if (x.none) head.push("everyone is paused on " + l); if (x.long) head.push(calls(x.long) + " waiting over " + a.wait[x.q] + " min on " + l);
+    lines.push("**" + l + ": " + calls(x.cnt) + " waiting" + (x.long ? ", " + x.long + " over " + a.wait[x.q] + " minutes" : "") + (x.longest ? ", longest " + clk(x.longest) : "") + "**");
+    lines.push(x.up.length ? "On the queue: " + x.up.join(", ") : "Nobody is on this queue. Everyone is paused or offline.");
+    if (x.nums.length) lines.push(x.nums.slice(0, 15).map((w) => fph(w.num) + " - " + clk(w.wait)).join("\n") + (x.nums.length > 15 ? "\nand " + (x.nums.length - 15) + " more" : ""));
+  }
+  return { subject: "Phone alert: " + head.join("; "), lines };
+}
+export function textOf(X: Bad[], a: Al, names: Record<string, string>, w: Tx["what"]) {
+  const P = X.map((x) => { const none = x.none && w[("p" + x.q) as What], long = x.long && w[("w" + x.q) as What]; if (!none && !long) return "";
+    return lab(names, x.q) + ": " + [none ? "everyone is paused" : "", long ? calls(x.long) + " waiting over " + a.wait[x.q] + " min" : none ? calls(x.cnt) + " waiting" : "", x.longest ? "longest " + clk(x.longest) : ""].filter(Boolean).join(", "); }).filter(Boolean);
+  return P.length ? "Phone alert. " + P.join(". ") + "." : "";
+}
+// returns the new state, the email when one is due (one for both queues, at most one every a.every minutes) and the texts that are due
+export function decide(L: Live, a: Al, tx: Tx[], names: Record<string, string>, st: St, now: number) {
+  const { since, I } = look(L, a, st.since || {}, now), out: St = { ...st, since, tx: { ...(st.tx || {}) } }, due = (last: number | undefined, every: number) => !last || now - last >= every * 60e3 - 20e3;
+  let mail: { subject: string; lines: string[] } | null = null; const texts: { id: string; num: string; text: string }[] = [];
+  const M = a.on ? wrong(I, a, now) : null; if (M && M.some((x) => x.none || x.long) && due(st.mail, a.every)) { mail = mailOf(M, a, names); out.mail = now; }
+  for (const p of tx) { if (!p.on || !due(st.tx?.[p.id], p.every)) continue; const X = wrong(I, p.hours ? { ...a, hours: p.hours } : a, now), t = X ? textOf(X, a, names, p.what) : ""; if (t) { texts.push({ id: p.id, num: p.num, text: t }); out.tx![p.id] = now; } }
+  return { st: out, mail, texts };
+}
+export const anyOpen = (a: Al, tx: Tx[], ms: number) => (a.on && isOpen(a, ms)) || tx.some((p) => p.on && isOpen(p.hours ? { ...a, hours: p.hours } : a, ms));

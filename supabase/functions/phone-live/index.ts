@@ -4,19 +4,19 @@
 //   {action:"status"}                 -> {hasLogin, cfg}
 //   {action:"setlogin", user, pass}   -> owner only; checked against the phone system before it is saved
 //   {action:"setcfg", cfg}            -> owner only: {on, sec, names}
-//   {action:"testmail"}               -> owner only: one test email to the alert address
+//   {action:"test", kind, email, num} -> owner only: a marked test email and/or text
 //   header x-phone-cron               -> the database calls this every minute in office hours (alerts by email); no user sign-in
 //   {action:"live"}                   -> queues, phones, callers waiting (one shared reading, whoever is watching)
 //   {action:"report", from, to}       -> answered per user, missed calls, first unpause of the day
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { parseLive, parseCsv, buildReport } from "./parse.ts";
-import { AL_DEF, cleanAl, decide, isOpen, type Al, type St } from "./alert.ts";
+import { AL_DEF, anyOpen, cleanAl, cleanTx, decide, isOpen, mailOf, textOf, type Al, type Bad, type St, type Tx } from "./alert.ts";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info" };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const BASE = "http://80lee.ddns.net:30081/stats/";
 const QUEUES = ["163", "168", "177", "189"];
-const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al };
+const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al, tx: [] as Tx[] };
 const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 const getK = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
@@ -28,7 +28,7 @@ let CFG: { at: number; v: typeof DEF } | null = null;
 async function cfg() {
   if (CFG && Date.now() - CFG.at < 30e3) return CFG.v;
   let v = {}; try { v = JSON.parse((await getK("asternic_cfg")) || "{}"); } catch (_) { /* default */ }
-  const m = { ...DEF, ...v } as typeof DEF; m.al = cleanAl(m.al, AL_DEF); CFG = { at: Date.now(), v: m }; return m;
+  const m = { ...DEF, ...v } as typeof DEF; m.al = cleanAl(m.al, AL_DEF); m.tx = cleanTx(m.tx, [], m.al); CFG = { at: Date.now(), v: m }; return m;
 }
 
 class NoLogin extends Error {}
@@ -99,6 +99,7 @@ async function report(from: string, to: string) {
   REPP.set(k, p); return await p;
 }
 
+const pub = (c: typeof DEF) => ({ on: c.on, sec: c.sec, names: c.names }); // staff never get the alert addresses and numbers
 const escH = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]);
 async function sendMail(to: string, subject: string, lines: string[]) {
   const user = Deno.env.get("SMTP_USER"), pass = Deno.env.get("SMTP_PASS"); if (!user || !pass) throw new Error("The mailbox is not set on the server.");
@@ -108,13 +109,20 @@ async function sendMail(to: string, subject: string, lines: string[]) {
   await tr.sendMail({ from: '"Satmar Meat Phones" <' + user + ">", to, subject: subject.slice(0, 200), text: all.join("\n\n").replace(/\*\*/g, ""),
     html: '<div style="font:15px/1.5 Arial,sans-serif;color:#111">' + all.map((l) => '<p style="margin:8px 0">' + escH(l).replace(/\*\*(.*?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>").join("") + "</div>" });
 }
+// one text from the Meals number (929-250-1110), the same way the Text AI sends. The conversation is not given to the AI, so it never answers staff.
+async function sendText(to: string, text: string) {
+  const key = await getK("dataphone_api"), from = String((await getK("dataphone_from")) || "").replace(/\D/g, "").slice(-10); if (!key || !from) throw new Error("The Dataphone key is not set on the website.");
+  const r = await fetch("https://api.dataphone.cloud/messages/sms/send", { method: "POST", signal: AbortSignal.timeout(15000), headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ from: "+1" + from, to: "+1" + to, text, resolve: "true" }) });
+  const b = await r.text(); if (!r.ok || /"success"\s*:\s*false/.test(b)) throw new Error("Dataphone " + r.status + " " + b.slice(0, 120));
+}
 const getSt = async (): Promise<St> => { try { return JSON.parse((await getK("asternic_alert")) || "{}") || {}; } catch (_) { return {}; } };
 async function tick() {
-  CFG = null; const c = await cfg(), a = c.al, now = Date.now(); if (!c.on || !a.on || !isOpen(a, now)) return { closed: true };
+  CFG = null; const c = await cfg(), a = c.al, now = Date.now(); if (!c.on || !anyOpen(a, c.tx, now)) return { closed: true };
   const old = await getSt(); let st = old, sent = false;
   try {
-    const d = decide(await live(10), a, c.names, old, Date.now()); st = { ...d.st, at: now, err: "" };
+    const d = decide(await live(10), a, c.tx, c.names, old, Date.now()); st = { ...d.st, at: now, err: "" };
     if (d.mail) { try { await sendMail(a.to, d.mail.subject, d.mail.lines); sent = true; st.note = d.mail.subject; } catch (e) { st.mail = old.mail; st.err = "Email not sent: " + String((e as Error).message || e).slice(0, 160); } }
+    for (const t of d.texts) { try { await sendText(t.num, t.text); st.txNote = t.text; st.txAt = now; } catch (e) { if (old.tx?.[t.id]) st.tx![t.id] = old.tx[t.id]; else delete st.tx![t.id]; st.err = "Text not sent: " + String((e as Error).message || e).slice(0, 160); } }
   } catch (e) { st = { ...old, at: now, err: String((e as Error).message || e).slice(0, 200) }; }
   await putK("asternic_alert", JSON.stringify(st)); return { ok: !st.err, sent, err: st.err || undefined };
 }
@@ -136,10 +144,16 @@ Deno.serve(async (req) => {
     const own = p.role === "owner";
     if (!p.active || !(own || (Array.isArray(p.pages) && p.pages.includes("calls")))) return j({ error: "Not allowed." }, 403);
     const b = await req.json().catch(() => ({})), c = await cfg();
-    if (b.action === "status") { const s = own ? await getSt() : {}; return j({ hasLogin: !!(await getK("asternic_login")), cfg: c, alert: own ? { at: s.at, mail: s.mail, note: s.note, err: s.err, open: isOpen(c.al, Date.now()) } : undefined }); }
-    if (b.action === "testmail") {
+    if (b.action === "status") { const s = own ? await getSt() : {}; return j({ hasLogin: !!(await getK("asternic_login")), cfg: own ? c : pub(c), alert: own ? { txNote: s.txNote, txAt: s.txAt, at: s.at, mail: s.mail, note: s.note, err: s.err, open: isOpen(c.al, Date.now()) } : undefined }); }
+    // test: made-up numbers, clearly marked. kind "pause" or "wait"; to = one email address and/or one phone number
+    if (b.action === "test") {
       if (!own) return j({ error: "Only the owner can do this." }, 403);
-      await sendMail(c.al.to, "Phone alert: TEST, nothing is wrong", ["This is a test of the phone alerts. No action is needed.", "**Real alerts say which queue has a problem, how many calls are waiting, and who is on.**"]); return j({ ok: true, to: c.al.to });
+      const none = b.kind === "pause", a = c.al, X: Bad[] = [{ q: "168", up: none ? ["Test phone (free)"] : ["Test phone (on a call)"], cnt: none ? 0 : 3, longest: none ? 0 : a.wait["168"] * 60 + 40, long: none ? 0 : 2, pausedMs: -1, none: false, nums: none ? [] : [{ num: "5550100001", wait: a.wait["168"] * 60 + 40 }, { num: "5550100002", wait: a.wait["168"] * 60 + 5 }, { num: "5550100003", wait: 50 }] },
+        { q: "189", up: none ? [] : ["Test phone (free)"], cnt: none ? 1 : 0, longest: none ? 45 : 0, long: 0, pausedMs: none ? 6e5 : -1, none, nums: none ? [{ num: "5550100004", wait: 45 }] : [] }], res: Record<string, string> = {};
+      const m = mailOf(X, a, c.names), to = String(b.email || ""), num = String(b.num || "").replace(/\D/g, "").slice(-10);
+      if (/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(to)) { await sendMail(to, "TEST - " + m.subject, ["**This is a test. The numbers below are made up.**", ...m.lines]); res.email = to; }
+      if (/^[2-9]\d{9}$/.test(num)) { await sendText(num, "TEST, not real. " + textOf(X, a, c.names, { w168: true, p168: true, w189: true, p189: true })); res.text = num; }
+      return res.email || res.text ? j({ ok: true, ...res }) : j({ error: "Nowhere to send the test." }, 400);
     }
     if (b.action === "setlogin") {
       if (!own) return j({ error: "Only the owner can set the login." }, 403);
@@ -151,11 +165,11 @@ Deno.serve(async (req) => {
     if (b.action === "setcfg") {
       if (!own) return j({ error: "Only the owner can change this." }, 403);
       const n = b.cfg || {}, names: Record<string, string> = {}; for (const q of ["168", "189", "177"]) names[q] = String(n.names?.[q] ?? c.names[q] ?? "").trim().slice(0, 30);
-      const v = { al: cleanAl(n.al, c.al), on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
+      const al = cleanAl(n.al, c.al), v = { al, tx: cleanTx(n.tx, c.tx, al), on: n.on !== false, sec: [5, 10, 30].includes(Number(n.sec)) ? Number(n.sec) : 10, names };
       await putK("asternic_cfg", JSON.stringify(v), p.name || ""); CFG = { at: Date.now(), v }; return j({ ok: true, cfg: v });
     }
-    if (!c.on) return j({ off: true, cfg: c });
-    if (b.action === "live") { const l = await live(c.sec); return j({ ...l, age: Date.now() - l.at, cfg: c }); }
+    if (!c.on) return j({ off: true, cfg: pub(c) });
+    if (b.action === "live") { const l = await live(c.sec); return j({ ...l, age: Date.now() - l.at, cfg: pub(c) }); }
     if (b.action === "report") {
       const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
