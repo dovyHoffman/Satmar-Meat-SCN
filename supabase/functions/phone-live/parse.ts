@@ -37,8 +37,43 @@ export function parseCsv(t: string) {
   return out.filter((r) => r.length > 1);
 }
 const day = (d: string) => d.replace(/^(\d{2})-(\d{2})-(\d{4}).*$/, "$3-$1-$2");
+// Staff time from the agent detail (Date, Queue(s), Agent, Event, Data, Duration). Pauses are logged per queue.
+// available = not paused (on calls counts too). A break = paused and back the same day, or paused right now.
+// rang = the phone rang the full time (15 s) and was not picked up. REJECT is not counted: it is the system trying a phone that is already on a call.
+// Someone who was never paused the evening before has no "END PAUSE": then the first call or ring of the day is used, and carry is set.
+export type Seg = [number, number];
+export type Staff = { days: number; first: number; carry: boolean; onNow: boolean; avail: number; n: number; paused: number; rang: number; breaks: [number, number, number][]; q: Record<string, { avail: number; n: number; paused: number; rang: number; onNow: boolean }> };
+const SQ = ["168", "189", "177"], tsec = (d: string) => secs(d.slice(11));
+function gaps(S: Seg[], end: number, live: boolean) { const b: [number, number, number][] = []; for (let i = 1; i < S.length; i++) b.push([S[i - 1][1], S[i][0], 0]); if (live && S.length && S[S.length - 1][1] < end) b.push([S[S.length - 1][1], end, 1]); return b; }
+export function staffOf(ag: string[][], today: string, nowSec: number) {
+  const seen = new Set<string>(), by: Record<string, Record<string, { t: number; q: string[]; e: string }[]>> = {}, out: Record<string, Staff> = {};
+  for (const r of ag) { if (!/^\d{2}-\d{2}-\d{4} /.test(r[0]) || !r[2] || r[2] === "NONE") continue; const k = r.join("|"); if (seen.has(k)) continue; seen.add(k); ((by[r[2]] ||= {})[day(r[0])] ||= []).push({ t: tsec(r[0]), q: r[1].split(/\s*,\s*/), e: r[3] || "" }); }
+  for (const name of Object.keys(by)) for (const d of Object.keys(by[name]).sort()) {
+    const E = by[name][d].map((x, i) => ({ ...x, i })).sort((a, b) => a.t - b.t || a.i - b.i), live = d === today, end = live ? Math.max(nowSec, E[E.length - 1].t) : E[E.length - 1].t, all: Seg[] = [], O = out[name] ||= { days: 0, first: -1, carry: false, onNow: false, avail: 0, n: 0, paused: 0, rang: 0, breaks: [], q: {} };
+    let carry = false;
+    for (const q of SQ) {
+      const Q = E.filter((x) => x.q.includes(q)); if (!Q.length) continue;
+      const S: Seg[] = []; let on = -1, known = false, rang = 0;
+      for (const x of Q) {
+        if (/^END PAUSE/.test(x.e)) { if (on < 0) on = x.t; known = true; }
+        else if (/^START PAUSE/.test(x.e)) { if (!known) { on = E[0].t; carry = true; } if (on >= 0) S.push([on, x.t]); on = -1; known = true; }
+        else { if (!known) { on = x.t; known = true; carry = true; } if (/^FAILED/.test(x.e)) rang++; }
+      }
+      const onNow = live && on >= 0; if (on >= 0) S.push([on, end]);
+      if (!S.length) continue;
+      const g = gaps(S, end, live), T = O.q[q] ||= { avail: 0, n: 0, paused: 0, rang: 0, onNow: false };
+      T.avail += S.reduce((a, x) => a + x[1] - x[0], 0); T.n += g.length; T.paused += g.reduce((a, x) => a + x[1] - x[0], 0); T.rang += rang; T.onNow = onNow; O.rang += rang; all.push(...S);
+    }
+    if (!all.length) continue;
+    all.sort((a, b) => a[0] - b[0]); const U: Seg[] = []; for (const x of all) { const l = U[U.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else U.push([x[0], x[1]]); }
+    const g = gaps(U, end, live); O.days++; O.first = U[0][0]; O.carry = carry && !E.some((x) => /^END PAUSE/.test(x.e) && x.t === U[0][0]); O.onNow = Object.values(O.q).some((x) => x.onNow);
+    O.avail += U.reduce((a, x) => a + x[1] - x[0], 0); O.n += g.length; O.paused += g.reduce((a, x) => a + x[1] - x[0], 0); O.breaks = g;
+  }
+  for (const n of Object.keys(out)) if (!out[n].days) delete out[n];
+  return out;
+}
 // detail: Date, Queue, Agent, Number, Event, Wait, Talk, id · agent detail (one day only): Date, Queue, Agent, Event, Data, Duration
-export function buildReport(det: string[][], ag: string[][] | null) {
+export function buildReport(det: string[][], ag: string[][] | null, today = "", nowSec = 0) {
   type S = { n: number; talk: number; wait: number };
   const users: Record<string, { q: Record<string, S>; days: Record<string, number> }> = {}, queues: Record<string, { rec: number; ans: number; hung: number; noans: number; wait: number; talk: number }> = {};
   const hours: Record<string, Record<string, [number, number]>> = {}, missed: { at: string; q: string; num: string; wait: number; why: string; later: string }[] = [], ansAt: Record<string, string[]> = {};
@@ -52,8 +87,5 @@ export function buildReport(det: string[][], ag: string[][] | null) {
   }
   for (const m of missed) m.later = m.num ? (ansAt[m.num] || []).find((x) => x > m.at && x.slice(0, 10) === m.at.slice(0, 10))?.slice(11, 16) || "" : "";
   missed.sort((a, b) => a.at < b.at ? 1 : -1);
-  const first: { name: string; at: string; q: string }[] = [];
-  if (ag) for (const r of ag) if (/^END PAUSE/.test(r[3] || "") && !first.some((x) => x.name === r[2])) first.push({ name: r[2], at: r[0].slice(11, 16), q: r[1] });
-  first.sort((a, b) => a.at < b.at ? -1 : 1);
-  return { users, queues, hours, missed: missed.slice(0, 500), missedAll: missed.length, first: ag ? first : null };
+  return { users, queues, hours, missed: missed.slice(0, 500), missedAll: missed.length, staff: ag ? staffOf(ag, today, nowSec) : null };
 }

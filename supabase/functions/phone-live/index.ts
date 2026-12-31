@@ -7,7 +7,7 @@
 //   {action:"test", kind, email, num} -> owner only: a marked test email and/or text
 //   header x-phone-cron               -> the database calls this every minute in office hours (alerts by email); no user sign-in
 //   {action:"live"}                   -> queues, phones, callers waiting (one shared reading, whoever is watching)
-//   {action:"report", from, to}       -> answered per user, missed calls, first unpause of the day
+//   {action:"report", from, to}       -> answered per user, missed calls, staff time (available, pauses, rings not answered)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { parseLive, parseCsv, buildReport } from "./parse.ts";
 import { AL_DEF, anyOpen, cleanAl, cleanTx, decide, isOpen, mailOf, textOf, type Al, type Bad, type St, type Tx } from "./alert.ts";
@@ -94,8 +94,9 @@ async function report(from: string, to: string) {
   const p = (async () => {
     const c = await session(from, to), ex = (r: string) => call("export.php", c, new URLSearchParams({ report: r, type: "csv" }), 90000);
     const d = await ex("distribution_detail"); if (!/^"?Date/.test(d.text.trim())) throw new Error("The phone system did not send the report.");
-    const a = from === to ? await ex("agent_detail") : null;
-    const v = { from, to, at: Date.now(), ...buildReport(parseCsv(d.text), a ? parseCsv(a.text) : null) };
+    const a = Date.parse(to) - Date.parse(from) <= 6 * 864e5 ? await ex("agent_detail") : null; // staff time: up to 7 days (the file is big)
+    const ny = new Date().toLocaleTimeString("en-GB", { timeZone: "America/New_York" });
+    const v = { from, to, at: Date.now(), ...buildReport(parseCsv(d.text), a ? parseCsv(a.text) : null, nyDay(), +ny.slice(0, 2) * 3600 + +ny.slice(3, 5) * 60 + +ny.slice(6, 8)) };
     REP.set(k, { at: Date.now(), v }); if (REP.size > 12) REP.delete(REP.keys().next().value!); return v;
   })().finally(() => REPP.delete(k));
   REPP.set(k, p); return await p;
@@ -172,16 +173,12 @@ Deno.serve(async (req) => {
     }
     if (!c.on) return j({ off: true, cfg: pub(c) });
     if (b.action === "live") { const l = await live(c.sec); return j({ ...vis(l, c), age: Date.now() - l.at, cfg: pub(c) }); }
-    if (b.action === "staffraw") { // owner only: the phone system's own pause / ring entries of one day, to check the staff numbers
-      if (!own || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) return j({ error: "Not allowed." }, 403);
-      const ck = await session(b.day, b.day), f = (r: string) => call("export.php", ck, new URLSearchParams({ report: r, type: "csv" }), 60000);
-      return j({ av: (await f("agent_availability")).text, rows: parseCsv((await f("agent_detail")).text) });
-    }
     if (b.action === "report") {
       const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
       if (Date.parse(to) - Date.parse(from) > 92 * 864e5) return j({ error: "Pick up to 3 months at a time." }, 400);
-      return j(await report(from, to));
+      const v = await report(from, to) as Record<string, any>; // hidden phones are left out of the staff list
+      return j({ ...v, staff: v.staff ? Object.fromEntries(Object.entries(v.staff).filter(([n]) => !c.hide.includes(n))) : null });
     }
     return j({ error: "Unknown action." }, 400);
   } catch (e) {
