@@ -9,7 +9,7 @@ do $$ declare u uuid; begin
 end $$;
 set local role authenticated;
 insert into t_res select 'accounts_visible', count(*)::text from meat_accounts;
-insert into t_res select 'can_insert_order', (select count(*) from (insert into meat_invoices(account_id,status,lines,total,source,note) values (1,'order','[]',0,'office','TEST-RLS') returning id) x)::text;
+with x as (insert into meat_invoices(account_id,status,lines,total,source,note) values (1,'order','[]',0,'office','TEST-RLS') returning id) insert into t_res select 'can_insert_order', count(*)::text from x;
 with x as (update meat_invoices set note=note where status='sent' and not voided returning id) insert into t_res select 'sent_rows_changed', count(*)::text from x;
 with x as (update meat_accounts set name=name returning id) insert into t_res select 'accounts_changed', count(*)::text from x;
 reset role;
