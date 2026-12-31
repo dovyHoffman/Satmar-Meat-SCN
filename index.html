@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1050">
+<meta name="build" content="b1051">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1045">
 <script>
@@ -5292,9 +5292,11 @@ function rwMakeHtml(D,pr,ALL,sec){const tb=(L)=>`<table style="width:100%;border
  return D.main.map(pl=>blk(pl,D.P[pl]||{proc:[],pack:[]})).join("")
   +(D.main.length>1&&D.others.length?`<div style="background:#f2f4f7;border-radius:10px;padding:8px 10px;margin-top:6px"><p style="margin:2px 0 6px"><b>Given out to other places</b></p>`+D.others.map(pl=>blk(pl,D.P[pl])).join("")+`</div>`:"")
   +((D.un.proc.length||D.un.pack.length)?blk("No place chosen yet",D.un,true):"")}
-function rwMakeSec(w,c,sec){const ALL=rwMakeAll(w,sec,c),D=ALL[sec];RW.mk=RW.mk||{};RW.mk[sec]={w:w.id,html:rwMakeHtml(D,0,ALL,sec),title:"Week "+w.label+" · What to make · "+D.main.join(", ")};
- return `<div class="card"><div class="bar" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">What to make · ${esc(D.main.join(", "))}</h2><button onclick="rwMakePrint('${sec}')">Print</button></div>
- <p class="note" style="margin:4px 0 10px">${D.main.length==1?`Everything on this page is for ${esc(D.main[0])}. An item given out to another place stays here, marked "given to", and that place sees it in its own section on an orange background.`:`Each place sees what is ticked for it in the Processing / Packing columns.`}</p>${RW.mk[sec].html}</div>`}
+function rwMakeSec(w,c,sec){   /* b1051 (owner): only one new section: items from another department's tab that were given to this department (they stay on their own tab too) */
+ const ALL=rwMakeAll(w,sec,c),mine=RW_MAIN[sec],tb=L=>`<table style="width:100%;border-collapse:collapse">${L.map(x=>`<tr><td style="padding:5px 6px;border-bottom:1px solid #f5c37a">${esc(x.n)}</td><td style="padding:5px 6px;border-bottom:1px solid #f5c37a;text-align:right;white-space:nowrap"><b>${rwN(x.q,0)}</b> units</td></tr>`).join("")}</table>`;
+ let html="";Object.keys(ALL).filter(x=>x!=sec).forEach(x=>mine.forEach(pl=>{const g=ALL[x].P[pl];if(!g)return;const hh=["proc","pack"].map(f=>g[f].length?`<h4 style="margin:8px 0 4px">${RWPLF[f]}</h4>${tb(g[f])}`:"").join("");if(hh)html+=`<div style="margin-top:10px"><b style="color:#93370d">From ${RW_SECN[x]}${mine.length>1?" · for "+esc(pl):""}</b>${hh}</div>`}));
+ RW.mk=RW.mk||{};RW.mk[sec]={w:w.id,html,title:"Week "+w.label+" · From other departments"};
+ return `<div class="card" style="background:#fff4e5;border:1px solid #f5c37a"><div class="bar" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">From other departments</h2>${html?`<button onclick="rwMakePrint('${sec}')">Print</button>`:""}</div>${html||`<p class="note" style="margin:6px 0 0">Nothing given to this department this week.</p>`}</div>`}
 function rwMakePrint(sec){const M=(RW.mk||{})[sec];if(!M)return;const x=window.open("","_blank");if(!x){uiToast("Allow pop-ups to print",true);return}x.document.write(`<!doctype html><html><head><title>${esc(M.title)}</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:18px}h2{margin:0 0 12px}.note{color:#667085}</style></head><body><h2>${esc(M.title)}</h2>${M.html}<script>setTimeout(()=>print(),300)<\/script></body></html>`);x.document.close()}
 {const a=rwItems,b=rwMeat,k=kpItems;rwItems=(w,c)=>a(w,c)+rwMakeSec(w,c,"raw");rwMeat=(w,c)=>b(w,c)+rwMakeSec(w,c,"meat");kpItems=(w,c,ed)=>k(w,c,ed)+rwMakeSec(w,c,"kit")}
 function rwOrder(w,c){
