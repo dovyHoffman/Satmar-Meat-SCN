@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1017">
+<meta name="build" content="b1018">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -4567,7 +4567,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view=="
 async function rwLoad(force){
  if(!sb||RW.loading||(RW.ok&&!force))return;RW.loading=true;RW.err="";
  try{const [w,t,l,i,c]=await Promise.all([fetchAll("raw_weeks","*",q=>q.order("week_date",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_box_types","*",q=>q.order("sort").order("code")),fetchAll("raw_items","*",q=>q.order("last_used",{ascending:false,nullsFirst:false}).order("id")),fetchAll("raw_week_items","*",q=>q.order("id")),fetchAll("raw_week_counts","*",q=>q.order("week_id").order("code"))]);
-  RW.weeks=w;RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}try{RW.vend=await fetchAll("raw_vendors","*",q=>q.order("name"));RW.vendOk=true}catch(e){RW.vend=[];RW.vendOk=false}RW.ok=true;rwLoadBc();rwApprLoad();rwHistLoad()}
+  RW.weeks=w.filter(x=>x.status!="deleted");/* b1018: a week can not be erased (database rule); a removed week is kept with status "deleted" and hidden */RW.types={};t.forEach(x=>RW.types[x.code]=x);RW.lib=l.filter(x=>!x.merged_into&&!x.hidden);RW.wi=i;RW.cnt=c;try{RW.bill=await fetchAll("raw_billing","*",q=>q.order("week_id"))}catch(e){RW.bill=[]}try{RW.vend=await fetchAll("raw_vendors","*",q=>q.order("name"));RW.vendOk=true}catch(e){RW.vend=[];RW.vendOk=false}RW.ok=true;rwLoadBc();rwApprLoad();rwHistLoad()}
  catch(e){RW.err="Could not load the Raw Menu ("+dberr(e)+")."}
  RW.loading=false;render()}
 /* Boxes to make of a size: what was typed for the week; if nothing is typed, the count from the dashboard (today's active customers) */
