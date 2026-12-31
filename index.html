@@ -218,7 +218,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1015">
+<meta name="build" content="b1016">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910">
 <script>
@@ -4841,7 +4841,7 @@ const kcGet=(w,k)=>{const o=KC.v&&KC.v[kcWk(w)];return o&&o[k]!=null&&o[k]!==""?
 /* b815 (owner): the kitchen items of each box, per week (kept in the same "kitchen_cost" setting, under _it). With prices, they make the kitchen cost. */
 const kcItems=(w,k)=>{const o=KC.v&&KC.v[kcWk(w)];return (o&&o._it&&Array.isArray(o._it[k]))?o._it[k]:[]};
 const kcItemsCost=(w,k)=>{const L=kcItems(w,k).filter(x=>+x.p>0);return L.length?Math.round(L.reduce((t,x)=>t+(parseFloat(x.q)||1)*(+x.p),0)*100)/100:null};
-const kcHasIt=(w,k)=>!!w&&RW.wi.some(x=>x.week_id==w.id&&x.section=="kitchen"&&+((x.qty||{})[k])>0);
+const kcHasIt=(w,k)=>!!w&&RW.wi.some(x=>x.week_id==w.id&&x.section=="kitchen"&&+((x.qty||{})[k])>0&&+x.case_price>0);   /* items WITH a price give the cost; until then the typed cost stays */
 const kcCost=(w,k)=>kcHasIt(w,k)?null:kcGet(w,k);   /* b1015: items on the Kitchen page give the cost; the typed cost is used only for a box with no items */
 function kcPrev(w,k){const ws=RW.weeks.filter(x=>x.week_date&&kcWk(x)<kcWk(w)).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)));for(const x of ws){const v=kcGet(x,k);if(v!=null)return v}return null}
 async function kcSet(wid,k,val){const w=RW.weeks.find(x=>x.id==wid);if(!w||KC.busy)return;const v=String(val).trim()===""?null:rwNum(val);KC.busy=true;
@@ -4899,7 +4899,7 @@ function kpBoxes(w,c,ed){return KC_BOX.map(k=>{const P=kpParts(w,c,k),x=c.cm[k]|
  return `<div class="card rwbx"><div class="rwbxh"><span class="tag">${k}</span><b>${esc((RW.types[k]||{}).name||("Box "+k))}</b><span class="note" style="margin-left:8px">${esc(LD[k]||"")}</span></div>
  <div class="rwfld"><label>Boxes to order${c.auto(k)?` <small class="note">(from dashboard)</small>`:""}<input type="number" inputmode="decimal" value="${c.eff(k)||""}" ${ed?"":"disabled"} onchange="rwCount(${w.id},'${k}','ordered',this.value)"></label>
  <label>Budget per box $<input type="number" inputmode="decimal" value="${bud==null?"":bud}" ${ed?"":"disabled"} onchange="rwCount(${w.id},'${k}','budget',this.value)"></label>
- ${nIt?"":`<label>Kitchen cost typed $ <small class="note">(only for a box with no items)</small><input type="number" inputmode="decimal" value="${kcGet(w,k)==null?"":kcGet(w,k)}" ${ed?"":"disabled"} onchange="kcSet(${w.id},'${k}',this.value)"></label>`}</div>
+ ${kcHasIt(w,k)?"":`<label>Kitchen cost typed $ <small class="note">(used until the items have prices)</small><input type="number" inputmode="decimal" value="${kcGet(w,k)==null?"":kcGet(w,k)}" ${ed?"":"disabled"} onchange="kcSet(${w.id},'${k}',this.value)"></label>`}</div>
  <div class="rwres"><span>Cost per box <b>${rwMoney(P.pb)}</b><span class="note" style="display:block;font-weight:400">Kitchen ${rwMoney(P.kp)} + Raw ${rwMoney(P.gp)} · ${nIt} kitchen item${nIt==1?"":"s"}</span></span>
  ${ed&&c.eff(k)>0?(ap?`<button onclick="rwImport(${w.id},['${k}'],true)" title="Approved ${esc(new Date(ap.at).toLocaleString())}">✓ Approved · update menu</button>`:`<button class="pri" onclick="rwImport(${w.id},['${k}'],true)">Approve box ${k}</button>`):""}
  <span class="${rem==null?"note":rem<0?"bad":"ok"}">${rem==null?"No budget":rem<0?"Over budget by "+rwMoney(-rem):"Left in budget "+rwMoney(rem)}</span></div></div>`}).join("")}
