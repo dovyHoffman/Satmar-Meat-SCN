@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1045">
+<meta name="build" content="b1046">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1009;shipping:b1000;timings:b910;calls:b1045">
 <script>
@@ -4901,7 +4901,7 @@ function kcRows(w){const m0=RW.mode;RW.mode="raw";let c;try{c=rwCalc(w.id)}final
 /* b1015 (owner, Dec 30): the Kitchen page, like the Meat page: weeks (same as Raw/Meat) > Items (from the Library, price each) and Box counts
    (H, F, E, 3: Kitchen + Raw part, one budget, Approve / Menu). The old typed costs and box items stay saved (moved into the items once). */
 const KP={open:null,tab:"items",add:false,q:""};
-function kpCanEd(){return !!(S.user&&/^(owner|admin)$/.test(S.user.role))}
+function kpCanEd(){return !!(S.user&&S.user.role!="demo")}   /* b1039 (owner): like Raw, everyone who can open the Menu page can work on the Kitchen page (add items, prices, actions) */
 function kpWeeks(){return RW.weeks.filter(w=>w.week_date&&/^\d/.test(w.label||"")).sort((a,b)=>kcWk(b).localeCompare(kcWk(a)))}
 function kpCalc(wid){const m0=RW.mode;RW.mode="raw";try{return rwCalc(wid)}finally{RW.mode=m0}}
 function kpRows(wid){return RW.wi.filter(x=>x.week_id==wid&&x.section=="kitchen").sort((a,b)=>(a.sort||0)-(b.sort||0)||a.id-b.id)}
