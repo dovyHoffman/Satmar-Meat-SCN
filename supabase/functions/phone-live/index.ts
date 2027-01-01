@@ -131,6 +131,35 @@ async function tick() {
   await putK("asternic_alert", JSON.stringify(st)); return { ok: !st.err, sent, err: st.err || undefined };
 }
 
+// ---- texts today per line (owner, Dec 31): how many came in and how many conversations are open. Counts only, read from Dataphone; no words or numbers are kept. ----
+const LINES: Record<string, string> = { "168": "+17189631100", "189": "+19292501110" };
+type Tx1 = { came: number; people: number; open: number; more: boolean };
+let TXT: { at: number; v: Record<string, Tx1> } | null = null, TXTP: Promise<Record<string, Tx1>> | null = null;
+async function readTexts() {
+  const key = await getK("dataphone_api"); if (!key) throw new Error("The Dataphone key is not set on the website.");
+  const get = async (path: string) => { const r = await fetch("https://api.dataphone.cloud/messages/sms/" + path, { headers: { authorization: "Bearer " + key, accept: "application/json" }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error("Dataphone " + r.status); return ((await r.json()).data || []) as any[]; };
+  const day = nyDay(), n = new Date(), p = n.toLocaleTimeString("en-GB", { timeZone: "America/New_York" }).split(":").map(Number), mid = n.getTime() - (p[0] * 3600 + p[1] * 60 + p[2]) * 1000 - n.getMilliseconds();
+  let old: { day?: string; c?: Record<string, [string, number]> } = {}; try { old = JSON.parse((await getK("sms_today")) || "{}") || {}; } catch (_) { /* start new */ }
+  const was = old.day === day ? old.c || {} : {}, now: Record<string, [string, number]> = {}, out: Record<string, Tx1> = {};
+  for (const q of Object.keys(LINES)) {
+    const D = encodeURIComponent(LINES[q]); let open = 0; const C: any[] = [];
+    for (let o = 0; o < 3000; o += 300) { const L = await get(`conversations/${D}?limit=300&offset=${o}&resolved=false`); open += L.filter((c) => c.resolved === false && !c.archived).length; if (L.length < 300) break; }
+    for (let o = 0; o < 6000; o += 300) { const L = await get(`conversations/${D}?limit=300&offset=${o}`); const T = L.filter((c) => Date.parse(c.last_message_time) >= mid); C.push(...T); if (L.length < 300 || T.length < L.length) break; }
+    // a mass text (the Sunday text) is the same last message in many conversations: those people did not write, so they are not opened one by one
+    const same = new Map<string, number>(); C.forEach((c) => { if (c.last_message_direction === "outbound") { const k = String(c.last_message || "").replace(/\d+/g, "#").slice(0, 80); same.set(k, (same.get(k) || 0) + 1); } });
+    const uniq = [...new Map(C.map((c) => [c.id, c])).values()].filter((c) => was[c.id] || c.last_message_direction !== "outbound" || (same.get(String(c.last_message || "").replace(/\d+/g, "#").slice(0, 80)) || 0) < 60);
+    const need = uniq.filter((c) => !was[c.id] || was[c.id][0] !== c.last_message_time), todo = need.slice(0, 400); uniq.forEach((c) => { if (was[c.id]) now[c.id] = was[c.id]; });
+    for (let i = 0; i < todo.length; i += 10) await Promise.all(todo.slice(i, i + 10).map(async (c) => { try { const M = await get(`messages?did=${D}&conversation_id=${encodeURIComponent(c.id)}&limit=100`); now[c.id] = [c.last_message_time, M.filter((m) => m.direction === "inbound" && Date.parse(m.timestamp) >= mid).length]; } catch (_) { /* next time */ } }));
+    const mine = uniq.map((c) => now[c.id]?.[1] || 0); out[q] = { came: mine.reduce((a, x) => a + x, 0), people: mine.filter((x) => x).length, open, more: uniq.some((c) => !now[c.id]) };
+  }
+  await putK("sms_today", JSON.stringify({ day, c: now })); return out;
+}
+async function texts() {
+  if (TXT && Date.now() - TXT.at < 55e3) return TXT.v;
+  if (!TXTP) TXTP = readTexts().then((v) => { TXT = { at: Date.now(), v }; return v; }).finally(() => { TXTP = null; });
+  return await TXTP;
+}
+
 const WHO = new Map<string, { at: number; p: any }>();
 async function who(jwt: string) {
   const h = WHO.get(jwt); if (h && Date.now() - h.at < 60e3) return h.p;
@@ -174,28 +203,12 @@ Deno.serve(async (req) => {
     }
     if (!c.on) return j({ off: true, cfg: pub(c) });
     if (b.action === "live") { const l = await live(c.sec); return j({ ...vis(l, c), age: Date.now() - l.at, cfg: pub(c) }); }
-    if (b.action === "smsshape") { // owner only, read only: which fields Dataphone gives for conversations (names and states, never numbers or words)
-      if (!own) return j({ error: "Not allowed." }, 403);
-      const out: unknown[] = [], safe = (k: string, v: unknown) => typeof v === "string" ? (/status|state|direction|type|_at$|time|assign|folder|inbox/i.test(k) && !/message$|name|email/i.test(k) ? v.slice(0, 40) : "str") : Array.isArray(v) ? "arr" + v.length : v && typeof v === "object" ? "{" + Object.keys(v).join(",") + "}" : v;
-      for (const kn of ["dataphone_api", "dataphone_key"]) {
-        const key = kn === "dataphone_api" ? await getK(kn) : (await sb.from("server_secrets").select("value").eq("name", kn).maybeSingle()).data?.value; if (!key) { out.push([kn, "none"]); continue; }
-        for (const path of (Array.isArray(b.paths) ? b.paths : []).slice(0, 14)) {
-          if (!/^\/sms\/(dids|conversations|messages|inbox)/.test(String(path))) continue;
-          try {
-            const r = await fetch("https://api.dataphone.cloud/messages" + path, { headers: { authorization: "Bearer " + key, accept: "application/json" }, signal: AbortSignal.timeout(20000) }), t = await r.text(); let x: any = null; try { x = JSON.parse(t); } catch (_) { /* text */ }
-            const L = Array.isArray(x) ? x : x?.data || x?.conversations || x?.messages || [], cnt: Record<string, Record<string, number>> = {};
-            if (Array.isArray(L)) for (const o of L) for (const k of Object.keys(o || {})) if (/status|state|direction|type|resolved|open|unread|archiv/i.test(k) && ["string", "boolean", "number"].includes(typeof o[k]) && !/last_message$/.test(k)) ((cnt[k] ||= {})[String(o[k]).slice(0, 24)] = (cnt[k]?.[String(o[k]).slice(0, 24)] || 0) + 1);
-            out.push({ k: kn, path, s: r.status, err: r.ok ? undefined : t.slice(0, 160), top: x && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => !["data", "conversations", "messages"].includes(k)).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v).slice(0, 200) : v])) : "array", n: Array.isArray(L) ? L.length : "obj", first: Array.isArray(L) && L[0] ? Object.fromEntries(Object.entries(L[0]).map(([k, v]) => [k, safe(k, v)])) : null, cnt, dids: /dids/.test(path) && Array.isArray(L) ? L.map((o: any) => typeof o === "string" ? o : [o.did || o.number, o.name || o.label || ""]) : undefined });
-          } catch (e) { out.push({ k: kn, path, err: String(e).slice(0, 100) }); }
-        }
-      }
-      return j({ out });
-    }
     if (b.action === "staffraw") { // owner only: the phone system's own entries of one day without the callers' numbers, to check the staff table
       if (!own || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) return j({ error: "Not allowed." }, 403);
       const r = await call("export.php", await session(b.day, b.day), new URLSearchParams({ report: "agent_detail", type: "csv" }), 60000);
       return j({ rows: [...new Set(parseCsv(r.text).slice(1).map((x) => [x[0], x[1], x[2], x[3], x[5]].join("|")))] });
     }
+    if (b.action === "texts") return j({ texts: await texts() });
     if (b.action === "report") {
       const D = /^\d{4}-\d{2}-\d{2}$/, from = String(b.from || ""), to = String(b.to || "");
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
