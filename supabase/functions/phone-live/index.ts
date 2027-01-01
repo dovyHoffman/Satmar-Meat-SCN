@@ -174,6 +174,23 @@ Deno.serve(async (req) => {
     }
     if (!c.on) return j({ off: true, cfg: pub(c) });
     if (b.action === "live") { const l = await live(c.sec); return j({ ...vis(l, c), age: Date.now() - l.at, cfg: pub(c) }); }
+    if (b.action === "smsshape") { // owner only, read only: which fields Dataphone gives for conversations (names and states, never numbers or words)
+      if (!own) return j({ error: "Not allowed." }, 403);
+      const out: unknown[] = [], safe = (k: string, v: unknown) => typeof v === "string" ? (/status|state|direction|type|_at$|time|assign|folder|inbox/i.test(k) && !/message$|name|email/i.test(k) ? v.slice(0, 40) : "str") : Array.isArray(v) ? "arr" + v.length : v && typeof v === "object" ? "{" + Object.keys(v).join(",") + "}" : v;
+      for (const kn of ["dataphone_api", "dataphone_key"]) {
+        const key = kn === "dataphone_api" ? await getK(kn) : (await sb.from("server_secrets").select("value").eq("name", kn).maybeSingle()).data?.value; if (!key) { out.push([kn, "none"]); continue; }
+        for (const path of (Array.isArray(b.paths) ? b.paths : []).slice(0, 14)) {
+          if (!/^\/sms\/(dids|conversations|messages|inbox)/.test(String(path))) continue;
+          try {
+            const r = await fetch("https://api.dataphone.cloud/messages" + path, { headers: { authorization: "Bearer " + key, accept: "application/json" }, signal: AbortSignal.timeout(20000) }), t = await r.text(); let x: any = null; try { x = JSON.parse(t); } catch (_) { /* text */ }
+            const L = Array.isArray(x) ? x : x?.data || x?.conversations || x?.messages || [], cnt: Record<string, Record<string, number>> = {};
+            if (Array.isArray(L)) for (const o of L) for (const k of Object.keys(o || {})) if (/status|state|direction|type|resolved|open|unread|archiv/i.test(k) && ["string", "boolean", "number"].includes(typeof o[k]) && !/last_message$/.test(k)) ((cnt[k] ||= {})[String(o[k]).slice(0, 24)] = (cnt[k]?.[String(o[k]).slice(0, 24)] || 0) + 1);
+            out.push({ k: kn, path, s: r.status, err: r.ok ? undefined : t.slice(0, 160), top: x && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => !["data", "conversations", "messages"].includes(k)).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v).slice(0, 200) : v])) : "array", n: Array.isArray(L) ? L.length : "obj", first: Array.isArray(L) && L[0] ? Object.fromEntries(Object.entries(L[0]).map(([k, v]) => [k, safe(k, v)])) : null, cnt, dids: /dids/.test(path) && Array.isArray(L) ? L.map((o: any) => typeof o === "string" ? o : [o.did || o.number, o.name || o.label || ""]) : undefined });
+          } catch (e) { out.push({ k: kn, path, err: String(e).slice(0, 100) }); }
+        }
+      }
+      return j({ out });
+    }
     if (b.action === "staffraw") { // owner only: the phone system's own entries of one day without the callers' numbers, to check the staff table
       if (!own || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) return j({ error: "Not allowed." }, 403);
       const r = await call("export.php", await session(b.day, b.day), new URLSearchParams({ report: "agent_detail", type: "csv" }), 60000);
