@@ -54,11 +54,15 @@ export function staffOf(ag: string[][], today: string, nowSec: number, closeSec 
     let carry = false;
     for (const q of SQ) {
       const Q = E.filter((x) => x.q.includes(q)); if (!Q.length) continue;
-      const S: Seg[] = []; let on = -1, known = false, rang = 0;
+      const S: Seg[] = []; let on = -1, known = false, rang = 0, off = -1;
       for (const x of Q) {
         if (/^END PAUSE/.test(x.e)) { if (on < 0) on = x.t; known = true; }
-        else if (/^START PAUSE/.test(x.e)) { if (!known) { on = E[0].t; carry = true; } if (on >= 0) S.push([on, x.t]); on = -1; known = true; }
-        else { if (!known) { on = x.t; known = true; carry = true; } if (/^FAILED/.test(x.e)) rang++; }
+        else if (/^START PAUSE/.test(x.e)) { if (on >= 0) { S.push([on, x.t]); off = x.t; } on = -1; known = true; } // "pause all" is logged on queues the person was never on: that alone never means they were on
+        else { // a call or ring proves they were on: never paused since yesterday, or an unpause the phone system did not log (30 s after a pause, so a call already ringing does not count)
+          if (!known) { on = x.t; known = true; carry = true; }
+          else if (on < 0 && /^(START CALL|FAILED)/.test(x.e) && (off < 0 || x.t - off > 30)) on = x.t;
+          if (/^FAILED/.test(x.e)) rang++;
+        }
       }
       const onNow = live && on >= 0; if (on >= 0) S.push([on, end]);
       if (!S.length) continue;
