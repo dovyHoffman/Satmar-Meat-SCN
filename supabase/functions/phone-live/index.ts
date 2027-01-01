@@ -131,9 +131,9 @@ async function tick() {
   await putK("asternic_alert", JSON.stringify(st)); return { ok: !st.err, sent, err: st.err || undefined };
 }
 
-// ---- texts today per line (owner, Dec 31): how many came in and how many conversations are open. Counts only, read from Dataphone; no words or numbers are kept. ----
+// ---- texts today per line (owner, Dec 31): how many came in since midnight, how many conversations are unresolved and how many unread. Read at most every 5 minutes. Counts only, read from Dataphone; no words or numbers are kept. ----
 const LINES: Record<string, string> = { "168": "+17189631100", "189": "+19292501110" };
-type Tx1 = { came: number; people: number; open: number; more: boolean };
+type Tx1 = { came: number; people: number; open: number; unread: number; more: boolean };
 let TXT: { at: number; v: Record<string, Tx1> } | null = null, TXTP: Promise<Record<string, Tx1>> | null = null;
 async function readTexts() {
   const key = await getK("dataphone_api"); if (!key) throw new Error("The Dataphone key is not set on the website.");
@@ -141,6 +141,7 @@ async function readTexts() {
   const day = nyDay(), n = new Date(), p = n.toLocaleTimeString("en-GB", { timeZone: "America/New_York" }).split(":").map(Number), mid = n.getTime() - (p[0] * 3600 + p[1] * 60 + p[2]) * 1000 - n.getMilliseconds();
   let old: { day?: string; c?: Record<string, [string, number]> } = {}; try { old = JSON.parse((await getK("sms_today")) || "{}") || {}; } catch (_) { /* start new */ }
   const was = old.day === day ? old.c || {} : {}, now: Record<string, [string, number]> = {}, out: Record<string, Tx1> = {};
+  const dids = await get("dids"); // unread = the unread conversations Dataphone itself counts for the line
   for (const q of Object.keys(LINES)) {
     const D = encodeURIComponent(LINES[q]); let open = 0; const C: any[] = [];
     for (let o = 0; o < 3000; o += 300) { const L = await get(`conversations/${D}?limit=300&offset=${o}&resolved=false`); open += L.filter((c) => c.resolved === false && !c.archived).length; if (L.length < 300) break; }
@@ -150,12 +151,12 @@ async function readTexts() {
     const uniq = [...new Map(C.map((c) => [c.id, c])).values()].filter((c) => was[c.id] || c.last_message_direction !== "outbound" || (same.get(String(c.last_message || "").replace(/\d+/g, "#").slice(0, 80)) || 0) < 60);
     const need = uniq.filter((c) => !was[c.id] || was[c.id][0] !== c.last_message_time), todo = need.slice(0, 400); uniq.forEach((c) => { if (was[c.id]) now[c.id] = was[c.id]; });
     for (let i = 0; i < todo.length; i += 10) await Promise.all(todo.slice(i, i + 10).map(async (c) => { try { const M = await get(`messages?did=${D}&conversation_id=${encodeURIComponent(c.id)}&limit=100`); now[c.id] = [c.last_message_time, M.filter((m) => m.direction === "inbound" && Date.parse(m.timestamp) >= mid).length]; } catch (_) { /* next time */ } }));
-    const mine = uniq.map((c) => now[c.id]?.[1] || 0); out[q] = { came: mine.reduce((a, x) => a + x, 0), people: mine.filter((x) => x).length, open, more: uniq.some((c) => !now[c.id]) };
+    const mine = uniq.map((c) => now[c.id]?.[1] || 0); out[q] = { came: mine.reduce((a, x) => a + x, 0), people: mine.filter((x) => x).length, open, unread: Number(dids.find((d) => d.did === LINES[q])?.unread_conversations_count) || 0, more: uniq.some((c) => !now[c.id]) };
   }
   await putK("sms_today", JSON.stringify({ day, c: now })); return out;
 }
 async function texts() {
-  if (TXT && Date.now() - TXT.at < 55e3) return TXT.v;
+  if (TXT && Date.now() - TXT.at < 280e3) return TXT.v;
   if (!TXTP) TXTP = readTexts().then((v) => { TXT = { at: Date.now(), v }; return v; }).finally(() => { TXTP = null; });
   return await TXTP;
 }
