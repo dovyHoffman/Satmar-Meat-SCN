@@ -42,7 +42,7 @@ const day = (d: string) => d.replace(/^(\d{2})-(\d{2})-(\d{4}).*$/, "$3-$1-$2");
 // rang = the phone rang the full time (15 s) and was not picked up. REJECT is not counted: it is the system trying a phone that is already on a call.
 // Someone who was never paused the evening before has no "END PAUSE": then the first call or ring of the day is used, and carry is set.
 export type Seg = [number, number];
-export type Staff = { days: number; first: number; carry: boolean; onNow: boolean; avail: number; n: number; paused: number; rang: number; breaks: [number, number, number][]; segs: Seg[]; q: Record<string, { avail: number; n: number; paused: number; rang: number; onNow: boolean }> };
+export type Staff = { days: number; first: number; carry: boolean; onNow: boolean; avail: number; n: number; paused: number; rang: number; breaks: [number, number, number][]; segs: Seg[]; q: Record<string, { avail: number; n: number; paused: number; rang: number; onNow: boolean; days: number; first: number; carry: boolean; segs: Seg[]; breaks: [number, number, number][] }> };
 const SQ = ["168", "189", "177"], tsec = (d: string) => secs(d.slice(11));
 function gaps(S: Seg[], end: number, live: boolean) { const b: [number, number, number][] = []; for (let i = 1; i < S.length; i++) b.push([S[i - 1][1], S[i][0], 0]); if (live && S.length && S[S.length - 1][1] < end) b.push([S[S.length - 1][1], end, 1]); return b; }
 // closeSec: after closing time, someone who is paused has gone home, so that last pause is not counted (the same as on past days)
@@ -54,20 +54,20 @@ export function staffOf(ag: string[][], today: string, nowSec: number, closeSec 
     let carry = false;
     for (const q of SQ) {
       const Q = E.filter((x) => x.q.includes(q)); if (!Q.length) continue;
-      const S: Seg[] = []; let on = -1, known = false, rang = 0, off = -1;
+      const S: Seg[] = []; let on = -1, known = false, rang = 0, off = -1, qc = false;
       for (const x of Q) {
         if (/^END PAUSE/.test(x.e)) { if (on < 0) on = x.t; known = true; }
         else if (/^START PAUSE/.test(x.e)) { if (on >= 0) { S.push([on, x.t]); off = x.t; } on = -1; known = true; } // "pause all" is logged on queues the person was never on: that alone never means they were on
         else { // a call or ring proves they were on: never paused since yesterday, or an unpause the phone system did not log (30 s after a pause, so a call already ringing does not count)
-          if (!known) { on = x.t; known = true; carry = true; }
+          if (!known) { on = x.t; known = true; carry = true; qc = true; }
           else if (on < 0 && /^(START CALL|FAILED)/.test(x.e) && (off < 0 || x.t - off > 30)) on = x.t;
           if (/^FAILED/.test(x.e)) rang++;
         }
       }
       const onNow = live && on >= 0; if (on >= 0) S.push([on, end]);
       if (!S.length) continue;
-      const g = gaps(S, end, live && nowSec < closeSec), T = O.q[q] ||= { avail: 0, n: 0, paused: 0, rang: 0, onNow: false };
-      T.avail += S.reduce((a, x) => a + x[1] - x[0], 0); T.n += g.length; T.paused += g.reduce((a, x) => a + x[1] - x[0], 0); T.rang += rang; T.onNow = onNow; O.rang += rang; (q === "177" ? cat : all).push(...S);
+      const g = gaps(S, end, live && nowSec < closeSec), T = O.q[q] ||= { avail: 0, n: 0, paused: 0, rang: 0, onNow: false, days: 0, first: -1, carry: false, segs: [], breaks: [] };
+      T.avail += S.reduce((a, x) => a + x[1] - x[0], 0); T.n += g.length; T.paused += g.reduce((a, x) => a + x[1] - x[0], 0); T.rang += rang; T.onNow = onNow; T.days++; T.first = S[0][0]; T.carry = qc; T.segs = S; T.breaks = g; O.rang += rang; (q === "177" ? cat : all).push(...S);
     }
     // Catering is often never paused, so it would hide a real pause: the totals use 168 and 189, and 177 only for someone who was on nothing else
     const only = !all.length; if (only) all.push(...cat); if (!all.length) continue;
