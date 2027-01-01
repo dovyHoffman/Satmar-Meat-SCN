@@ -223,7 +223,7 @@ th.srt{cursor:pointer;user-select:none}th.srt:hover{color:var(--ac)}th .ar{displ
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1056">
+<meta name="build" content="b1057">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1045">
 <script>
@@ -1432,7 +1432,7 @@ async function impInvGo(){
   S.msg="Imported "+oi+" invoices and "+op+" payments."+(dup?" "+dup+" invoices skipped (same company and number already saved).":"")+(skip?" "+skip+" rows skipped (no company, zero or negative amount).":"");S.err="";render()
  }catch(e){I.busy=false;I.msg="Not saved: "+dberr(e)+(oi||op?" ("+oi+" invoices and "+op+" payments were saved before the error.)":"");impInvShow()}}
 /* b872 (owner, Dec 20): from Thursday 8:00 PM of a week, a company with billing that week but no invoice yet shows orange until the invoice is created (weeks from 12/12 on) */
-function billDue(co){const now=Date.now(),out=[];(BILL.weeks||[]).forEach(w=>{if(!w||w.t<Date.parse("2026-12-12T00:00:00-05:00"))return;const th=new Date(w.t);th.setDate(th.getDate()+5);th.setHours(20,0,0,0);if(now<th.getTime())return;
+function billDue(co){const now=Date.now(),out=[];(BILL.weeks||[]).forEach(w=>{if(!w||w.t<Date.parse("2026-12-12T00:00:00-05:00"))return;const th=new Date(w.t);th.setDate(th.getDate()+4);th.setHours(20,0,0,0);if(now<th.getTime())return;   /* b1057 (owner): the red dot comes on Wednesday 8 PM after the week starts (was Thursday) */
  const a=w.a&&w.a[co];let amt=0;try{amt=a?estA(co,a):0}catch(e){}if(!(amt>0))return;
  const has=(BILL.inv||[]).some(i=>i.company==co&&!i.voided&&(String(i.note||"").trim()=="Week "+w.k||(dT(i.inv_date)>=w.t&&dT(i.inv_date)<w.t+7*864e5)));if(!has)out.push(w.k)});return out}
 function vBill(){
