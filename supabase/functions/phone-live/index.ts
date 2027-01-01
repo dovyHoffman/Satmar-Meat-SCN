@@ -10,7 +10,7 @@
 //   {action:"report", from, to}       -> answered per user, missed calls, staff time (available, pauses, rings not answered)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { parseLive, parseCsv, buildReport } from "./parse.ts";
-import { AL_DEF, anyOpen, cleanAl, cleanTx, decide, isOpen, mailOf, textOf, type Al, type Bad, type St, type Tx } from "./alert.ts";
+import { AL_DEF, anyOpen, cleanAl, cleanTx, decide, hoursOf, isOpen, mailOf, textOf, type Al, type Bad, type St, type Tx } from "./alert.ts";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info" };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "content-type": "application/json" } });
@@ -95,8 +95,9 @@ async function report(from: string, to: string) {
     const c = await session(from, to), ex = (r: string) => call("export.php", c, new URLSearchParams({ report: r, type: "csv" }), 90000);
     const d = await ex("distribution_detail"); if (!/^"?Date/.test(d.text.trim())) throw new Error("The phone system did not send the report.");
     const a = Date.parse(to) - Date.parse(from) <= 6 * 864e5 ? await ex("agent_detail") : null; // staff time: up to 7 days (the file is big)
+    const cl = (hoursOf((await cfg()).al, Date.now()) || ["", "17:00"])[1];
     const ny = new Date().toLocaleTimeString("en-GB", { timeZone: "America/New_York" });
-    const v = { from, to, at: Date.now(), ...buildReport(parseCsv(d.text), a ? parseCsv(a.text) : null, nyDay(), +ny.slice(0, 2) * 3600 + +ny.slice(3, 5) * 60 + +ny.slice(6, 8)) };
+    const v = { from, to, at: Date.now(), ...buildReport(parseCsv(d.text), a ? parseCsv(a.text) : null, nyDay(), +ny.slice(0, 2) * 3600 + +ny.slice(3, 5) * 60 + +ny.slice(6, 8), +cl.slice(0, 2) * 3600 + +cl.slice(3, 5) * 60) };
     REP.set(k, { at: Date.now(), v }); if (REP.size > 12) REP.delete(REP.keys().next().value!); return v;
   })().finally(() => REPP.delete(k));
   REPP.set(k, p); return await p;
