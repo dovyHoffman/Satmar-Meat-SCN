@@ -46,14 +46,14 @@ const online = (s: string) => !/unavail|invalid|logged|unknown/i.test(s);
 
 // ---- text alerts: one line per person, with what and when each one gets (owner, Dec 31) ----
 export type What = "w168" | "p168" | "w189" | "p189";
-export type Tx = { id: string; name: string; num: string; on: boolean; what: Record<What, boolean>; every: number; hours: Al["hours"] | null };
+export type Tx = { id: string; name: string; num: string; on: boolean; what: Record<What, boolean>; every: number; hours: Al["hours"] | null; also168?: boolean };
 const WH: What[] = ["w168", "p168", "w189", "p189"];
 export function cleanTx(L: any, old: Tx[], al: Al): Tx[] {
   if (!Array.isArray(L)) return old; const out: Tx[] = [], seen = new Set<string>();
   for (const x of L.slice(0, 20)) {
     const num10 = String(x?.num || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); if (!/^[2-9]\d{9}$/.test(num10) || seen.has(num10)) continue; seen.add(num10);
     const h = x.hours && typeof x.hours === "object" ? cleanAl({ hours: { ...x.hours, "6": null } }, { ...al, hours: { "6": null } } as Al).hours : null;
-    out.push({ id: num10, name: String(x.name || "").trim().slice(0, 40), num: num10, on: x.on !== false, what: Object.fromEntries(WH.map((k) => [k, x.what?.[k] !== false])) as Tx["what"], every: num(x.every, 5, 240, 15), hours: h });
+    out.push({ id: num10, name: String(x.name || "").trim().slice(0, 40), num: num10, on: x.on !== false, what: Object.fromEntries(WH.map((k) => [k, x.what?.[k] !== false])) as Tx["what"], every: num(x.every, 5, 240, 15), hours: h, also168: x.also168 === true });
   }
   return out;
 }
@@ -89,9 +89,12 @@ export function mailOf(X: Bad[], a: Al, names: Record<string, string>) {
   }
   return { subject: "Phone alert: " + head.join("; "), lines };
 }
-export function textOf(X: Bad[], a: Al, names: Record<string, string>, w: Tx["what"]) {
+export function textOf(X: Bad[], a: Al, names: Record<string, string>, w: Tx["what"], also168 = false) {
   const P = X.map((x) => { const none = x.none && w[("p" + x.q) as What], long = x.long && w[("w" + x.q) as What]; if (!none && !long) return "";
     return lab(names, x.q) + ": " + [none ? "everyone is paused" : "", long ? calls(x.long) + " waiting over " + a.wait[x.q] + " min" : none ? calls(x.cnt) + " waiting" : "", x.longest ? "longest " + clk(x.longest) : ""].filter(Boolean).join(", "); }).filter(Boolean);
+  // also168 (the owner's text): say how Orders is doing even when it is OK
+  const o = also168 && P.length && !P.some((t) => t.startsWith(lab(names, "168"))) ? X.find((x) => x.q === "168") : null;
+  if (o) P.push(lab(names, "168") + ": " + [calls(o.cnt) + " waiting", o.longest ? "longest " + clk(o.longest) : "", o.up.length ? "on: " + o.up.join(", ") : "nobody is on"].filter(Boolean).join(", "));
   return P.length ? "Phone alert. " + P.join(". ") + "." : "";
 }
 // returns the new state, the email when one is due (one for both queues, at most one every a.every minutes) and the texts that are due
@@ -99,7 +102,7 @@ export function decide(L: Live, a: Al, tx: Tx[], names: Record<string, string>, 
   const { since, I } = look(L, a, st.since || {}, now), out: St = { ...st, since, tx: { ...(st.tx || {}) } }, due = (last: number | undefined, every: number) => !last || now - last >= every * 60e3 - 20e3;
   let mail: { subject: string; lines: string[] } | null = null; const texts: { id: string; num: string; text: string }[] = [];
   const M = a.on ? wrong(I, a, now) : null; if (M && M.some((x) => x.none || x.long) && due(st.mail, a.every)) { mail = mailOf(M, a, names); out.mail = now; }
-  for (const p of tx) { if (!p.on || !due(st.tx?.[p.id], p.every)) continue; const X = wrong(I, p.hours ? { ...a, hours: p.hours } : a, now), t = X ? textOf(X, a, names, p.what) : ""; if (t) { texts.push({ id: p.id, num: p.num, text: t }); out.tx![p.id] = now; } }
+  for (const p of tx) { if (!p.on || !due(st.tx?.[p.id], p.every)) continue; const X = wrong(I, p.hours ? { ...a, hours: p.hours } : a, now), t = X ? textOf(X, a, names, p.what, p.also168) : ""; if (t) { texts.push({ id: p.id, num: p.num, text: t }); out.tx![p.id] = now; } }
   return { st: out, mail, texts };
 }
 export const anyOpen = (a: Al, tx: Tx[], ms: number) => (a.on && isOpen(a, ms)) || tx.some((p) => p.on && isOpen(p.hours ? { ...a, hours: p.hours } : a, ms));
