@@ -17,8 +17,10 @@ const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, 
 const BASE = "http://80lee.ddns.net:30081/stats/";
 const QUEUES = ["163", "168", "177", "189"];
 const DEF = { on: true, sec: 10, names: { "168": "Orders", "189": "Meals", "177": "Catering" } as Record<string, string>, al: AL_DEF as Al, tx: [] as Tx[], hide: ["Monticello 2", "Queue 101", "SF Office", "Ext 110", "Ext. 111"] as string[] };
+// names on the website (owner, Dec 31); the phone system keeps its own names
+const REN: Record<string, string> = { "Ext 104": "Mrs. Weider", "Ext. 109": "Mrs. Weiss" }, rn = (n: string) => REN[n] || n;
 // phones he does not want on the page: not shown and not counted, in the page and in the alerts (nothing changes in the phone system)
-const vis = <T extends { phones: { name: string }[] }>(l: T, c: { hide: string[] }): T => ({ ...l, phones: l.phones.filter((p) => !c.hide.includes(p.name)) });
+const vis = <T extends { phones: { name: string }[] }>(l: T, c: { hide: string[] }): T => ({ ...l, phones: l.phones.filter((p) => !c.hide.includes(p.name) && !c.hide.includes(rn(p.name))).map((p) => ({ ...p, name: rn(p.name) })) });
 const nyDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 const getK = async (n: string) => (await sb.from("private_keys").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined;
@@ -215,7 +217,7 @@ Deno.serve(async (req) => {
       if (!D.test(from) || !D.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to)) || from > to) return j({ error: "Pick a from date and a to date." }, 400);
       if (Date.parse(to) - Date.parse(from) > 92 * 864e5) return j({ error: "Pick up to 3 months at a time." }, 400);
       const v = await report(from, to) as Record<string, any>; // hidden phones are left out of the staff list
-      return j({ ...v, staff: v.staff ? Object.fromEntries(Object.entries(v.staff).filter(([n]) => !c.hide.includes(n))) : null });
+      return j({ ...v, staff: v.staff ? Object.fromEntries(Object.entries(v.staff).filter(([n]) => !c.hide.includes(n) && !c.hide.includes(rn(n))).map(([n, x]) => [rn(n), x])) : null, users: Object.fromEntries(Object.entries(v.users).map(([n, x]) => [rn(n), x])) });
     }
     return j({ error: "Unknown action." }, 400);
   } catch (e) {
