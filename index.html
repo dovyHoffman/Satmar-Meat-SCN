@@ -227,7 +227,7 @@ body.wide main{max-width:none!important}body.wide .rwtbl{width:auto!important;ma
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1079">
+<meta name="build" content="b1080">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1076">
 <script>
@@ -340,7 +340,7 @@ function vSettings(){
  <p class="note">Changes never touch this week. Anyone with access can add them any time; the cut-off (Sunday 7:00pm New York time) only decides which week they start.</p></div>
  <div class="card"><h2>People and access</h2>
  <p class="note">Choose which pages each person can open. A person is never deleted, only turned off, so the history stays. The Settings page is always yours. In this demo any password works; an email in this list gets exactly the pages ticked here, and a turned-off person cannot sign in. Real accounts and passwords come with the live system. This list is kept on this device until the database is connected.</p>
- <div class="wrap"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th>Active</th></tr>
+ <div class="wrap"><table><tr><th>Name</th><th>Email</th><th>Role</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}<th>Active</th></tr>
  ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select onchange="urole(${i},this.value)">${Object.keys(ROLE_NAMES).map(r=>`<option value="${r}" ${u.role==r?"selected":""}>${ROLE_NAMES[r]}</option>`).join("")}</select></td>
  ${pg.map(p=>`<td style="text-align:center"><input type="checkbox" style="width:auto" ${upages(u).indexOf(p[0])>=0?"checked":""} ${u.role=="owner"?"disabled":""} onchange="upage(${i},'${p[0]}',this.checked)"></td>`).join("")}
  <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${u.active?"checked":""} onchange="uactive(${i},this.checked)"> ${u.active?"On":"Off"}</label></td></tr>`).join("")||`<tr><td colspan="${pg.length+5}" class="no">Nobody added yet. Add the first person below.</td></tr>`}</table></div>
@@ -3928,7 +3928,7 @@ function vSettings(){
  ${["admin","manager","secretary"].map(r=>`<tr><td class="sk"><b>${ROLE_NAMES[r]}</b></td><td>${USERS.filter(u=>u.role==r).length}</td>${pg.map(p=>`<td style="text-align:center"><input type="checkbox" style="width:auto" ${RD(r).indexOf(p[0])>=0?"checked":""} onchange="roleTick('${r}','${p[0]}',this.checked)"></td>`).join("")}</tr>`).join("")}</table></div></div>
  <div class="card"><h2>People and access</h2>
  <p class="note">Everyone here was invited by email. Choose a role and which pages each person can open. You can change a name, role or pages, turn someone Off (keeps their record), or Remove them completely.</p>
- <div class="wrap pt"><table><tr><th class="sk">Name</th><th></th><th>Email</th><th>Role</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}<th>Active</th></tr>
+ <div class="wrap pt"><table><tr><th class="sk">Name</th><th></th><th>Email</th><th>Role</th><th>Access</th><th>Active</th></tr>
  ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)">${u.prefs!==undefined&&!(u.prefs&&u.prefs.pwSet)?`<div style="color:var(--bad,#b42318);font-size:12px;font-weight:600;margin-top:2px">No password yet</div>`:""}</td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td><input type="email" value="${esc(u.email)}" style="min-width:210px" title="Sign-in email. Change it and click outside the box." onchange="uemail(${i},this)"></td>
  <td><select onchange="urole(${i},this.value)" ${u.id==S.user.id?"disabled":""}>${Object.keys(RN0).concat(RNL[u.role]?[u.role]:[]).map(r=>`<option value="${r}" ${u.role==r?"selected":""}>${RN0[r]||RNL[r]}</option>`).join("")}</select></td>
  <td>${u.role=="owner"?`<span class="note">All pages</span>`:(()=>{const n=uAccPages().reduce((a,g)=>a.concat(g[1]),[]).filter(k=>(u.pages||[]).indexOf(k)>=0||(k=="delivery"&&(u.pages||[]).indexOf("delivery_prev")>=0)).length;return `<button onclick="uAccess('${u.id}')">Access · ${n} page${n==1?"":"s"}</button>`})()}</td>
