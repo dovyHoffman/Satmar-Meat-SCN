@@ -81,6 +81,7 @@ const lab = (names: Record<string, string>, q: string) => (names[q] ? names[q] +
 export function mailOf(X: Bad[], a: Al, names: Record<string, string>) {
   const head: string[] = [], lines: string[] = [];
   for (const x of X) {
+    if (!x.none && !x.long) continue; // a queue that is OK is not mentioned (owner, Jan 1)
     const l = lab(names, x.q); if (x.none) head.push("everyone is paused on " + l); if (x.long) head.push(calls(x.long) + " waiting over " + a.wait[x.q] + " min on " + l);
     lines.push("**" + l + ": " + calls(x.cnt) + " waiting" + (x.long ? ", " + x.long + " over " + a.wait[x.q] + " minutes" : "") + (x.longest ? ", longest " + clk(x.longest) : "") + "**");
     lines.push(x.up.length ? "On the queue: " + x.up.join(", ") : "Nobody is on this queue. Everyone is paused or offline.");
