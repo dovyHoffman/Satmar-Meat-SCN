@@ -227,7 +227,7 @@ body.wide main{max-width:none!important}body.wide .rwtbl{width:auto!important;ma
 </head><body>
 <div id="shell"><aside id="side"><div class="brand"><img src="logo.png" alt=""><b>Satmar Meats</b></div><nav id="nav"></nav><div id="who"></div></aside><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<meta name="build" content="b1076">
+<meta name="build" content="b1077">
 <!-- b887: which pages changed in which build. The red "new version" line shows only to users who have a page whose entry changed ("all" = everyone). -->
 <meta name="build-map" content="all:b887;meatbill:b1046;shipping:b1000;timings:b910;calls:b1076">
 <script>
@@ -370,7 +370,7 @@ const mediaPlaying=()=>{try{const a=document.getElementById("app");return !!a&&[
 ["pause","ended"].forEach(ev=>document.addEventListener(ev,()=>{if(RND.pend&&!mediaPlaying()){RND.pend=0;render()}},true));
 function navToggle(){const on=!document.body.classList.contains("navoff");document.body.classList.toggle("navoff",on);const h=document.getElementById("navhide");if(h){h.textContent=on?"»":"«";h.title=on?"Show the side panel":"Hide the side panel"}try{localStorage.setItem("navoff",on?"1":"")}catch(e){}}   /* b1067 (owner): hidden = a narrow bar with the logo and the icons only */
 (function(){try{if(localStorage.getItem("navoff"))document.body.classList.add("navoff")}catch(e){}const add=()=>{const b=document.querySelector("#side .brand");if(b&&!document.getElementById("navhide")){const x=document.createElement("button");x.id="navhide";const off=document.body.classList.contains("navoff");x.title=off?"Show the side panel":"Hide the side panel";x.textContent=off?"»":"«";x.onclick=navToggle;const im=b.querySelector("img");if(im)im.addEventListener("click",()=>{if(document.body.classList.contains("navoff"))navToggle()});b.style.display="flex";b.style.alignItems="center";b.appendChild(x)}if(!document.getElementById("navshow")){const y=document.createElement("button");y.id="navshow";y.textContent="» Menu";y.title="Show the side panel";y.onclick=navToggle;document.body.appendChild(y)}};if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",add);else add()})();
-function render(){try{const v=S.view||"";document.body.classList.toggle("wide",v=="raw"&&RW.open&&RW.tab=="items")}catch(e){}   /* b1062 (owner): full width only on the Items pages of Raw, Kitchen and Meat */if(mediaPlaying()&&Date.now()-RND.act>1500){RND.pend=1;return}RND.pend=0;setTimeout(()=>{const P=document.getElementById("cpop"),A=document.activeElement;if(S.cardPop&&P&&!(A&&P.contains(A)&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName)))cpPaint()},0);
+function render(){if(S.needPw&&S.user&&!document.getElementById("pwMust"))setTimeout(()=>{if(S.needPw)openPw(true,true)},50);try{const v=S.view||"";document.body.classList.toggle("wide",v=="raw"&&RW.open&&RW.tab=="items")}catch(e){}   /* b1062 (owner): full width only on the Items pages of Raw, Kitchen and Meat */if(mediaPlaying()&&Date.now()-RND.act>1500){RND.pend=1;return}RND.pend=0;setTimeout(()=>{const P=document.getElementById("cpop"),A=document.activeElement;if(S.cardPop&&P&&!(A&&P.contains(A)&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName)))cpPaint()},0);
  const u=S.user,app=document.getElementById("app");
  let keep=null;try{const ae=document.activeElement;if(ae&&app.contains(ae)&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!="checkbox"&&ae.type!="radio"&&(ae.id||ae.placeholder))keep={id:ae.id,ph:ae.placeholder,v:S.view,s:ae.selectionStart,e:ae.selectionEnd,val:ae.value,kv:ae.dataset.keepv}}catch(e){}
  document.body.classList.toggle("anon",!u);
@@ -2206,13 +2206,13 @@ function avEmoji(){const d=document.createElement("div");d.className="ov";d.oncl
 async function avRemove(){await savePrefs({avatar:""});S.msg="Profile picture removed.";S.err="";render()}
 function whoMenu(e){const p=document.getElementById('whoPop');if(!p)return;if(e){e.stopPropagation();p.hidden=!p.hidden}else p.hidden=true}
 document.addEventListener('click',e=>{const p=document.getElementById('whoPop');if(p&&!p.hidden&&!e.target.closest('#who'))p.hidden=true});
-function openPw(first){
- const d=document.createElement("div");d.className="ov";d.onclick=e=>{if(e.target==d||e.target.dataset.x)d.remove()};
+function openPw(first,must){if(must&&document.getElementById("pwMust"))return;
+ const d=document.createElement("div");d.className="ov";if(must){d.id="pwMust";d.style.zIndex=200}d.onclick=e=>{if(must)return;if(e.target==d||e.target.dataset.x)d.remove()};
  const em=(S.user&&S.user.email)||"";
  d.innerHTML=`<div class="mod" style="max-width:380px"><b>${first?"Welcome! Create your password":"Change my password"}</b>${first?`<p class="note">You are signed in. Choose a password now so you can sign in next time with your email and this password. (You can also always use "Email me a code".)</p>`:`<div id="pwOld"><label>Current password<input id="pw0" type="password" autocomplete="current-password"></label><p class="note" style="margin:4px 0 8px">Do not remember it? <a href="#" id="pwFg">Email me a code instead</a></p></div><div id="pwCode" hidden><label>Code from your email<input id="pwc" inputmode="numeric" autocomplete="one-time-code" placeholder="Code"></label><p class="note" id="pwcn" style="margin:4px 0 8px"></p></div>`}
  <label>New password (at least 8 characters)<input id="pw1" type="password" autocomplete="new-password"></label>
  <label>New password again<input id="pw2" type="password" autocomplete="new-password"></label>
- <p class="err" id="pwe"></p><div class="bar"><button class="pri" id="pwb">Save password</button><button data-x="1">${first?"Later":"Cancel"}</button></div></div>`;
+ <p class="err" id="pwe"></p><div class="bar"><button class="pri" id="pwb">Save password</button>${must?"":`<button data-x="1">${first?"Later":"Cancel"}</button>`}</div></div>`;
  document.body.appendChild(d);
  let useCode=false;
  const fg=document.getElementById("pwFg");
@@ -2236,7 +2236,7 @@ function openPw(first){
   }
   const {error}=await sb.auth.updateUser({password:a});
   if(error){btn.disabled=false;er.textContent=dberr(error);return}
-  d.remove();S.msg=first?"Your password was saved. Next time sign in with your email "+em+" and this password.":"Your password was saved.";S.err="";render()}}
+  if(must)S.needPw=false;d.remove();S.msg=first?"Your password was saved. Next time sign in with your email "+em+" and this password.":"Your password was saved.";S.err="";render()}}
 const WN=[
 ["dn16","Dec 16","Customers → Changes: new Driver notes tab. Every delivery note the driver wrote in Scanovator, with the customer. Click a line to fix the customer in a pop-up, then press Fixed / updated."],
 ["dnc16","Dec 16","Customer card: the driver's note from Scanovator shows in Delivery this week (on the right) and in Past weeks, only when there is one."],
@@ -2320,6 +2320,8 @@ async function afterLogin(){try{const ss=await sb.auth.getSession();const em=ss.
  if(!p){S.user=null;S.err="No profile was found for this email. Ask the owner.";await sb.auth.signOut();return}
  if(!p.active){S.user=null;S.err="This account is turned off. Ask the owner.";await sb.auth.signOut();return}
  S.user={id:p.id,name:p.name||p.email,email:p.email,role:p.role,pages:p.pages||[]};S.err="";
+ /* b1076 (owner): whoever has no password yet must create one now (they got in with the emailed code) */
+ try{sb.rpc("my_has_password").then(r=>{if(r&&!r.error&&r.data===false){S.needPw=true;setTimeout(()=>openPw(true,true),400)}})}catch(e){}
  if(p.prefs)S.user.prefs=p.prefs
  const nv=navFor(S.user);S.view=(nv[0]||["customers"])[0];
  try{rwResume(nv)}catch(e){}
@@ -3817,7 +3819,7 @@ function vNewList0(){
  <div class="bar" style="margin-top:12px">${NL.tab!="skd"&&NL.tab!="all"&&NL.tab!="every"?`<button class="pri" onclick="nlApprove('${NL.tab}')" ${NL.busy||!nCur?"disabled":""}>Approve only this box: ${H(curT[1])} (${nCur.toLocaleString()})</button>`:""}${NL.tab=="off"?`<button onclick="nlExportOff()">⬇ Export these customers (CSV)</button>`:""}<button onclick="nlDiscard()" ${NL.busy?"disabled":""}>Throw away draft</button></div></div>`}
 /* ---- settings: people and next-week switches ---- */
 const goOld=go;go=function(v,id){goOld(v,id);if(v=="settings")loadUsers()};
-async function loadUsers(){
+async function loadUsers(){try{sb.rpc("users_without_password").then(r=>{if(r&&!r.error){window.NOPW=new Set((r.data||[]).map(x=>typeof x=="object"?Object.values(x)[0]:x));render()}})}catch(e){}
  if(!S.user||S.user.role!="owner")return;
  try{USERS=await fetchAll("profiles","id,email,name,role,pages,active",q=>q.order("email"))}catch(e){S.err="Could not load people: "+dberr(e)}
  if(!S.roleLoaded){S.roleLoaded=true;try{const {data}=await sb.from("app_settings").select("value").eq("key","role_pages").maybeSingle();S.rolePages=(data&&data.value)||{}}catch(e){S.rolePages={}}}
@@ -3915,7 +3917,7 @@ function vSettings(){
  <div class="card"><h2>People and access</h2>
  <p class="note">Everyone here was invited by email. Choose a role and which pages each person can open. You can change a name, role or pages, turn someone Off (keeps their record), or Remove them completely.</p>
  <div class="wrap pt"><table><tr><th class="sk">Name</th><th></th><th>Email</th><th>Role</th>${pg.map(p=>`<th style="text-align:center;font-size:11px">${p[1]}</th>`).join("")}<th>Active</th></tr>
- ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)"></td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td><input type="email" value="${esc(u.email)}" style="min-width:210px" title="Sign-in email. Change it and click outside the box." onchange="uemail(${i},this)"></td>
+ ${USERS.map((u,i)=>`<tr style="${u.active?"":"opacity:.55"}"><td class="sk"><input value="${esc(u.name)}" style="min-width:140px" onchange="uname(${i},this.value)">${window.NOPW&&NOPW.has(u.id)?`<div style="color:var(--bad,#b42318);font-size:12px;font-weight:600;margin-top:2px">No password yet</div>`:""}</td><td>${u.id==S.user.id?"":`<button onclick="uremove(${i})" style="color:var(--bad,#b42318)">Remove</button>`}</td><td><input type="email" value="${esc(u.email)}" style="min-width:210px" title="Sign-in email. Change it and click outside the box." onchange="uemail(${i},this)"></td>
  <td><select onchange="urole(${i},this.value)" ${u.id==S.user.id?"disabled":""}>${Object.keys(RN0).concat(RNL[u.role]?[u.role]:[]).map(r=>`<option value="${r}" ${u.role==r?"selected":""}>${RN0[r]||RNL[r]}</option>`).join("")}</select></td>
  ${pg.map(p=>{const pp=u.pages||[],half=p[0]=="delivery"&&u.role!="owner"&&pp.indexOf("delivery")<0&&pp.indexOf("delivery_prev")>=0;return `<td style="text-align:center">${half?`<div class="note" style="font-size:10px;line-height:1.1">Previous only</div>`:""}<input type="checkbox" style="width:auto" ${u.role=="owner"||pp.indexOf(p[0])>=0?"checked":""} ${half?`title="Only Previous deliveries today. Tick to give the full Delivery page."`:""} ${u.role=="owner"?"disabled":""} onchange="upage(${i},'${p[0]}',this.checked)"></td>`}).join("")}
  <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${u.active?"checked":""} ${u.id==S.user.id?"disabled":""} onchange="uactive(${i},this.checked)"> ${u.active?"On":"Off"}</label></td></tr>`).join("")||`<tr><td colspan="${pg.length+5}" class="no">Loading…</td></tr>`}</table></div>
